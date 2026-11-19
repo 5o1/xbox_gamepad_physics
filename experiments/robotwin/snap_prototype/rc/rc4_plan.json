@@ -1,0 +1,21 @@
+{
+  "scope": "Ruling S-2; existing a3 only; no L2 environment access; frozen v2 criteria unchanged",
+  "H4a": {
+    "hypothesis": "Frame contact impulse divided by dt times frame delta-q can misstate substep contact work and quasi-static force.",
+    "control": "H branch only; q0=q_H_star, v0=0; limits widened to +-10T and zero native limit impulse required for interpretation. Slow triangular probe ramp from star-gap to star+0.3T and back in 6.5 s. Replay its measured generalized contact load through set_qf on the same spring without the probe.",
+    "grid": "All four buttons and radii 4/7 mm; project 1ms10/1, 4ms64/16; art-position boost 1ms32/1, 4ms128/16; matched-grid controls 0.25ms10/1 and 4ms10/1. Probe iterations remain project policy, except 0.25ms uses 10/1.",
+    "refutation": "No appreciable residual in the no-switch/no-stop slow control rejects a general contact-energy bias for that regime, but does not refute fast snap-specific quadrature error. Persistence plus systematic dt dependence supports a time-discretization effect; point replay is not trajectory-equivalent because its native force scheduling differs. Do not call the frozen metric an artifact without sufficient evidence."
+  },
+  "H4b": {
+    "hypothesis": "Speculative contact and penetration recovery create the frozen K1/K6 discrepancies.",
+    "control": "Per-shape contact offsets 1,10,100 micrometres crossed with per-shape rest offsets 0,0.5 micrometres; both shapes use the same setting, restitution and friction remain zero. All 32 frozen v2 probe traces per setting.",
+    "refutation": "Unchanged residuals despite a 100x contact-distance change reject offset size as the dominant cause over this range. Rest-offset changes intentionally alter the pair rest gap; commanded profiles are unchanged. Log native separation and exact end-pose sphere-box gap separately."
+  },
+  "H4c": {
+    "hypothesis": "Contact/internal-drive iteration convergence or scene PCM/order settings cause the discrepancies.",
+    "control": "Increase only button position iterations from10 to32 at1ms and64 to128 at4ms, preserving velocity/probe iterations. Separately disable PCM, or enable enhanced determinism, via supported scene configuration. All 32 frozen v2 probes per setting.",
+    "refutation": "No improvement rejects these settings as fixes over the tested range. Passing all32 frozen traces is necessary for a claimed RC4 L1 fix; improving a subset is not a fix."
+  },
+  "extra_measurements": "Native drive and lower/upper-limit impulses, reported contact impulse, generalized momentum closure, contact count/separation, geometric sphere-box gap, force before geometric touch, exact bottom-command mask, maximum-overtravel frame.",
+  "interpretation": "Contact offsets do not change the frozen metric; pure-spring controls use only its K6 calculation and are never scored as registered-suite GO. Substep work is not directly observed by the existing adapter."
+}

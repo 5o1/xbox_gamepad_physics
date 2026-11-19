@@ -115,3 +115,54 @@ direction when the requested timestep suite forces public resource preparation.
 `report_full.py --data build/experiments/snap_phase2/sapien/s3_s4` creates
 `S2_REPORT.md`, all per-case comparison tables and criterion failure quantities.
 Place the reviewer ruling verbatim in `s3_s4/ruling_S1_VERBATIM.md` first.
+
+## Ruling S-2: RC4 probe-contact controls
+
+S4 is canceled. Use only the existing a3 environment; do not inspect or run the
+new L2 environment until the reviewer declares it ready.
+
+`rc4_plan.json` defines the hypotheses and refutation controls. `rc4.py` runs
+the six offset/rest-offset combinations, the position-iteration boost, PCM off,
+and enhanced determinism, each over all 32 frozen v2 probe cases. It also runs
+the branch-H-only, widened-limit slow controls and exact-load replays. Probe
+iterations, physical damping, mass and armature remain unchanged. The extra
+0.25 ms and 4 ms/10/1 cases are diagnostic controls, not accepted policies.
+
+```bash
+export PYTHONPATH=src:.
+OUT=build/experiments/snap_phase2/sapien
+nice -n 19 taskset -c "$CORE" "$NODE_ENV/bin/python" \
+  -m experiments.robotwin.snap_prototype.rc.rc4 \
+  --urdf "$NODE_URDF" --library "$OUT/native.so" --output "$OUT/rc4/data" \
+  --stage probes
+nice -n 19 taskset -c "$CORE" "$NODE_ENV/bin/python" \
+  -m experiments.robotwin.snap_prototype.rc.rc4 \
+  --urdf "$NODE_URDF" --library "$OUT/native.so" --output "$OUT/rc4/data" \
+  --stage controls
+nice -n 19 taskset -c "$CORE" "$NODE_ENV/bin/python" \
+  -m experiments.robotwin.snap_prototype.rc.rc4_work \
+  --urdf "$NODE_URDF" --library "$OUT/native.so" --output "$OUT/rc4/work_audit"
+```
+
+The actuator-work audit logs actual native probe motion in three repeated
+prismatic controls. It does not alter the frozen work metric. The D-pad replay
+impulse budget does not close under the retained scalar diagnostic; its replay
+and candidate kick-work quantities must not certify energy conservation.
+Contact-mode and prismatic replay budgets are independently checked.
+
+The report distinguishes the D-pad released-stop violation from contact
+penetration at the nominal bottom. Native callback separations use
+`contact_count` as their validity mask; zero sentinels without contacts are not
+measurements. The analytic end-pose sphere-box gap has a different sample time.
+
+After retrieval, place S-2 verbatim in `rc4/ruling_S2_VERBATIM.md` and retain
+`rc4/verification.json`. Run:
+
+```bash
+python3 experiments/robotwin/snap_prototype/rc/report_rc4.py \
+  --data build/experiments/snap_phase2/sapien/rc4
+```
+
+This writes `S3_REPORT.md`, `rc4/per_run.csv` and `rc4/probe_failures.csv`.
+It proposes an additional native substep-work audit for owner review; it applies
+no metric change or production solver-policy change.

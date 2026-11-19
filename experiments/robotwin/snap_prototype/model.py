@@ -85,13 +85,14 @@ def read_inertial(urdf, btn):
 
 class Model:
     def __init__(self, btn, dt, group, urdf, adapter, force_limit=1e6,
-                 enable_tgs=True, iterations=None):
+                 enable_tgs=True, iterations=None, scene_options=None):
         self.btn, self.dt, self.group, self.adapter = btn, dt, group, adapter
         self.urdf_path = urdf
         self.force_limit = force_limit  # N or N*m, deliberately unbounded for this study.
         self.inertial = read_inertial(urdf, btn)
         self.enable_tgs = enable_tgs
-        sapien.physx.set_scene_config(cpu_workers=0, enable_tgs=enable_tgs, gravity=[0,0,0])
+        sapien.physx.set_scene_config(cpu_workers=0, enable_tgs=enable_tgs, gravity=[0,0,0],
+                                     **(scene_options or {}))
         self.scene = sapien.Scene([sapien.physx.PhysxCpuSystem()])
         self.scene.set_timestep(dt)
         builder = self.scene.create_articulation_builder()
