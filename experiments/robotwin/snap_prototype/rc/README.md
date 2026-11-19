@@ -166,3 +166,67 @@ python3 experiments/robotwin/snap_prototype/rc/report_rc4.py \
 This writes `S3_REPORT.md`, `rc4/per_run.csv` and `rc4/probe_failures.csv`.
 It proposes an additional native substep-work audit for owner review; it applies
 no metric change or production solver-policy change.
+
+## Ruling S-3: L2 factorial and pad check
+
+The reviewer declared the separate L2 wheel ready. `full_l2.py` reuses the v2
+drive/profile/scoring loop and supplies only the three requested factors through
+its model factory. CFM is set with the new link binding; the adapter only reads
+diagnostics. Native flag, CFM and iteration readbacks are stored in each sidecar.
+`a3_boost_control` must run in the original environment; the four L2 groups must
+run in the separate read-only L2 environment.
+
+```bash
+export PYTHONPATH=src:.
+OUT=build/experiments/snap_phase2/sapien
+nice -n 19 taskset -c "$CORE" "$NODE_L2_ENV/bin/python" \
+  -m experiments.robotwin.snap_prototype.rc.full_l2 \
+  --urdf "$NODE_URDF" --library "$OUT/native.so" --output "$OUT/s6_s7/snap" \
+  --groups l2_flag l2_flag_cfm0 l2_flag_boost l2_flag_cfm0_boost
+nice -n 19 taskset -c "$CORE" "$NODE_ENV/bin/python" \
+  -m experiments.robotwin.snap_prototype.rc.full_l2 \
+  --urdf "$NODE_URDF" --library "$OUT/native.so" --output "$OUT/s6_s7/snap" \
+  --groups a3_boost_control
+```
+
+For S7, `pad_suite.py --snapshot-binding` uses the executor's existing
+immutable-snapshot `resource_root` binding. Use that same option and resource
+root for baseline and selected L2 runs. It avoids preparation without creating a
+resource lock or modifying resources. The boosted counts apply to the entire
+gamepad articulation. Digital-only CFM targets, if selected, come from the frozen
+motion contract; analog triggers and stick tilt links stay outside that set.
+Use a new output directory for a fresh run; the suite refuses to overwrite one.
+
+```bash
+nice -n 19 taskset -c "$CORE" "$NODE_L2_ENV/bin/python" \
+  -m experiments.robotwin.snap_prototype.rc.pad_suite \
+  --resources "$PAD_RESOURCES" --output "$OUT/s6_s7/pad/$SELECTED/dt$DT_MS" \
+  --candidate "$SELECTED" --dt "$DT" --snapshot-binding --library "$OUT/native.so" \
+  --allow-l2-native-cone
+```
+
+The initial S7 attempt stopped because the source native-cone allowlist names
+a2/a3 exactly. The reviewer then authorized `--allow-l2-native-cone`: it appends
+only `3.0.3+concon.physx5.6.1.a3.l2dev1` to the in-memory
+`xbox_gamepad_physics.robotwin.physical.NATIVE_D6_COMPATIBLE_VERSIONS` tuple
+inside the experiment wrapper's context. It preserves a2/a3, actual package
+metadata, the guard function and all other checks; `src/` remains untouched.
+Every run records module, symbol, before/after values, justification and
+restoration in `native_cone_allowlist_exception.json` and `override_receipt.json`.
+The justification and B2 patch/report hashes are retained with S7 evidence.
+Baseline uses the original environment and `--candidate baseline` with the same
+snapshot binding, **without** `--allow-l2-native-cone`; no allowlist patch is
+applied to baseline. The flag rejects any wheel other than the exact authorized
+L2 version. Stop when the requested comparison cannot execute.
+
+`report_l2.py --data build/experiments/snap_phase2/sapien/s6_s7` writes
+`S4_REPORT.md`, the selection and all comparison tables. Place the reviewer
+ruling verbatim in `s6_s7/ruling_S3_VERBATIM.md` first. The passing combination
+with the fewest factors is selected; the a3 control remains report-only.
+Also retain `s6_s7/S7_EXCEPTION_RULING_VERBATIM.md` for the approved exception.
+The updated report preserves the initial loader rejection as historical evidence,
+compares every pad case and records shared-node timing. Original suite-level
+`accepted` flags remain unchanged: they check baseline iteration counts and
+historical result counts in addition to per-case criteria. Use the original
+per-case results for the requested non-regression comparison, retaining known
+failures and improvements explicitly.

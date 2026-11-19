@@ -47,13 +47,14 @@ class V2Model(Model):
             super().move_probe(s)
 
 
-def case_run(a, adapter, candidate, name, dt, case):
+def case_run(a, adapter, candidate, name, dt, case, model_factory=None):
     btn = protocol.button(name, a.urdf)
     probe = case.startswith('C5')
     profile = (protocol.probe_profile if probe else protocol.load_profile)(case, btn, dt)
-    m = V2Model(btn, dt, 'main', a.urdf, adapter,
-                enable_tgs=candidate != 'pgs',
-                iterations=(1, 1) if candidate == 'tgs_1_1' else None)
+    m = (model_factory(btn,dt,candidate,a,adapter) if model_factory else
+         V2Model(btn, dt, 'main', a.urdf, adapter,
+                 enable_tgs=candidate != 'pgs',
+                 iterations=(1, 1) if candidate == 'tgs_1_1' else None))
     if probe:
         m.create_probe(profile.radius_m)
     drive = SnapDrive(m, protocol.branch_linear, protocol.Relay(btn))
