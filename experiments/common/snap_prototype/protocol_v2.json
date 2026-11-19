@@ -1,0 +1,19 @@
+{
+  "protocol_id": "snap-prototype-20261120-v2",
+  "registered": "2026-11-20",
+  "base": "snap-prototype-20261119-v1 (protocol.json, commit ff91562), unchanged except the two items below",
+  "status": "registered before any Phase 2 rerun; frozen",
+  "reason": "Owner-directed Phase 2. Two v1 definitions measured test artifacts rather than the model: (1) the C2b hold check started 5 steps after the force crossed the peak, which at fine steps falls inside the physical snap (all fine references failed it while staying down for the full hold); (2) the D-pad probe moved along the neutral tangent while the cap rotates, so the commanded end position was not the q = T position.",
+  "changes": {
+    "K3_hysteresis.hold_states.C2b": {
+      "v1": "C2b is down (q > q_v) from 5 steps after t0 to the end of the 2 s window",
+      "v2": "C2b is down (q > q_v) at every step of the first 2 s of the hold, i.e. t in [hold_start, hold_start + 2 s), hold_start = 1 s, about 90 ms after the force crosses the peak. Also report whether the state persists for the full 10 s."
+    },
+    "load_cases.C5_probes.body.Dpad_up": {
+      "v1": "along the tangent of the 0.01 m lever at neutral; depth measured as arc length 0.01*q",
+      "v2": "the probe center follows the circular arc about the dpad_vertical axis that the load point traces, at the load-point lever radius plus the sphere radius along the cap normal, so that at commanded angle s the probe touches the cap exactly where the cap would be at q = s. The commanded s profile (q-equivalent) is unchanged from v1."
+    }
+  },
+  "unchanged": "Parameters, curves, reduced model, reference model, all other load cases, criteria K1-K6 and thresholds, reference convergence gate, groups, go/no-go rule. GO for a backend requires every criterion to pass for all four buttons at 1 ms and 4 ms in point-force and probe cases, with the lowest-layer solution selected in Phase 2.",
+  "phase2_layer_rule": "Each engine root cause is resolved at the lowest layer that works: L1 existing engine features configured in asset/loader; L2 thin bindings exposing existing engine capabilities; L3 official extension points (MuJoCo plugins/callbacks, Isaac Lab actuators/PhysxCfg); L4 engine core changes only after L1-L3 are shown insufficient with evidence, opt-in, and only after owner approval (design + upstream issue draft first)."
+}
