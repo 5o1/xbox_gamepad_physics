@@ -117,7 +117,7 @@ def evaluate(trace, btn, case_id, dt, meta=None):
         growth={'first_ptp':p1,'last_ptp':p2,'ratio':None if not p1 or p2 is None else p2/p1,'bound':None if p1 is None else 1.1*p1+1e-4*btn.T,'pass':growth_ok}
     # Full-resolution streaming energy accumulation; no curve/state arrays
     # proportional to the entire multi-million-sample trace are allocated.
-    cumulative=0.;maxR=-float('inf')
+    cumulative=0.;maxR=0.  # Include the initial R(0)=0 in max_t R(t).
     for a in range(0,len(q),131072):
         b=min(len(q),a+131072)
         qprev=np.r_[meta.get('q0',0.) if a==0 else q[a-1],q[a:b-1]]

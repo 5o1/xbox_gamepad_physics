@@ -90,16 +90,19 @@ def branch_linear(btn, z):
     k = btn.Fp*(.15/.35)/btn.T
     return k, .65*btn.T-.50*btn.Fp/k
 
+def _value(value):
+    return float(value) if np.ndim(value)==0 else value
+
 def branch_force(btn, z, q):
     # Vector z is supported for scoring full traces.
     k0, s0 = branch_linear(btn, 0)
     k1, s1 = branch_linear(btn, 1)
-    return np.where(np.asarray(z) == 0, k0*(np.asarray(q)-s0), k1*(np.asarray(q)-s1))
+    return _value(np.where(np.asarray(z) == 0, k0*(np.asarray(q)-s0), k1*(np.asarray(q)-s1)))
 
 def branch_potential(btn, z, q):
     k0, s0 = branch_linear(btn, 0)
     k1, s1 = branch_linear(btn, 1)
-    return np.where(np.asarray(z) == 0, .5*k0*(np.asarray(q)-s0)**2, .5*k1*(np.asarray(q)-s1)**2)
+    return _value(np.where(np.asarray(z) == 0, .5*k0*(np.asarray(q)-s0)**2, .5*k1*(np.asarray(q)-s1)**2))
 
 def ref_force(btn, m, q):
     u = np.asarray(q)/btn.T
@@ -109,7 +112,7 @@ def ref_force(btn, m, q):
     base = np.where(unload, .35, .75)
     amp = np.where(unload, (.30+(.70/.45)*.15-.35)/2, .25)
     mid = np.where(unload, base+amp*(1+np.cos(np.pi*(u-a)/(b-a))), base+amp*np.cos(np.pi*(u-a)/(b-a)))
-    return btn.Fp*np.where(u <= a, .30+(.70/.45)*u, np.where(u >= b, .50+(.15/.35)*(u-.65), mid))
+    return _value(btn.Fp*np.where(u <= a, .30+(.70/.45)*u, np.where(u >= b, .50+(.15/.35)*(u-.65), mid)))
 
 def ref_potential(btn, m, q):
     """Analytic antiderivative, continuous at both joins, U(0)=0."""
@@ -124,7 +127,7 @@ def ref_potential(btn, m, q):
     L = lambda x: (.50-(.15/.35)*.65)*x+(.15/.35)*x*x/2
     mid = H(a)+base*(u-a)+amp*(b-a)/np.pi*np.sin(np.pi*(u-a)/(b-a))
     end = H(a)+base*(b-a)
-    return btn.Fp*btn.T*np.where(u <= a, H(u), np.where(u >= b, end+L(u)-L(b), mid))
+    return _value(btn.Fp*btn.T*np.where(u <= a, H(u), np.where(u >= b, end+L(u)-L(b), mid)))
 
 class Relay:
     def __init__(self, btn, z0=0):

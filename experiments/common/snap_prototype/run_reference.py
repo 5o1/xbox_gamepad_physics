@@ -111,7 +111,12 @@ def main():
     summary=[]
     for h in STEPS:
         rows=[x for x in convergence if abs(x['h']-h)<1e-14]
-        summary.append(dict(h=h,n_comparisons=len(rows),failed=sum(not r['pass'] for r in rows),max_dq_over_T=max(r['max_dq_over_T'] for r in rows),max_switch_delta_s=max((r['switch_delta_s'] or 0) for r in rows),max_K1_delta_over_Fp=max(r['K1_rms_delta_over_Fp'] for r in rows),**{'pass':all(r['pass'] for r in rows)}))
+        dynamics={}
+        for key in ('snap_duration_ms','impact_impulse','rebound_velocity'):
+            values=[r['dynamics'][key] for r in rows]
+            dynamics['max_'+key+'_delta_si']=max((v['delta_si'] for v in values if v['delta_si'] is not None),default=0.)
+            dynamics['max_'+key+'_relative']=max((v['relative'] for v in values if v['relative'] is not None),default=0.)
+        summary.append(dict(h=h,n_comparisons=len(rows),failed=sum(not r['pass'] for r in rows),max_dq_over_T=max(r['max_dq_over_T'] for r in rows),max_switch_delta_s=max((r['switch_delta_s'] or 0) for r in rows),max_K1_delta_over_Fp=max(r['K1_rms_delta_over_Fp'] for r in rows),**dynamics,**{'pass':all(r['pass'] for r in rows)}))
     accepted=next((r['h'] for r in summary if r['pass']),None)
     write_json(OUT/'convergence_summary.json',dict(accepted_h=accepted,table=summary))
     with (OUT/'convergence_summary.csv').open('w',newline='') as f:

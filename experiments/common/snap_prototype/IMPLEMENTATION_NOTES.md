@@ -62,3 +62,15 @@ needed. All 216 MuJoCo cases fail K5; these are reported without tuning limits.
 All other applicable engine criteria pass. Eight fine-reference C2b K3
 components fail under the literal five-fine-step condition; all full 10 s hold
 states persist. Pinned-core overhead uses 20000 measured steps per loop.
+
+A1 correction 2 (final interface review): scalar force/potential calls originally
+returned zero-dimensional numpy arrays. They now return native float exactly as
+the fixed interface declares; vector calls retain arrays. The numeric formulas
+and full-trace metrics are unchanged. All 21 self-checks pass after this change.
+
+A1 correction 3 (final energy review): max_t R omitted the initial R(0)=0,
+so wholly dissipative engine runs reported a negative maximum. The maximum
+now includes the zero initial baseline. No pass/fail result changes. Existing
+metrics were updated by max(old_max,0), which is exactly equivalent to adding
+the initial sample; engine and regenerated reference rows are recomputed as
+independent checks. This exhausts the A1 implementation-bug correction budget.
