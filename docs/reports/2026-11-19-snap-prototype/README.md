@@ -261,3 +261,114 @@ class SnapRelayActuator(ImplicitActuator):          # 仍是 PhysX 隐式 drive
 - 脚本：`experiments/common/snap_prototype/`（协议、指标、参考解、汇总）、`experiments/mujoco/snap_prototype/`、`experiments/robotwin/snap_prototype/`（含 CFM 诊断适配器源码与来源记录）。
 - 原始数据（不入库）：`build/experiments/snap_prototype/{reference,mujoco,sapien}/`，以及 `trackA_REPORT.md`、`trackB_REPORT.md`（逐工况数值、全部失败清单、图、开销原始样本、命令）。
 - SAPIEN 在 `$NODE_ROOT/xgp-snap-20261119-snap` 上用 `$NODE_ENV`（3.0.3+concon.physx5.6.1.a3）CPU 运行，固定单核；MuJoCo 在本机现有环境运行，未安装、未升级任何包。未改 `src/`、`references/`、默认值和引擎源码。
+
+---
+
+# Phase 2：根因逐层解决（2026-11-20）
+
+负责人指示（经主会话转达）：正面解决第一阶段 NO-GO 背后的引擎根因，原生优先、便于上游接受；按 L1→L4 逐层，只有证据表明当前层解决不了才往下走。L1 = 用引擎已有功能在资产或加载器里配置；L2 = 暴露引擎已有能力的薄绑定；L3 = 官方扩展点；L4 = 改引擎核心（只能选择性开启，且须先写设计和上游 issue 草稿、经负责人批准）。
+
+## Phase 2 结论先行
+
+1. **SAPIEN：GO（在本研究的单自由度原型与整手柄冻结套件范围内）。** 采用的组合是：
+   - L2 薄绑定：场景创建时开启 PhysX 已有的 `eENABLE_EXTERNAL_FORCES_EVERY_ITERATION_TGS`。另建 wheel `3.0.3+concon.physx5.6.1.a3.l2dev1`，只在 a3 上加两项绑定，PhysX 补丁不变；
+   - L1 配置：把按键所在 articulation 的位置迭代提高到 1 ms 32/1、4 ms 128/16；
+   - 按键 CFM 保持默认 0.025。CFM=0 这项绑定已经做好，但不需要用。
+
+   在 v2 全矩阵上：单点力 184/184、探头 32/32 通过，两个步长、四个键全部满足 K1–K6。整手柄冻结 timestep 套件对比基线没有回归：1 ms 59/60 → 59/60；4 ms 57/60 → 59/60，L3、R3 由失败转为通过；唯一失败是历史已知的 Pair。代价是整手柄实时倍数下降：1 ms 2.64× → 2.06×，4 ms 5.49× → 3.81×（共享节点测量）。
+2. **MuJoCo：在 L3 下 GO，但成本高，建议走 L4（需要负责人批准）。** 采用：
+   - L1：每个 mjData 一个 affine 执行器表达双分支，z 写入 `ctrl`，不再每步改 mjModel；
+   - 项目已批准的摇杆按压硬限位响应；
+   - L3：`mjcb_control` 中的接触感知"止挡预测器"。它在私有 scratch mjData 上做完整前向，找出把预测终点放在止挡上的力。
+
+   v2 全矩阵 216/216 通过（最大超程 2.3e-8% T，K6 最大 0.00016% Fp·T）。不加预测器时 216/216 都因 K5 失败（最大超程 303% T）。代价：夹具平均 151–160 µs/步；估算在已构建的整手柄模型上每步额外约 330–380 µs 前向计算（p90 约 1.0 ms）。L1 有界搜索最好只能到 16.35% T，见 RC3 阶梯表。L4 设计与 issue 草稿已写好，未实施、未提交。
+3. **Isaac（只做调研）：** 同属 PhysX 5.6.1，三项根因同样存在。Isaac Lab 2.3.2 已有 `PhysxCfg.enable_external_forces_every_iteration`（默认 False），3.0 起默认 True。cfmScale 只能直接写 USD 属性 `physxRigidBody:cfmScale`。位置迭代通过 articulation 属性设置。本阶段未运行。
+4. **需要负责人决定的事项**（见末节）：MuJoCo 是否批准 L4；SAPIEN 的 l2dev1 wheel 与迭代提升是否进入生产；三份上游草稿（SAPIEN 两个、MuJoCo 一个）是否提交。
+
+## 协议 v2（2026-11-20 登记，提交 `48b2779`，在任何重跑之前）
+
+只改两处定义，其余判据不变：
+- C2b 的"处于按下状态"改在保持段 [hold_start, hold_start+2 s) 内判定，避开毫秒级翻转本身。第一阶段在 1.25 µs 参考解上按"越峰后 5 个细步"判定，属于定义失误。
+- D-pad 探头沿 dpad_vertical 轴的圆弧运动：杠杆半径 + 球半径，沿键面法向。第一阶段走中位切线直线，命令终点不在 q=T 处。
+
+GO 的要求：四个键、1 与 4 ms、单点力与探头，所有判据全部通过。共享模块实现并自检：v1 重算与历史数值逐位一致；8 条参考 C2b 在 v2 下通过；人工构造的"保持期在上方"轨迹在 v2 下失败。
+
+## 根因与阶梯表
+
+### RC1：PhysX TGS 整帧外力 → 帧首冲量（SAPIEN；Isaac 同源）
+
+| 层 | 候选 | 证据 | 结果 |
+|---|---|---|---|
+| — | 项目基线（10/1，64/16） | 静平衡误差最高 76.7% T；一维映射复现中行程平衡到 <1e-6 T | 失败 |
+| L1 | 提高迭代（64/16、255/64）、acceleration 驱动、点力／wrench 等其他公开施力接口 | 各 0/8 至 1/8 个分支平衡通过 | 失败 |
+| L1 | TGS 1/1、PGS | 平衡全通过、单点力 184/184；但探头接触 0/32、6/32（K1/K6） | 失败：以牺牲接触为代价，判为不能无妥协地解决 |
+| L2（诊断适配器） | 运行时 `setFlag` | 头文件中不在 `eMUTABLE_FLAGS` 内；release 构建读回位改变，但求解器上下文在建场景时已固定；48 条与基线逐位相同 | 无效（只能在创建时设置） |
+| **L2（薄绑定）** | `PhysxSceneConfig.enable_external_forces_every_iteration` | 外力在每个 TGS 位置迭代按 dt/N 施加；A 1 ms 的平衡误差 12.813% → 0.000006% T；v2 单点力 184/184 | **采用** |
+
+### RC2：PhysX 限位触底帧内回弹（SAPIEN）
+
+| 层 | 候选 | 证据 | 结果 |
+|---|---|---|---|
+| — | 机理 | 5.6.1 中 prismatic 越界被硬截到限位且不施加冲量（NVIDIA 已在 5.7.0 删除此缺陷）；SAPIEN `toleranceLength=0.1` 使有效 CFM 为 PhysX/Isaac 默认的 10 倍（R·S=0.8 vs 0.976） | — |
+| L1 | `tolerance_length=1` | 仍不过：Guide 4 ms 0.977 T | 失败 |
+| L2 | 按键 link `cfm_scale` = 0（适配器 → 绑定） | 触底保持 16/16 | 可行，但不需要 |
+| **L2** | 外力逐迭代 flag | 按力调度后触底保持通过；flag+boost 组合不需要 CFM=0（三修组合也通过，属多余改动） | **由 RC1 的 L2 一并解决** |
+
+### RC3：MuJoCo fork 限位按步首坐标激活 → 一步穿越
+
+| 层 | 候选 | 证据 | 结果 |
+|---|---|---|---|
+| — | 机理 | 32 个点力穿越步全部"步首在限位内、步末越过、该步 0 行 0 冲量"；不含翻转模型的撞击夹具同样 0.9→1.1；我本人独立复现 | — |
+| L1 | 硬 solref（正、负两种形式）、solimp、margin（±range 补偿）、0.5/0.25/0.125 ms 子步、其他积分器 | margin 同时平移激活点与零点；最好 16.35% T（0.125 ms）；Euler/RK4/implicit/implicitfast 在硬响应下不稳定 | 失败（有界搜索） |
+| L3 | `mjcb_passive` 自由步预测 | K5 通过，探头 K6 失败 2.9–22.5% Fp·T（不考虑接触） | 失败 |
+| **L3** | `mjcb_control` 接触感知预测器（scratch mjData 完整前向 + 力二分） | v2 全矩阵 216/216；平均 24 次 scratch 前向/步 | **采用（暂时）**，成本高，且只在单标量夹具上验证过 |
+| L4（设计） | 选择性开启的"标量限位预测行"：discrete + Newton/CG 下始终实例化两侧限位行，保持真实距离与 margin | 利用 discrete 在步末求参考的特性，可覆盖由加速度驱动的翻转；只看步首速度的预测不行（A C1 1 ms：q+h·v 只有 0.4508 T，步末却到 1.0755 T） | 待批准 |
+
+另外，双分支表达在 MuJoCo 中改为 L1 的 affine 执行器：`gaintype=affine`、`biastype=affine`，u=z，偏置为 −k_z(q−q_z*)，隐式刚度经 `mj_effActuation` 进入度量。与第一阶段改模型的写法相比，C1/C4 轨迹最大差 4.96e-6 T，切换事件完全相同。
+
+### RC4（Phase 2 新发现）：SAPIEN 探头接触通路欠收敛
+
+| 层 | 候选 | 证据 | 结果 |
+|---|---|---|---|
+| — | 现象 | 基线探头 12/32：K6 2.1–5.3% Fp·T，Guide 1 ms K1 7.7%，D-pad 4 ms 上止挡超程 1.48% T（撤探头时，不是触底） | — |
+| — | 计量假说 | 被动线性对照用真实探头运动审计，仍有能量缺口 → 不只是帧平均做功的计量问题 | 部分否定 |
+| L1 | contact/rest offset（1–100 µm）、关闭 PCM、enhanced determinism | 全部仍是 12/32 | 失败 |
+| **L1** | 只提高按键 articulation 的位置迭代：1 ms 32/1，4 ms 128/16 | 探头 32/32；最差 K1 1.45% Fp，K6 1.07% Fp·T，K5 0.14% T | **采用** |
+
+### 最终组合与我的核验
+
+- SAPIEN `l2_flag_boost`：flag + 迭代提升 + 默认 CFM。1,080 条轨迹独立重评分、零错误。我用自己的脚本从原始轨迹抽查重算 K1、超程和 K6（用自己写的分支势能做功收支）：探头最差 K1 1.45% Fp、K6 ≤1.01% Fp·T、超程 ≤0.09% T；C1 的 K1 ≤0.09% Fp。与报告一致。
+- MuJoCo affine + L3：我抽查 12 条原始轨迹，全部在 [0, T] 内（六位有效数字），每条正好按下、松开各一次。
+- 整手柄套件（SAPIEN，只读冻结判据，按 S7 的不可变快照绑定资源）：116 个原本通过的用例全部保持；4 ms 的 L3、R3 改善；套件顶层 `accepted=False` 保留原样，因为它会检查迭代数必须等于政策值。为让套件加载 l2dev1，实验包装器在内存中加入了这一确切版本号（native-cone 白名单），`src/` 未改，例外有记录。
+
+## 各后端 GO / NO-GO（Phase 2）
+
+| 后端 | 结论 | 采用层 | 理由 |
+|---|---|---|---|
+| SAPIEN | **GO（研究范围内）** | L2 flag 绑定 + L1 迭代提升 | v2 全部判据通过；整手柄冻结套件无回归；代价是实时倍数下降约 22–31% |
+| MuJoCo | **GO（L3，带成本保留）** | L1 affine 继电器 + L3 预测回调 | v2 全部判据通过；每步数百 µs，且只在单标量夹具上验证；建议 L4 |
+| Isaac | 未运行 | — | 研究项：flag、cfmScale、迭代都有原生入口 |
+
+未解决的问题（如实列出）：
+- D-pad 在 a3 基线 1 ms 下与一维映射的残差（0.055 T、0.18 T）仍未解释。开启 flag 后这一点不再影响结论。
+- D-pad 单点力回放的冲量收支不闭合，已从能量因果结论中排除。
+- MuJoCo L3 在多按键耦合情形未验证。
+
+## 上游草稿（未提交）
+
+- SAPIEN（`experiments/robotwin/snap_prototype/l2_binding/UPSTREAM_DRAFTS.md`）拆成两个 PR：
+  - (1) 场景配置项 `enable_external_forces_every_iteration`：需要 PhysX ≥5.4，上游 SAPIEN 仍在 5.3.1，应挂到维护者的 5.11 迁移分支；须注明 PhysX #607 幻影关节力、5.6.1 中 `linkIncomingJointForce` 少报；
+  - (2) link `cfm_scale`：保留 setParent／clone 两条重建路径，可直接基于 `dev`。
+- MuJoCo（`build/experiments/snap_phase2/mujoco/ISSUE_DRAFT.md`、`L4_DESIGN.md`）：按 Feature-Request 模板写成"可选开启的标量限位预测行"，附不含资产的最小复现 `minimal_impact.py`。维护者倾向把功能做成插件，但限位行无法通过插件插入（插件没有导数接口，也不能增加约束行），草稿中说明了这一点。
+
+## 需要负责人决定
+
+1. **MuJoCo L4**：是否批准在我们的 fork 中实现选择性开启的标量限位预测行（先发 issue、带测试和文档、不改默认值），以取代 L3 预测器的高成本？
+2. **SAPIEN 进入生产**：是否采用 l2dev1 wheel（或待上游合并后换版本），以及把手柄 articulation 的迭代政策从 10/1、64/16 改为 32/1、128/16（实时倍数代价见上）？这些都会改变默认值，本研究没有改动。
+3. **上游提交**：三份草稿是否以及何时提交。
+
+## Phase 2 过程记录
+
+- 研究（5 个子代理）报告在 `build/experiments/snap_phase2_research/{a..e}/REPORT.md`。子代理环境不允许写文件，由我原样落盘。
+- 我的失误：合并 MuJoCo 任务分支后，在复制其忽略目录 `build/` 之前执行了 `git worktree remove`，删除了 MuJoCo Phase 2 全部输出。已由同一 Codex 会话按已提交脚本重新生成；所有判定相关数值逐位一致，只有共享机器上的计时有变化（见 `REGENERATION_COMPARISON.md`）。
+- 原始数据：`build/experiments/snap_phase2/{sapien,sapien_l2,mujoco}/`。各报告：S_REPORT、S2_REPORT、S3_REPORT、S4_REPORT、B2_REPORT、M_REPORT。
