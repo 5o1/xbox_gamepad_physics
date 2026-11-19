@@ -67,3 +67,51 @@ python3 experiments/robotwin/snap_prototype/rc/report.py \
 The report includes the failed rungs and the unresolved D-pad map residual.
 The successful L1 candidates require reviewer selection and a separate full
 matrix before any production solver-policy change.
+
+## Ruling S-1: full v2 and frozen pad comparison
+
+`full_v2.py` executes every frozen point-force and probe profile for baseline,
+TGS 1/1 and PGS. It explicitly requests protocol version 2 and uses the shared
+D-pad arc helper in the fixture's press-axis frame. Only the articulation
+iterations change for TGS 1/1; probe iterations retain their original policy.
+Raw files preserve complete case identifiers, including decimal points.
+
+After mirroring the unchanged `src/`, `tests/`, shared module and backend code:
+
+```bash
+export PYTHONPATH=src:.
+OUT=build/experiments/snap_phase2/sapien
+nice -n 19 taskset -c "$CORE" "$NODE_ENV/bin/python" \
+  -m experiments.robotwin.snap_prototype.rc.full_v2 \
+  --urdf "$NODE_URDF" --library "$OUT/native.so" --output "$OUT/s3_s4/snap"
+nice -n 19 taskset -c "$CORE" "$NODE_ENV/bin/python" \
+  -m experiments.robotwin.snap_prototype.rc.full_v2 \
+  --urdf "$NODE_URDF" --library "$OUT/native.so" --output "$OUT/s3_s4/length1" \
+  --length-only
+```
+
+The length-only control runs in a separate fresh process and constructs
+PhysxEngine(1, 0.2) first; 0.2 is the existing tolerance-speed default.
+
+`pad_suite.py` invokes the original timestep suite with public scene config and
+post-load articulation setters, recording native readbacks and physics-step
+wall/CPU time. The original suite's `accepted` flag still checks for baseline
+iterations. Per-case physics results remain unchanged and are compared directly.
+
+```bash
+nice -n 19 taskset -c "$CORE" "$NODE_ENV/bin/python" \
+  -m experiments.robotwin.snap_prototype.rc.pad_suite \
+  --resources "$PAD_RESOURCES" --output "$OUT/s3_s4/pad/$CANDIDATE/dt$DT_MS" \
+  --candidate "$CANDIDATE" --dt "$DT"
+```
+
+The public-resource path attempts preparation even when all built output files
+exist. A source mirror without its matching package resource lock cannot use
+that path. Stop on that prerequisite failure and report it; do not install a
+package, rebuild a shared resource tree, or silently patch the resolver.
+The executor has an existing immutable-snapshot binding, which requires reviewer
+direction when the requested timestep suite forces public resource preparation.
+
+`report_full.py --data build/experiments/snap_phase2/sapien/s3_s4` creates
+`S2_REPORT.md`, all per-case comparison tables and criterion failure quantities.
+Place the reviewer ruling verbatim in `s3_s4/ruling_S1_VERBATIM.md` first.
