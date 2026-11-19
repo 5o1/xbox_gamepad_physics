@@ -84,12 +84,14 @@ def read_inertial(urdf, btn):
 
 
 class Model:
-    def __init__(self, btn, dt, group, urdf, adapter, force_limit=1e6):
+    def __init__(self, btn, dt, group, urdf, adapter, force_limit=1e6,
+                 enable_tgs=True, iterations=None):
         self.btn, self.dt, self.group, self.adapter = btn, dt, group, adapter
         self.urdf_path = urdf
         self.force_limit = force_limit  # N or N*m, deliberately unbounded for this study.
         self.inertial = read_inertial(urdf, btn)
-        sapien.physx.set_scene_config(cpu_workers=0, enable_tgs=True, gravity=[0,0,0])
+        self.enable_tgs = enable_tgs
+        sapien.physx.set_scene_config(cpu_workers=0, enable_tgs=enable_tgs, gravity=[0,0,0])
         self.scene = sapien.Scene([sapien.physx.PhysxCpuSystem()])
         self.scene.set_timestep(dt)
         builder = self.scene.create_articulation_builder()
@@ -117,7 +119,7 @@ class Model:
         self.art = builder.build(fix_root_link=True)
         self.link = self.art.get_links()[1]
         self.joint = self.art.get_active_joints()[0]
-        self.iterations = (10,1) if dt == .001 else (64,16)
+        self.iterations = iterations or ((10,1) if dt == .001 else (64,16))
         self.art.set_solver_position_iterations(self.iterations[0])
         self.art.set_solver_velocity_iterations(self.iterations[1])
         self.joint.set_armature([0])
@@ -192,7 +194,7 @@ class Model:
         return dict(backend='sapien', group=self.group, button=self.btn.name, dt=self.dt,
                     versions=dict(sapien=importlib.metadata.version('sapien'), numpy=np.__version__, python=platform.python_version(), physx='5.6.1'),
                     urdf_sha256=hashlib.sha256(Path(self.urdf_path).read_bytes()).hexdigest() if hasattr(self,'urdf_path') else None,
-                    q0=0.0, v0=0.0, cpu_workers=0, solver_settings=dict(tgs=True, iterations=self.iterations),
+                    q0=0.0, v0=0.0, cpu_workers=0, solver_settings=dict(tgs=self.enable_tgs, iterations=self.iterations),
                     mass_kg=ii['mass'], com_m=ii['com'].tolist(), com_inertia_tensor_kg_m2=ii['tensor'].tolist(),
                     inertia_about_axis_kg_m2=ii['effective_inertia'] if self.btn.kind=='revolute' else None,
                     damping=self.btn.damping, urdf_damping=ii['urdf_damping'], armature=self.joint.get_armature().tolist(),
