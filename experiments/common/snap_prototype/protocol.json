@@ -1,0 +1,143 @@
+{
+  "protocol_id": "snap-prototype-20261119-v1",
+  "registered": "2026-11-19",
+  "status": "registered before the first run; criteria and definitions are frozen",
+  "evidence_note": "All curve parameters are placeholders with no 1708 evidence. Peak forces are cross-model Xbox One group means (X360CE author measurements, model not identified); valley = 50% of peak is a generic silicone-dome placeholder; all positions are placeholder travel fractions. Nothing here is a hardware parameter or a project default.",
+  "coordinates": {
+    "q": "raw joint coordinate, 0 = released top stop, positive = pressed, q = T at the bottom stop; never clipped",
+    "u": "q / T",
+    "P": "generalized load on the joint (N for prismatic, N*m for revolute), positive = pressing",
+    "f": "force normalized by the button peak force Fp"
+  },
+  "buttons": {
+    "A": {
+      "joint": "a_press", "type": "prismatic", "T": 0.00122, "T_unit": "m",
+      "mass_kg": 0.00028467069142814656, "damping": 0.079408675249735994, "damping_unit": "N*s/m",
+      "Fp": 0.87, "Fp_unit": "N", "load_point": "keycap top center along the joint axis"
+    },
+    "Guide": {
+      "joint": "guide_press", "type": "prismatic", "T": 0.00072517853960742281, "T_unit": "m",
+      "mass_kg": 0.0002, "damping": 0.072830014542576302, "damping_unit": "N*s/m",
+      "Fp": 0.87, "Fp_unit": "N", "load_point": "keycap top center along the joint axis"
+    },
+    "LB": {
+      "joint": "left_shoulder_press", "type": "prismatic", "T": 0.0022283242790158146, "T_unit": "m",
+      "mass_kg": 0.0012849711020508842, "damping": 0.10176988821135019, "damping_unit": "N*s/m",
+      "Fp": 2.18, "Fp_unit": "N", "load_point": "shoulder cap press point along the joint axis"
+    },
+    "Dpad_up": {
+      "joint": "dpad_vertical (negative direction = up)", "type": "revolute", "T": 0.17453241348266602, "T_unit": "rad",
+      "inertia_about_axis": "compute from the built URDF dpad link inertial (COM inertia + parallel-axis term about the dpad_vertical axis); record the value",
+      "damping": 2.0994676272668324e-05, "damping_unit": "N*m*s/rad",
+      "Fp": 0.0144, "Fp_unit": "N*m", "Fp_derivation": "1.44 N x 0.01 m lever arm",
+      "load_point": "point 0.01 m from the dpad_vertical axis on the up side, force perpendicular to the lever",
+      "range_note": "Prototype uses the up half only, range [0, T], with a stop at neutral. The opposite half of the real rocker is out of scope."
+    }
+  },
+  "mass_source": "built full_controls URDF link inertials (as-built values; A and Guide lie in 0.2-0.4 g, LB and D-pad are heavier as built)",
+  "damping_source": "built full_controls URDF joint damping (as-built simulation compatibility value, not identified hardware damping). Same value in every model; no extra damping or armature in the main groups.",
+  "gravity": "off in all single-DOF prototype runs",
+  "curves": {
+    "placeholder_positions_u": {"u_p_peak": 0.45, "u_v_valley": 0.65, "u_r_release": 0.30, "u_a_unload_rejoin": 0.15},
+    "placeholder_forces_f": {"f_peak": 1.0, "f_valley": 0.5, "f_release": 0.35, "f_preload_at_u0": 0.30},
+    "branch_H_released": "f_H(u) = 0.30 + (0.70 / 0.45) * u   (f_H(u_p)=1, f_H(1)=1.855556)",
+    "branch_L_pressed": "f_L(u) = 0.50 + (0.15 / 0.35) * (u - 0.65)   (f_L(u_v)=0.5, f_L(u_r)=0.35, f_L(1)=0.65)",
+    "reduced_model": {
+      "description": "Dual-branch relay. State z in {0 released, 1 pressed}. Restoring generalized force = Fp * f_z(q/T), realized by the engine's native implicit linear drive or spring with branch stiffness and branch target.",
+      "switch_rules": "z: 0 -> 1 when q >= q_p (u_p*T); 1 -> 0 when q <= q_r (u_r*T). Evaluated on the q read at the start of each physics step, before setting drive parameters and loads for that step.",
+      "linear_form": "F_z(q) = k_z * (q - q_z_star) with k_H = Fp*0.70/(0.45*T), q_H_star = -0.30*Fp/k_H; k_L = Fp*(0.15/0.35)/T, q_L_star = 0.65*T - 0.50*Fp/k_L"
+    },
+    "reference_continuous_model": {
+      "description": "Two continuous force curves with a negative-slope segment each, selected by memory m in {load, unload}. The curves coincide where m switches, so the force is continuous.",
+      "load_curve": "f_H on [0, u_p]; 0.75 + 0.25*cos(pi*s), s=(u-u_p)/(u_v-u_p), on [u_p, u_v]; f_L on [u_v, 1]",
+      "unload_curve": "f_H on [0, u_a]; 0.35 + (f_H(u_a)-0.35)*(1+cos(pi*s))/2, s=(u-u_a)/(u_r-u_a), on [u_a, u_r]; f_L on [u_r, 1]",
+      "memory_rules": "m: load -> unload when q >= q_v; unload -> load when q <= q_a",
+      "stops": "hard stops at q=0 and q=T, perfectly inelastic (restitution 0, placeholder: real restitution unknown = null), handled with event location inside the step",
+      "integration": "fixed fine step; convergence gate below"
+    },
+    "reduced_fine_reference": "The reduced relay model integrated with the same fine-step method and stops as the continuous reference. Report-only; separates model-reduction error from engine discretization error."
+  },
+  "timesteps_s": [0.001, 0.004],
+  "solver_policy_sapien": "project policy by timestep: 1 ms -> 10/1 iterations, 4 ms -> 64/16",
+  "load_cases": {
+    "units": "P in units of Fp, time in s, segments are linear unless stated",
+    "C1_ramp": "0 -> 2 over 3 s; 2 -> 0 over 3 s; 0 for 0.5 s",
+    "C2a_hold_0.9_from_released": "0 -> 0.9 over 1 s; hold 10 s; -> 0 over 1 s; 0 for 0.5 s",
+    "C2b_hold_1.1_from_released": "0 -> 1.1 over 1 s; hold 10 s; -> 0 over 1 s; 0 for 0.5 s",
+    "C2c_hold_mid_from_released": "0 -> 0.75 over 1 s; hold 10 s; -> 0 over 1 s; 0 for 0.5 s",
+    "C2d_hold_mid_from_pressed": "0 -> 2 over 1 s; 2 -> 0.75 over 1 s; hold 10 s; -> 0 over 1 s; 0 for 0.5 s",
+    "C2e_hold_valley_from_pressed": "0 -> 2 over 1 s; 2 -> 0.5 over 1 s; hold 10 s; -> 0 over 1 s; 0 for 0.5 s",
+    "C3p_disturb_peak_from_released[f]": "0 -> 1 over 1 s; 1*(1 + 0.05*sin(2*pi*f*tau)) for 2 s; 1 -> 0 over 1 s; 0 for 0.5 s",
+    "C3v1_disturb_valley_from_pressed[f]": "0 -> 2 over 1 s; 2 -> 0.5 over 1 s; 0.5*(1 + 0.05*sin(2*pi*f*tau)) for 2 s; 0.5 -> 0 over 1 s; 0 for 0.5 s",
+    "C3v0_disturb_valley_from_released[f]": "0 -> 0.5 over 1 s; 0.5*(1 + 0.05*sin(2*pi*f*tau)) for 2 s; 0.5 -> 0 over 1 s; 0 for 0.5 s",
+    "C3r_disturb_release_from_pressed[f]": "REPORT-ONLY supplementary: 0 -> 2 over 1 s; 2 -> 0.35 over 1 s; 0.35*(1 + 0.05*sin(2*pi*f*tau)) for 2 s; 0.35 -> 0 over 1 s; 0 for 0.5 s",
+    "disturbance_frequencies_hz": [2, 5, 10, 20],
+    "C4_tap": "0 -> 2 over 0.1 s; hold 0.2 s; step to 0; 0 for 0.5 s",
+    "sampling": "P(t) is evaluated at the start time of each physics step and held for that step",
+    "C5_probes": {
+      "radii_m": [0.004, 0.007],
+      "body": "kinematic sphere, moved along the joint axis through the load point (D-pad: along the tangent of the 0.01 m lever at neutral; depth measured as arc length 0.01*q)",
+      "C5r_probe_ramp": "start 0.1 mm above the released cap; move to the position that would put the button at q = T over 3 s; back to start over 3 s; hold 0.5 s",
+      "C5t_probe_tap": "start 0.1 mm above the released cap; reach the q = T position in 0.1 s; hold 0.2 s; back to start in 0.1 s; hold 0.5 s",
+      "order": "Run probe cases only after the point-force cases have been run and evaluated."
+    },
+    "point_force_application": "Apply the load at the load point along the press direction. Equivalent generalized-force application (qf / qfrc_applied) is acceptable for a single-DOF joint; record which was used and the read-back value."
+  },
+  "criteria": {
+    "note": "All on raw q (never clipped/normalized-and-clipped signals). Frozen. Report failures as they are.",
+    "K1_branch_rms": {
+      "cases": ["C1_ramp", "C5r_probe_ramp"],
+      "definition": "Residual e = P_measured - Fp*f_z(q). H window: samples during the loading half with z = 0 and q in [0.05T, q_p - 0.05T]. L window: samples during the unloading half with z = 1 and q in [q_r + 0.05T, 0.95T]. P_measured is the applied generalized load (point-force cases) or the probe contact force converted to the generalized load (probe cases). For engines z is the prototype state; for the continuous reference use m and the same windows.",
+      "pass": "RMS(e) <= 0.05 * Fp on each window; each window must contain >= 20 samples, otherwise FAIL (insufficient samples)"
+    },
+    "K2_snap": {
+      "cases": ["C1_ramp", "C2b_hold_1.1_from_released", "C3p_disturb_peak_from_released[f]", "C4_tap"],
+      "definition": "t0 = first step with commanded P > Fp. N_cross = (index of first step at or after t0 with q >= q_v) - (index of t0). Rest = longest run of consecutive steps with commanded P > Fp and q_p < q < q_v.",
+      "pass": "N_cross <= 5 and Rest <= 2 in every listed case",
+      "reference": "Not applicable to the fine-step references (step counts are not comparable); report their snap duration in ms."
+    },
+    "K3_hysteresis": {
+      "release": "C1_ramp: release step = first step after the press with z switching 1 -> 0 (reference: q first < q_r after the press). Pass if commanded P at that step is within F_r +/- 5% of F_r, i.e. [0.3325, 0.3675] Fp. Also report the press force (P at the 0 -> 1 switch).",
+      "hold_states": "Over the first 2 s of each hold: C2a stays up (q < q_p at every step), C2c stays up, C2d stays down (q > q_v at every step), C2b is down (q > q_v) from 5 steps after t0 to the end of the 2 s window. Also report whether the state persists for the full 10 s.",
+      "pass": "release within band AND all four hold states as stated"
+    },
+    "K4_no_chatter": {
+      "cases": ["C3p (expected switches 2: one press, one release; expected midpoint crossings 2)", "C3v1 (expected 2 overall; 0 inside the disturbance window)", "C3v0 (expected 0)"],
+      "definition": "Count z switches; count crossings of q_m = (q_p + q_v)/2 by raw q (a crossing = sign change of q - q_m between consecutive steps).",
+      "pass": "counts equal the expected values for every frequency"
+    },
+    "K5_overtravel": {
+      "cases": "all cases",
+      "definition": "overtravel = max(max(q) - T, -min(q)). Bottom rebound = after q >= 0.99T, q falls below 0.97T and later returns to >= 0.99T while commanded P >= 1.05 * Fp * f_L(1) (point force) or while the probe is commanded at the q = T position (probe).",
+      "pass": "overtravel <= 0.01 T and bottom rebounds <= 1 per press"
+    },
+    "K6_numerics": {
+      "finite": "all logged q, v, forces finite in every case",
+      "amplitude_growth": "C2a-C2e holds: peak-to-peak of q in the last 1 s of the hold <= 1.1 * peak-to-peak in the first full 1 s of the hold + 1e-4 * T",
+      "energy": "Per step: dKE - (W_ext + W_branch + W_damp) accumulated into residual R(t). W_ext = P_k * dq (point) or contact force * dq (probe); W_branch = -(U_z(q_k+1) - U_z(q_k)) with U_z the potential of the branch active during that step (reference: the active curve); W_damp = -c * v_k+1 * dq. R contains limit work and integration error.",
+      "pass": "finite AND growth condition AND max_t R(t) <= 0.02 * Fp * T in every case"
+    },
+    "report_only": [
+      "snap duration (q crossing q_p upward to first q >= 0.99T), impact impulse (mass * velocity change across first bottom arrival, or engine limit impulse if readable), rebound velocity (max upward v within 20 ms after first bottom arrival), each vs both references",
+      "press force at switch, C3r release-threshold disturbance switch counts",
+      "per-step overhead in microseconds of the snap update (read q, relay, set drive/spring, apply load) vs the same loop with fixed drive parameters; median over >= 10000 steps, pinned single core"
+    ]
+  },
+  "reference_convergence_gate": {
+    "critical": true,
+    "steps_s": [2e-5, 1e-5, 5e-6, 2.5e-6, 1.25e-6],
+    "accept_h": "the largest h whose comparison with h/2 over all point-force cases and all buttons satisfies: max |dq| <= 0.002 T; memory switch times differ <= 20 us; snap duration, impact impulse and rebound velocity differ <= 2% (or <= 1e-6 absolute in SI if the value is ~0); K1 RMS values differ <= 0.001 Fp",
+    "failure": "no h >= 1.25 us satisfies the comparison -> STOP and report to the owner (spec stop condition)"
+  },
+  "groups": {
+    "SAPIEN_main": "SAPIEN 3.0.3+concon.physx5.6.1.a3, CPU, TGS, as-built damping in the drive, default link CFM scale (0.025), project solver iterations by timestep, native joint limits",
+    "SAPIEN_cfm0": "Diagnostic: identical except the button link cfmScale = 0 set through the checkout-only diagnostic adapter (official PxArticulationLink::setCfmScale). Prototype-only; not a production path.",
+    "MuJoCo_main": "MuJoCo 3.16.0+concon fork, discrete integrator, joint passive spring (stiffness + springref) switched per step, as-built joint damping, project limit policy that applies to these button joints in the built model, opt.timestep = 1 ms and 4 ms",
+    "references": "continuous reference (Track A) and reduced fine reference"
+  },
+  "go_no_go_rule": {
+    "GO": "main group passes K1-K6 for all four buttons at both 1 ms and 4 ms in the point-force cases, and the probe cases pass their applicable criteria (K1, K5, K6)",
+    "CONDITIONAL_GO": "main group fails only where a named native capability, demonstrated by a diagnostic group in this study (e.g. SAPIEN_cfm0), passes; or passes everything at 1 ms but not at 4 ms. The report names the required capability or timestep restriction.",
+    "NO_GO": "otherwise, or if the backend cannot express two branches with its native implicit linear drive/spring (spec stop condition)"
+  }
+}
