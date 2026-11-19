@@ -36,7 +36,14 @@ def main():
                   stop_callback='mjcb_control; private scratch mjData; explicit applied stop force; 24 bracket expansions max; 32 bisections',
                   relay='two immutable models H/L selected before step using per-data userdata relay; no runtime model writes',
                   limitations=['scalar fixture only', 'global callback installed only within scoped runs; not a concurrent callback registration design', 'no C2/C3 or probe ramp rerun', 'not hardware calibration or contact-readiness certification'])
-    (out/'REVIEW_CONFIG.json').write_text(json.dumps(config, indent=2))
+    config_path = out/'REVIEW_CONFIG.json'
+    if config_path.exists():
+        frozen = json.loads(config_path.read_text())
+        # Provenance belongs to the original freeze, not the regeneration tree.
+        if any(frozen.get(k) != v for k, v in config.items() if k != 'source_sha256'):
+            raise ValueError('Regenerated settings differ from the frozen REVIEW_CONFIG')
+    else:
+        config_path.write_text(json.dumps(config, indent=2))
     # Flat per-case quantities include every criterion and all original units.
     flat = []
     for r in rows:
@@ -184,7 +191,9 @@ def main():
         '$PY -B -m experiments.mujoco.snap_prototype.rc.minimal_impact --hard --dt .004',
         '```', '',
         'Delivery: local M1 commit 0d8a249; M2/M3 scripts committed separately with the requested message/trailer. Build evidence/report intentionally remain ignored. No pushes, hardware operations, sibling edits, environment installs, full reruns or core modifications.']
-    (out/'M_REPORT.md').write_text('\n'.join(report)+'\n')
+    text = '\n'.join(report)+'\n'
+    (out/'M_REPORT.md').write_text(text)
+    (out/'M1_M3_REPORT.md').write_text(text)
     print('Report:', out/'M_REPORT.md', 'rows:',len(rows))
 
 
