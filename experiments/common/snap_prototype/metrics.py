@@ -102,13 +102,10 @@ def evaluate(trace, btn, case_id, dt, meta=None):
     # Count bottom->below .97T->bottom cycles within each contiguous qualifying load episode.
     edges=np.flatnonzero(np.diff(np.r_[False,active,False])); rebounds=[]
     for a,b in zip(edges[::2],edges[1::2]):
-        bottom=False; left=False; count=0
-        for x in q[a:b]:
-            if x>=.99*btn.T:
-                if bottom and left:count+=1
-                bottom=True;left=False
-            elif bottom and x<.97*btn.T:left=True
-        rebounds.append(count)
+        segment=q[a:b]
+        extreme=segment[(segment>=.99*btn.T)|(segment<.97*btn.T)]>=.99*btn.T
+        runs=extreme[np.r_[True,extreme[1:]!=extreme[:-1]]] if len(extreme) else extreme
+        rebounds.append(max(0,int(np.count_nonzero(runs))-1))
     max_rebounds=max(rebounds,default=0)
     result['K5']=_criterion(True,overtravel=over,overtravel_pct_T=100*over/btn.T,max_rebounds=max_rebounds,rebounds_per_press=rebounds,**{'pass':over<=.01*btn.T and max_rebounds<=1})
     finite=all(bool(np.all(np.isfinite(np.asarray(val)))) for key,val in trace.items() if np.asarray(val).dtype.kind in 'fci')
@@ -118,27 +115,35 @@ def evaluate(trace, btn, case_id, dt, meta=None):
         p1=float(np.ptp(first)) if len(first) else None; p2=float(np.ptp(last)) if len(last) else None
         growth_ok=p1 is not None and p2 is not None and p2<=1.1*p1+1e-4*btn.T
         growth={'first_ptp':p1,'last_ptp':p2,'ratio':None if not p1 or p2 is None else p2/p1,'bound':None if p1 is None else 1.1*p1+1e-4*btn.T,'pass':growth_ok}
-    qprev=np.r_[meta.get('q0',0.),q[:-1]]; vprev=np.r_[meta.get('v0',0.),v[:-1]]
-    dq=q-qprev
-    if continuous:
-        m=np.where(z==0,'load','unload')
-        deltaU=ref_potential(btn,m,q)-ref_potential(btn,m,qprev)
-    else:
-        deltaU=branch_potential(btn,z,q)-branch_potential(btn,z,qprev)
-    dke=.5*btn.inertia*(v*v-vprev*vprev)
-    residual=np.cumsum(dke-Pm*dq+deltaU+btn.damping*v*dq)
-    maxR=float(np.max(residual))
+    # Full-resolution streaming energy accumulation; no curve/state arrays
+    # proportional to the entire multi-million-sample trace are allocated.
+    cumulative=0.;maxR=-float('inf')
+    for a in range(0,len(q),131072):
+        b=min(len(q),a+131072)
+        qprev=np.r_[meta.get('q0',0.) if a==0 else q[a-1],q[a:b-1]]
+        vprev=np.r_[meta.get('v0',0.) if a==0 else v[a-1],v[a:b-1]]
+        dq=q[a:b]-qprev
+        if continuous:
+            m=np.where(z[a:b]==0,'load','unload')
+            deltaU=ref_potential(btn,m,q[a:b])-ref_potential(btn,m,qprev)
+        else:
+            deltaU=branch_potential(btn,z[a:b],q[a:b])-branch_potential(btn,z[a:b],qprev)
+        dke=.5*btn.inertia*(v[a:b]**2-vprev**2)
+        residual=cumulative+np.cumsum(dke-Pm[a:b]*dq+deltaU+btn.damping*v[a:b]*dq)
+        maxR=max(maxR,float(np.max(residual)));cumulative=float(residual[-1])
     result['K6']=_criterion(True,finite=finite,growth=growth,max_energy_residual=maxR,max_energy_residual_pct_FpT=100*maxR/(btn.Fp*btn.T),**{'pass':finite and growth_ok and maxR<=.02*btn.Fp*btn.T})
-    start=_first((qprev<btn.q_p)&(q>=btn.q_p))
+    start=_first((np.r_[meta.get('q0',0.),q[:-1]]<btn.q_p)&(q>=btn.q_p))
     arrival=_first((np.arange(len(q))>=(start if start is not None else len(q)))&(q>=.99*btn.T))
     snap=None if start is None or arrival is None else (arrival-start)*dt
     actual_arrival=_first(q>=btn.T)
     impact=None
     if 'limit_impulse' in trace and arrival is not None:
         end=min(len(q),arrival+max(2,int(np.ceil(.002/dt))))
-        impact=float(np.max(np.abs(np.asarray(trace['limit_impulse'])[arrival:end])))
+        impulses=np.abs(np.asarray(trace['limit_impulse'])[arrival:end])
+        first_impulse=_first(impulses>0)
+        impact=float(impulses[first_impulse]) if first_impulse is not None else 0.
     elif actual_arrival is not None:
-        impact=btn.inertia*max(0.,float(vprev[actual_arrival]-v[actual_arrival]))
+        impact=btn.inertia*max(0.,float((v[actual_arrival-1] if actual_arrival else meta.get('v0',0.))-v[actual_arrival]))
     rebound=None if arrival is None else float(max(0.,-np.min(v[arrival:min(len(v),arrival+max(1,int(np.ceil(.02/dt))))])))
     # Exact event or full-resolution kernel quantities may refine report-only data.
     dynamics={'snap_duration_ms':None if snap is None else snap*1000,'impact_impulse':impact,'rebound_velocity':rebound,'press_P_over_Fp':None if not len(presses) else float(P[presses[0]]/btn.Fp),'switch_counts':counts}
