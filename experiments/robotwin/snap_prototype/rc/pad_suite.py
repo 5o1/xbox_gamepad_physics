@@ -6,6 +6,7 @@ Compare its original per-case results for physics regression decisions.
 import argparse
 from dataclasses import asdict
 import hashlib
+import importlib.metadata
 import json
 import os
 from pathlib import Path
@@ -15,6 +16,14 @@ from contextlib import nullcontext
 from unittest.mock import patch
 
 from .full_l2 import GROUPS as L2_GROUPS
+
+L2_VERSION = '3.0.3+concon.physx5.6.1.a3.l2dev1'
+L2_CONE_JUSTIFICATION = (
+    'Reviewer-authorized test-only exception: l2dev1 is the a3 source and the '
+    'identical a3 PhysX patch plus two opt-in bindings (B2 patch file list and '
+    'hashes). The native-cone requirement is unchanged; B2 tests show default '
+    'behavior identical to a3. Source files and every other check are unchanged.'
+)
 
 
 def digital_button_links(resources):
@@ -35,6 +44,7 @@ def digital_button_links(resources):
 def run(a):
     import sapien
     from tests.acceptance.robotwin import executor, run_suite, timestep_suite
+    from xbox_gamepad_physics.robotwin import physical
     os.environ['XBOX_GAMEPAD_PHYSICS_RESOURCES'] = str(a.resources.resolve())
     os.environ['XGP_ACCEPTANCE_PUBLIC_RESOURCES'] = '1'
     original_scene = run_suite.cpu_scene
@@ -42,6 +52,19 @@ def run(a):
     original_step = sapien.Scene.step
     receipts, steps = [], []
     current = {'index': -1}
+    before_allowlist = physical.NATIVE_D6_COMPATIBLE_VERSIONS
+    after_allowlist = before_allowlist
+    if a.allow_l2_native_cone:
+        installed = importlib.metadata.version('sapien')
+        if a.candidate not in L2_GROUPS or not L2_GROUPS[a.candidate]['flag'] or installed != L2_VERSION:
+            raise ValueError('The authorized native-cone exception applies only to the exact L2 wheel and L2 groups')
+        if L2_VERSION not in after_allowlist:
+            after_allowlist = (*before_allowlist,L2_VERSION)
+    exception_record = dict(module=physical.__name__,symbol='NATIVE_D6_COMPATIBLE_VERSIONS',
+                            before=list(before_allowlist),after=list(after_allowlist),
+                            applied=bool(a.allow_l2_native_cone),
+                            installed_sapien=importlib.metadata.version('sapien'),
+                            justification=L2_CONE_JUSTIFICATION if a.allow_l2_native_cone else 'Baseline: no allowlist monkeypatch')
     factors = L2_GROUPS.get(a.candidate,dict(flag=False,cfm0=False,boost=False))
     digital = digital_button_links(a.resources)
     native = None
@@ -109,7 +132,8 @@ def run(a):
     started = time.perf_counter()
     try:
         binding = patch('xbox_gamepad_physics.resources.resource_root',return_value=a.resources.resolve()) if a.snapshot_binding else nullcontext()
-        with binding, patch.object(run_suite, 'cpu_scene', cpu_scene), \
+        cone_exception = patch.object(physical,'NATIVE_D6_COMPATIBLE_VERSIONS',after_allowlist) if a.allow_l2_native_cone else nullcontext()
+        with binding, cone_exception, patch.object(run_suite, 'cpu_scene', cpu_scene), \
              patch.object(executor.RobotwinPressExecutor, 'setup', setup), \
              patch.object(sapien.Scene, 'step', step):
             summary = timestep_suite.run(a.resources, a.output, a.dt)
@@ -117,7 +141,10 @@ def run(a):
         a.output.mkdir(parents=True,exist_ok=True)
         error = dict(candidate=a.candidate,timestep=a.dt,snapshot_binding=a.snapshot_binding,
                      exception=type(exc).__name__,message=str(exc),traceback=traceback.format_exc(),
-                     physics_steps=sum(r['steps'] for r in steps),completed_setups=len(receipts))
+                     physics_steps=sum(r['steps'] for r in steps),completed_setups=len(receipts),
+                     native_cone_allowlist_exception=exception_record)
+        exception_record['restored_to_before'] = physical.NATIVE_D6_COMPATIBLE_VERSIONS == before_allowlist
+        (a.output/'native_cone_allowlist_exception.json').write_text(json.dumps(exception_record,indent=2)+'\n')
         (a.output/'setup_error.json').write_text(json.dumps(error,indent=2)+'\n')
         raise
     for receipt, record in zip(receipts, steps):
@@ -126,11 +153,14 @@ def run(a):
         receipt['cpu_us_per_step'] = record['physics_cpu_ns']/record['steps']/1000
         receipt['physics_rtf'] = record['steps']*a.dt/(record['physics_wall_ns']/1e9)
     wall = time.perf_counter()-started
+    exception_record['restored_to_before'] = physical.NATIVE_D6_COMPATIBLE_VERSIONS == before_allowlist
+    (a.output/'native_cone_allowlist_exception.json').write_text(json.dumps(exception_record,indent=2)+'\n')
     output = dict(candidate=a.candidate, timestep=a.dt, affinity=sorted(os.sched_getaffinity(0)),
                   suite_wall_s=wall, original_suite_accepted=summary['accepted'],
                   original_readbacks_match=summary['readbacks_match'],
                   note='The unmodified suite accepted/readbacks_match demand baseline iterations; compare original case physics scores separately.',
                   runtime=receipts,
+                  native_cone_allowlist_exception=exception_record,
                   factors=factors,resource_binding='existing immutable-snapshot resource_root binding' if a.snapshot_binding else 'public resource resolver',
                   digital_button_links=digital,
                   sources={str(p): hashlib.sha256(p.read_bytes()).hexdigest()
@@ -153,6 +183,8 @@ def main():
     p.add_argument('--dt', type=float, choices=(.001, .004), required=True)
     p.add_argument('--snapshot-binding',action='store_true')
     p.add_argument('--library',type=Path)
+    p.add_argument('--allow-l2-native-cone',action='store_true',
+                   help='Reviewer-authorized experiment-only exact L2 version allowlist extension')
     run(p.parse_args())
 
 

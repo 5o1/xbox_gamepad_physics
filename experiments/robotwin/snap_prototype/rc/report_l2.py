@@ -61,23 +61,67 @@ def main():
     write_csv(root/'snap_cases.csv',cases)
     if failures:write_csv(root/'snap_failures.csv',failures)
     errors=[(f,read(f)) for f in (root/'pad').glob('**/setup_error.json')] if (root/'pad').exists() else []
+    names=expected_cases(a.repo)
+    pad_groups=('baseline',selected) if selected else ('baseline',)
+    complete_pad=selected is not None and all((root/'pad'/g/f'dt{ms}'/'override_receipt.json').exists()
+                                             for g in pad_groups for ms in (1,4))
+    pad_indexes={}
+    for g in pad_groups:
+        for ms in (1,4):
+            for suite in names:
+                path=root/'pad'/g/f'dt{ms}'/suite/'results.json'
+                pad_indexes[(g,ms,suite)]={case_key(suite,r):r for r in read(path)['results']} if path.exists() else {}
+    differences=[]
+    if selected:
+        for ms in (1,4):
+            for suite,ids in names.items():
+                for name in ids:
+                    b=pad_indexes[('baseline',ms,suite)].get(name)
+                    c=pad_indexes[(selected,ms,suite)].get(name)
+                    if b is not None and c is not None:
+                        bp=bool(b.get('passed',b.get('status')=='passed'))
+                        cp=bool(c.get('passed',c.get('status')=='passed'))
+                        if bp!=cp:differences.append(dict(dt_ms=ms,suite=suite,case=name,baseline=bp,selected=cp,
+                                                         kind='regression' if bp else 'improvement'))
+    regressions=[d for d in differences if d['kind']=='regression']
+    improvements=[d for d in differences if d['kind']=='improvement']
+    baseline_passes=sum(bool(r.get('passed',r.get('status')=='passed'))
+                        for (g,ms,suite),items in pad_indexes.items() if g=='baseline' for r in items.values())
+    selected_passes=sum(bool(r.get('passed',r.get('status')=='passed'))
+                        for (g,ms,suite),items in pad_indexes.items() if g==selected for r in items.values())
+    (root/'pad_comparison.json').write_text(json.dumps(dict(complete=complete_pad,changes=differences,
+                                                         regressions=regressions,improvements=improvements,
+                                                         baseline_passes=baseline_passes,selected_passes=selected_passes,
+                                                         retained_baseline_passes=baseline_passes-len(regressions)),indent=2)+'\n')
     out=['# SAPIEN Phase 2: S6 L2 factorial and S7 pad check', '', '## Failures and selection', '']
     if errors:
         for path,error in errors:
-            out.append(f"- **S7 stopped:** {error['exception']}: {error['message']} "
+            label='Historical setup rejection (resolved by the authorized exception)' if complete_pad else 'S7 setup rejection'
+            out.append(f"- **{label}:** {error['exception']}: {error['message']} "
                        f"Physics steps completed: {error['physics_steps']}. "
                        f"Evidence: `{path.relative_to(root)}`.")
-        out += ['- This is a loader/dependency setup rejection, not a measured physics failure. '
-                'No version remapping, source edit or compatibility-guard bypass was applied. '
-                'Pad comparison and unexecuted timing values remain unavailable.',
-                '- The exact guard is `src/xbox_gamepad_physics/robotwin/physical.py::require_native_cone_engine`: '
-                'its allowlist contains only a2/a3. Per S-3\'s stop rule, S7 stopped at selected-group '
-                '1 ms setup; baseline and remaining comparisons were not started after this blocker. '
-                'A test-only exception for the exact L2 version is pending reviewer direction.', '']
+        out += ['- The initial rejection is not a physics failure. The reviewer subsequently '
+                'authorized adding only the exact L2 version to the in-memory allowlist. '
+                'Actual package metadata, a2/a3 entries, all other checks and source files '
+                'remain unchanged. The a3 baseline is run without that monkeypatch.', '']
+    if complete_pad:
+        out += [f"**S7 comparison completed:** {len(regressions)} newly failing frozen cases and "
+                f"{len(improvements)} improvements across the two timesteps; "
+                f"{baseline_passes-len(regressions)}/{baseline_passes} previously passing cases retained. Known failures "
+                'and every original case quantity are retained below.', '']
+        for group in pad_groups:
+            for ms in (1,4):
+                failed=[f'{suite}:{name}' for suite,ids in names.items() for name in ids
+                        if (r:=pad_indexes[(group,ms,suite)].get(name)) is not None
+                        and not bool(r.get('passed',r.get('status')=='passed'))]
+                out.append(f"- {group}, {ms} ms failures: {', '.join(failed) if failed else 'none'}.")
+        if differences:
+            out += ['', 'Case changes: '+ '; '.join(f"{d['dt_ms']} ms {d['suite']}:{d['case']} {d['kind']}" for d in differences)+'.', '']
     if selected:
         out += [f'**Selected for S7: `{selected}`**, the complete passing combination with the fewest enabled factors. '
                 f"It passes {stats[selected]['point_pass']}/184 point-force and {stats[selected]['probe_pass']}/32 probe cases. "
-                'This is a prototype-matrix GO, not a production or whole-pad acceptance claim.', '']
+                'The pad comparison reports non-regression and remaining failures separately; '
+                'this is not a claim that every pad case passes or a production adoption.', '']
     else:
         out += ['**No combination is selected:** no L2 group passes the complete frozen matrix. '
                 'No partial result is promoted to GO.', '']
@@ -147,13 +191,41 @@ def main():
             'unchanged. The boost applies to the **whole gamepad articulation**, '
             'because iteration counts are per articulation.', '',
             'Frozen test/scoring files remain unchanged. The original suite '
-            'accepted/readbacks_match flags also check for baseline iterations; '
+            'accepted/readbacks_match flags also check for baseline iterations '
+            'and historical expected pass/fail counts; '
             'the wrapper retains those values and compares original physics '
             'case results separately. The whole-pad scene includes gravity and '
             'the loader\'s native cone, friction and persistent click preload; '
-            'this differs from the isolated snap fixture.', '']
-    names=expected_cases(a.repo)
-    pad_groups=('baseline',selected) if selected else ('baseline',)
+            'this differs from the isolated snap fixture. Existing full_controls '
+            'mechanics are retained; the prototype dual-branch model is not '
+            'installed into the assets by this check.', '']
+    out += ['### Exact test-only native-cone exception', '',
+            'The reviewer authorized this exception because l2dev1 is the a3 '
+            'source and the identical a3 PhysX patch plus two opt-in bindings '
+            '(B2 patch file list and hashes); the native-cone requirement is '
+            'unchanged, and B2 tests show default behavior identical to a3. '
+            '`S7_exception_provenance.json` records the B2 report/patch hashes. '
+            'The exception exists only inside the wrapper context and is '
+            'restored after execution. The baseline uses no allowlist patch.', '',
+            '| Group | dt ms | Module / symbol | Applied | Before | After | Restored |',
+            '|---|---:|---|---|---|---|---|']
+    for group in pad_groups:
+        for ms in (1,4):
+            path=root/'pad'/group/f'dt{ms}'/'native_cone_allowlist_exception.json'
+            if path.exists():
+                r=read(path)
+                out.append(f"| {group} | {ms} | {r['module']}.{r['symbol']} | {r['applied']} | "
+                           f"{', '.join(r['before'])} | {', '.join(r['after'])} | {r['restored_to_before']} |")
+    out += ['', '### Frozen group counts', '',
+            '| dt ms | Suite | Baseline pass / executed | Selected pass / executed |',
+            '|---:|---|---:|---:|']
+    for ms in (1,4):
+        for suite in names:
+            cells=[]
+            for g in pad_groups:
+                rr=list(pad_indexes[(g,ms,suite)].values())
+                cells.append(f"{sum(bool(r.get('passed',r.get('status')=='passed')) for r in rr)}/{len(rr)}")
+            out.append(f'| {ms} | {suite} | '+' | '.join(cells)+' |')
     pad_rows=[]
     for ms in (1,4):
         out += [f'### Frozen cases at {ms} ms', '',
@@ -187,17 +259,29 @@ def main():
             'simulated time divided by that sum; end-to-end RTF also includes '
             'fixture loading, force application, logging and scoring. Process '
             'CPU time is recorded to distinguish scheduling delay. Unavailable '
-            'or zero-step runs have no RTF estimate.', '',
-            '| Environment/group | dt ms | Steps | Physics wall us/step | CPU us/step | Physics RTF | End-to-end RTF |',
-            '|---|---:|---:|---:|---:|---:|---:|']
+            'or zero-step runs have no RTF estimate. S7 uses fixed core 114 at '
+            'nice 19 for both configurations (core 24 measured 46.5% idle; '
+            'no fully idle core in the sample). It is a shared-node observation, '
+            'not an isolated benchmark.', '',
+            '| Environment/group | dt ms | Steps | Physics wall us/step | CPU us/step | Physics RTF | End-to-end RTF | Original accepted |',
+            '|---|---:|---:|---:|---:|---:|---:|---|']
     for g in pad_groups:
         for ms in (1,4):
             path=root/'pad'/g/f'dt{ms}'/'override_receipt.json'
             if path.exists():
                 r=read(path)
                 out.append(f"| {g} | {ms} | {r['total_steps']} | {r['physics_wall_us_per_step']:.7g} | "
-                           f"{r['physics_cpu_us_per_step']:.7g} | {r['physics_rtf']:.7g} | {r['end_to_end_rtf']:.7g} |")
-            else:out.append(f'| {g} | {ms} | unavailable | n/a | n/a | n/a | n/a |')
+                           f"{r['physics_cpu_us_per_step']:.7g} | {r['physics_rtf']:.7g} | {r['end_to_end_rtf']:.7g} | {r['original_suite_accepted']} |")
+            else:out.append(f'| {g} | {ms} | unavailable | n/a | n/a | n/a | n/a | n/a |')
+    out += ['', 'The selected run\'s original `accepted=False` is retained. The '
+            'unmodified suite requires policy iterations (10/1 or 64/16), so '
+            'the intentional 32/1 or 128/16 override fails its configuration '
+            'readback check. At 4 ms the selected result also improves T4 '
+            'from the historical 23/26 to 25/26, which differs from the '
+            'suite\'s exact historical-count assertion. These original flags '
+            'are not rewritten. The requested physical comparison uses the '
+            'unchanged per-case criteria and explicitly reports zero new '
+            'failures, two improvements and the persistent Pair failure.', '']
     verification=root/'verification.json'
     if verification.exists():
         v=read(verification)
@@ -210,9 +294,22 @@ def main():
                 'iterations were checked in every sidecar. Frozen src/tests '
                 'and shared protocol/metric files remain unchanged. See '
                 '`s6_s7/verification.json` and execution/source manifests.', '']
+    pad_verification=root/'pad_verification.json'
+    if pad_verification.exists():
+        v=read(pad_verification)
+        out += [f"S7 independently checked all {v['pad_case_results']} case results and "
+                f"{v['native_runtime_readbacks']} native runtime readbacks; "
+                f"{len(v['errors'])} verification errors. Raw frozen rescoring covered "
+                '104 T4, 24 cone and 40 T3v2 traces; 72 T1/T2 checks used '
+                'their recorded criterion quantities. The exact allowlist '
+                'addition, unpatched baseline, actual wheel versions, flag, '
+                'whole-articulation iterations, untouched CFM, binding and '
+                'timing arithmetic were checked. Required resource and frozen '
+                'T4 input hashes match across all four runs; 185 src/test '
+                'file hashes remain unchanged. See `s6_s7/pad_verification.json`.', '']
     out += ['## Unauthorized choices I made', '',
-            '- Chose core 83 at nice 19 after the CPU sample; kept a single '
-            'simulation process active at a time.',
+            '- Used core 83 for S6 and fixed core 114 for all S7 runs at nice '
+            '19; kept a single simulation process active at a time.',
             '- Reused the exact v2 runner through a model-factory hook. This '
             'changes construction only; drive, relay, load and scoring loops '
             'are unchanged.',
@@ -223,9 +320,9 @@ def main():
             '- Derive digital CFM targets from the frozen motion contract, '
             'excluding analog trigger scalar channels and stick tilt axes. '
             'No CFM setter is called unless the selected group contains CFM0.',
-            '- Keep the actual package version and the native-cone compatibility '
-            'guard intact. No unrequested version alias or validation bypass '
-            'is used to turn a setup rejection into a physics result.', '',
+            '- Applied only the exact reviewer-authorized in-memory allowlist '
+            'extension for L2. The guard function, package metadata and source '
+            'files are unchanged; baseline has no allowlist monkeypatch.', '',
             '## Evidence and stop point', '',
             '- `s6_s7/snap/*_index.json` and all matching full-resolution '
             'NPZ/JSON files; `snap_cases.csv`, `snap_failures.csv` and '
@@ -243,9 +340,11 @@ def main():
             '- S-3 is copied verbatim below. No production asset/default, '
             'src/test file, shared environment, resource tree or engine '
             'source was changed. No hardware I/O, station or renderer was used.', '',
-            'A snap-matrix selection is not claimed as a deployable pad fix '
-            'until the frozen pad check can execute and its results are '
-            'reviewed. No production adoption or publication is performed.', '',
+            'The recorded pad comparison is evidence for reviewer selection; '
+            'known failures remain explicit. No production adoption, default '
+            'change or publication is performed.', '',
+            '## S7 exception authorization (verbatim)', '', '```markdown',
+            (root/'S7_EXCEPTION_RULING_VERBATIM.md').read_text().rstrip('\n'), '```', '',
             '## Ruling S-3 (verbatim)', '', '```markdown',
             (root/'ruling_S3_VERBATIM.md').read_text().rstrip('\n'), '```', '']
     (root.parent/'S4_REPORT.md').write_text('\n'.join(out))
