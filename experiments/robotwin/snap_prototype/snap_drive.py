@@ -1,18 +1,4 @@
-"""One read/relay/native-force-drive update at each scene timestep."""
-
-class FrozenRelay:
-    """B1-only copy of the frozen relay; B2 consumes protocol.Relay directly."""
-    def __init__(self, btn, z0=0):
-        self.btn, self.z = btn, z0
-
-    def update(self, q):
-        if self.z == 0 and q >= self.btn.q_p:
-            self.z = 1
-        elif self.z == 1 and q <= self.btn.q_r:
-            self.z = 0
-        return self.z
-
-
+"""Per-step relay and native force drive, including the post-registration load diagnostic."""
 class SnapDrive:
     def __init__(self, model, branch_linear, relay):
         self.model, self.branch_linear, self.relay = model, branch_linear, relay
@@ -22,10 +8,11 @@ class SnapDrive:
         m = self.model
         q = float(m.art.get_qpos()[0])
         z = self.relay.update(q)
+        k, target = self.branch_linear(m.btn, z)
+        implicit = m.group.startswith('implicit_load')
         if not fixed:
-            k, target = self.branch_linear(m.btn, z)
-            m.set_drive(k, target)
-        m.art.set_qf([load])
+            m.set_drive(k, target + load/k if implicit else target)
+        m.art.set_qf([0.0 if implicit else load])
         return z
 
     def step(self, load, probe_s=None):
@@ -33,6 +20,9 @@ class SnapDrive:
         z = self.update(load)
         self.readback[z] = m.drive_readback()
         applied = float(m.art.get_qf()[0])
+        if m.group.startswith('implicit_load'):
+            k, target = self.branch_linear(m.btn, z)
+            applied = float(m.joint.stiffness)*(float(m.joint.get_drive_target()[0])-target)
         if probe_s is not None:
             m.move_probe(probe_s)
         m.scene.step()

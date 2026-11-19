@@ -133,7 +133,7 @@ class Model:
         for shape in self.link.get_collision_shapes():
             shape.set_contact_offset(self.contact_offset)
             shape.set_rest_offset(self.rest_offset)
-        if group == 'cfm0':
+        if group.endswith('cfm0'):
             adapter.set_cfm(self.link, 0.0)
         self.art.set_qpos([0])
         self.art.set_qvel([0])

@@ -9,7 +9,8 @@ from types import SimpleNamespace
 import numpy as np
 
 from .model import Adapter, Model, read_inertial
-from .snap_drive import FrozenRelay, SnapDrive
+from .snap_drive import SnapDrive
+from experiments.common.snap_prototype.protocol import Relay
 
 
 def save_json(path, value):
@@ -70,7 +71,7 @@ def gate(urdf, library, output):
             for group in ('main','cfm0'):
                 for branch, factor in ((0,.6),(1,.55)):
                     m = Model(btn,dt,group,urdf,adapter)
-                    drive = SnapDrive(m,temporary_branch,FrozenRelay(btn))
+                    drive = SnapDrive(m,temporary_branch,Relay(btn))
                     loads = np.r_[np.full(round(1/dt),2*btn.Fp),np.full(round(2/dt),factor*btn.Fp)] if branch else np.full(round(2/dt),factor*btn.Fp)
                     trace = {key:[] for key in ('t','P_cmd','P_meas','q','v','z','qf_after','drive_force','limit_impulse','cfm_scale','drive_cap_fraction')}
                     for n, load in enumerate(loads):
