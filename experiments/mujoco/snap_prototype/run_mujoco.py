@@ -57,8 +57,13 @@ def model_xml(btn,dt,radius=None,integrator='discrete'):
     </body></body>{sphere}</worldbody></mujoco>'''
 
 
-def build(btn,dt,radius=None,integrator='discrete'):
+def build(btn,dt,radius=None,integrator='discrete',group='MuJoCo_main',dpad_margin_rad=None):
     xml=model_xml(btn,dt,radius,integrator)
+    if group=='click_limit':
+        from experiments.mujoco.snap_prototype.click_limit import apply
+        xml=apply(xml,btn,dpad_margin_rad)
+    elif group!='MuJoCo_main':
+        raise ValueError(group)
     m=mj.MjModel.from_xml_string(xml);d=mj.MjData(m)
     mj.mj_forward(m,d)
     if not np.isclose(d.M[0],btn.inertia,rtol=2e-12,atol=1e-16):
@@ -132,9 +137,9 @@ def contact_load(m,d,cap_id):
     return float(generalized[0])
 
 
-def run_case(b,case,dt,integrator='discrete'):
+def run_case(b,case,dt,integrator='discrete',group='MuJoCo_main',dpad_margin_rad=None):
     probe=case.startswith('C5');p=probe_profile(case,b,dt) if probe else load_profile(case,b,dt)
-    m,d,xml,settings=build(b,dt,p.radius_m if probe else None,integrator)
+    m,d,xml,settings=build(b,dt,p.radius_m if probe else None,integrator,group,dpad_margin_rad)
     n=len(p.t);P=np.zeros(n) if probe else p.P
     tr=dict(t=p.t,P_cmd=P,P_meas=np.empty(n),q=np.empty(n),v=np.empty(n),z=np.empty(n,dtype=np.int8),drive_force=np.empty(n),limit_impulse=np.zeros(n))
     if probe:
@@ -161,14 +166,23 @@ def run_case(b,case,dt,integrator='discrete'):
     projection_error=float(np.max(np.abs(tr['P_meas']-tr['engine_contact_load']))) if probe else None
     if probe and projection_error>1e-8*b.Fp:
         raise RuntimeError(f'Contact projection implementation bug: {projection_error/b.Fp} Fp')
-    meta=dict(contact_projection_max_error=projection_error,backend='mujoco',group='MuJoCo_main',version=mj.__version__,distribution_version=distribution_version('mujoco'),python=platform.python_version(),dt=dt,button=b.name,case_id=case,q0=0.,v0=0.,z0=0,solver_settings=settings,
+    meta=dict(contact_projection_max_error=projection_error,backend='mujoco',group=group,version=mj.__version__,distribution_version=distribution_version('mujoco'),python=platform.python_version(),dt=dt,button=b.name,case_id=case,q0=0.,v0=0.,z0=0,solver_settings=settings,
               load_application='mocap sphere contact, mj_contactForce transformed to world then mj_applyFT for exact generalized load' if probe else 'qfrc_applied[0], exact generalized equivalent; read back after mj_step',
               solver_source='built mujoco/full_controls/scene_fixed.xml option/flags and target joint attributes; no click/tendon response substitution',
               source_evidence=dict(passive=SOURCE+'engine_passive.c#L679-L685',metric=SOURCE+'engine_metric.c#L2055-L2117',position_stage=SOURCE+'engine_forward.c#L172-L175',step=SOURCE+'engine_forward.c#L2022-L2058'),
               binary_source_correspondence='Pinned source is the release commit cited by the prior reports; binary-source reproducible build identity is not independently attested.',warnings=[dict(number=int(w.number),lastinfo=int(w.lastinfo)) for w in d.warning])
-    path=OUT/integrator/f'dt{dt:g}'/b.name/f'{case}.npz';save_trace(path,tr,meta)
+    if group=='click_limit':
+        from experiments.mujoco.snap_prototype.click_limit import metadata
+        meta['diagnostic']=metadata(b,settings)
+        meta['solver_source']='Ruling A-1: CLICK_LIMIT_RESPONSE and builder.py:198-205 native joint-limit attributes; hinge margin converted from 10 nm at registered 0.01 m lever'
+        settings['range']=m.jnt_range[0].tolist()
+        settings['joint_reference']=float(m.qpos0[0])
+    output=OUT if group=='MuJoCo_main' else OUT/group
+    path=output/integrator/f'dt{dt:g}'/b.name/f'{case}.npz';save_trace(path,tr,meta)
     path.with_suffix('.xml').write_text(xml)
-    return dict(button=b.name,dt=dt,case_id=case,integrator=integrator,trace=str(path.relative_to(ROOT)),metrics=evaluate(tr,b,case,dt,meta))
+    row=dict(button=b.name,dt=dt,case_id=case,integrator=integrator,trace=str(path.relative_to(ROOT)),metrics=evaluate(tr,b,case,dt,meta))
+    if group!='MuJoCo_main':row['group']=group
+    return row
 
 
 def overhead(steps=20000):
@@ -194,21 +208,31 @@ def overhead(steps=20000):
 
 
 def main():
-    ap=argparse.ArgumentParser();ap.add_argument('--overhead',action='store_true');args=ap.parse_args()
+    ap=argparse.ArgumentParser();ap.add_argument('--overhead',action='store_true')
+    ap.add_argument('--group',choices=('MuJoCo_main','click_limit'),default='MuJoCo_main')
+    ap.add_argument('--dpad-margin-rad',type=float)
+    args=ap.parse_args()
     OUT.mkdir(parents=True,exist_ok=True)
-    if args.overhead:overhead();return 0
+    if args.overhead:
+        if args.group!='MuJoCo_main':raise ValueError('Diagnostic overhead not requested')
+        overhead();return 0
     gate=json.loads((ROOT/'build/experiments/snap_prototype/reference/convergence_summary.json').read_text())
     if gate['accepted_h'] is None:raise RuntimeError('Critical reference gate failed; stop')
-    if not verify_runtime():print('CRITICAL: runtime branch writes do not match same-step implicit formula');return 2
-    if not expressibility():print('CRITICAL: two-branch expressibility failed');return 2
+    if args.group=='MuJoCo_main':
+        if not verify_runtime():print('CRITICAL: runtime branch writes do not match same-step implicit formula');return 2
+        if not expressibility():print('CRITICAL: two-branch expressibility failed');return 2
+    elif args.dpad_margin_rad is None:
+        raise ValueError('Set --dpad-margin-rad after resolving the reviewer hinge-unit question')
+    output=OUT if args.group=='MuJoCo_main' else OUT/args.group
+    output.mkdir(parents=True,exist_ok=True)
     rows=[]
     # Every point-force run is evaluated before any probes are started.
     for suite in (CASES,PROBE_CASES):
         for name in BUTTONS:
             for dt in (.001,.004):
                 for case in suite:
-                    row=run_case(button(name),case,dt);rows.append(row)
-                    (OUT/'metrics.json').write_text(json.dumps(rows,indent=2))
+                    row=run_case(button(name),case,dt,group=args.group,dpad_margin_rad=args.dpad_margin_rad);rows.append(row)
+                    (output/'metrics.json').write_text(json.dumps(rows,indent=2))
                 print(name,dt,'point' if suite==CASES else 'probe','done',flush=True)
     return 0
 
