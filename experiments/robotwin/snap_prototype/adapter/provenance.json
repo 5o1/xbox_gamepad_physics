@@ -1,0 +1,9 @@
+{
+  "source_directory": "build/experiments/phase2_research/bottoming",
+  "sha256_of_unchanged_originals": {
+    "build_adapter.py": "58f756ce4f29e4c5f676db08c48eacfc0c3ba3eb75b592b7b2a4ee6da82dc783",
+    "source_review/solver_readback.cpp": "2e1297a766fa259c186e2d941ede6f5dbfcf3fad7035404f113760d5b80aec18"
+  },
+  "physx_commit": "5ca9f472105a90d70d957c243cb0ef36fe251a9f",
+  "note": "Diagnostic-only adapter; compiled in the run mirror, never in a shared environment."
+}
