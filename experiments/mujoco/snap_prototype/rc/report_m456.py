@@ -21,7 +21,7 @@ def main():
     built=json.loads((m5/'built_forward_cost.json').read_text())
     manifest=json.loads((m5/'manifest.json').read_text())
     m4=json.loads((out/'m4/verification.json').read_text())
-    lines=['# MuJoCo snap Phase 2: M4–M6 delivery','','## Failures first and decision','']
+    lines=['# MuJoCo snap Phase 2: consolidated M1–M6 report','','## Failures first and decision','']
     status={}
     for group in GROUPS:
         subset=[r for r in rows if r['group']==group]
@@ -88,7 +88,7 @@ def main():
         with (m5/filename).open('w',newline='') as stream:
             writer=csv.DictWriter(stream,fieldnames=flat[0]);writer.writeheader();writer.writerows(data)
     lines += ['', '## Measured per-step cost and built-model estimate', '',
-        'Pinned core 2, existing MuJoCo environment, OMP/OpenBLAS one thread. Timed matrix loops include relay/ctrl update, point/probe command write and native step with the callback, excluding trace logging/contact projection/compression. Statistics below concatenate actual timings for every physics step in each button/period/group. Thus both whole-load behavior and cost tails are retained, rather than timing only an inactive stop. These are wall-clock measurements subject to scheduler noise, not deterministic real-time guarantees.', '',
+        'Shared machine, pinned core 2, existing MuJoCo environment, OMP/OpenBLAS one thread. Affinity does not reserve the CPU. Timed matrix loops include relay/ctrl update, point/probe command write and native step with the callback, excluding trace logging/contact projection/compression. Statistics below concatenate actual timings for every physics step in each button/period/group. Thus both whole-load behavior and cost tails are retained, rather than timing only an inactive stop. These are wall-clock measurements subject to scheduler noise, not deterministic real-time guarantees.', '',
         '| Group | Button | dt ms | µs/step mean / median / p90 | Scratch forwards mean / median / p90 / max |',
         '| --- | --- | --- | --- | --- |']
     counts_all=[];times_all=[];timing_summary=[]
@@ -122,7 +122,7 @@ def main():
         lines.append('| '+' | '.join([row['group'],row['button'],num(row['dt']*1000),num(row['modes']['fixed']['update_us']),num(row['modes']['snap']['update_us']),num(row['additional_update_us'])])+' |')
     lines += ['',
         f"The L3 suite contains {len(counts):,} physics steps; weighted mean time **{num(np.mean(times))} µs/step**, median {num(np.median(times))} µs. Scratch forward calls: mean **{num(cmean)}**, median {num(cmedian)}, p90 {num(cp90)}, max {cmax}. The frozen callback can do more calls with the affine model’s zero joint-stiffness bracket scale; that overhead is measured, not optimized away.", '',
-        f"Read-only real built model: {built['nv']} velocities, {built['nbody']} bodies, {built['ngeom']} geoms, {built['nu']} actuators; fixed neutral state has {built['ncon']} contacts and {built['nefc']} constraint rows. A separate run after matrix completion measured 12,000 full mj_forward calls after 1,000 warmups: mean **{num(built['mean_us'])} µs**, median {num(built['median_us'])}, p90 {num(built['p90_us'])}. The earlier overlapping cost probe was replaced by this separate measurement. Scene SHA256, raw samples and settings context are in m5/built_forward_cost.json and built_forward_us.npy.", '',
+        f"Read-only real built model: {built['nv']} velocities, {built['nbody']} bodies, {built['ngeom']} geoms, {built['nu']} actuators; fixed neutral state has {built['ncon']} contacts and {built['nefc']} constraint rows. A separate run after matrix completion measured 12,000 full mj_forward calls after 1,000 warmups: mean **{num(built['mean_us'])} µs**, median {num(built['median_us'])}, p90 {num(built['p90_us'])}. This dedicated cost measurement ran separately from the matrix. Scene SHA256, raw samples and settings context are in m5/built_forward_cost.json and built_forward_us.npy.", '',
         f"Requested report-only production projection: {num(built['mean_us'])} µs × {num(cmean)} scratch forwards = **{num(projection['incremental_mean_us'])} µs extra per physics step**. Including one normal forward gives approximately **{num(projection['total_mean_us'])} µs** of forward work. The p90-count and maximum-count projections are {num(projection['incremental_p90_count_us'])} and {num(projection['incremental_max_count_us'])} µs extra. These products estimate one scalar stop prediction on the full model; they exclude data-copy/Python/control overhead and do not measure coupled multi-button root finding, active-contact complexity or dynamics stepping on the full controller. A neutral-state timing is not a bound on loaded scene cost. Do not treat this projection as successful deployment or guaranteed 1 kHz budget.", '',
         '## Verification and artifacts', '',
         f"[m5/verification.json](m5/verification.json): all {verification['traces']} traces reload and reproduce scores exactly, with complete case/time/load arrays, unchanged model fingerprints, zero armature, unchanged joint damping, zero actuator damping, unsaturated affine gains and v2 metadata. No warning/reset occurred in either group. Maximum contact-projection disagreement is {num(verification['max_contact_projection_error_over_Fp'])} Fp. Runtime source hashes match manifest.json; frozen REVIEW_CONFIG/protocol hashes are unchanged. Each run retains NPZ, metrics/solver JSON, affine MJCF and raw timings. Added stop force, its work, total applied load and external/contact P_meas are separate; K6 was not changed to credit added stop work.", '',
@@ -148,7 +148,20 @@ def main():
         '```', '',
         'M4 commit: 15a9084. Step commits and final hashes are also recorded in DELIVERY_M456.json at delivery. No push, production model/core/default change, sibling edit or physical IO occurred.', '',
         '## Reviewer ruling (verbatim)', '',(out/'RULING_M1.md').read_text().rstrip()]
-    (out/'M_REPORT.md').write_text('\n'.join(lines)+'\n')
+    text='\n'.join(lines)+'\n'
+    m4_section='## M4: per-data affine relay'+text.split('## M4: per-data affine relay',1)[1].split('## M5:',1)[0]
+    (out/'M4_REPORT.md').write_text(m4_section)
+    history=out/'M1_M3_REPORT.md'
+    if history.exists():
+        historical='\n'.join('#'+line if line.startswith('#') else line for line in history.read_text().splitlines())
+        text+='\n## M1–M3 stage evidence (regenerated)\n\nThe following preserves the earlier stage findings. Its pending-full-rerun language describes that historical stage; the completed M4–M6 results above supersede it.\n\n'+historical+'\n'
+    comparison=out/'REGENERATION_COMPARISON.md'
+    if comparison.exists():
+        text+='\n'+comparison.read_text()+'\n'
+    ruling2=out/'RULING_M2.md'
+    if ruling2.exists():
+        text+='\n## Reviewer ruling M-2 (verbatim)\n\n'+ruling2.read_text().rstrip()+'\n'
+    (out/'M_REPORT.md').write_text(text)
     (m5/'decision.json').write_text(json.dumps(status,indent=2))
     print(json.dumps(dict(decisions=status,projection=projection),indent=2))
 
