@@ -228,3 +228,33 @@ def probe_profile(case_id, btn, dt):
     s = np.interp(t, *np.array(knots).T)
     phases = {'loading': (0,3), 'unloading': (3,6)} if ramp else {'loading':(0,.1),'hold':(.1,.3),'unloading':(.3,.4)}
     return ProbeProfile(t,s,.004 if case_id.endswith('r4') else .007,gap,phases,{})
+
+
+def dpad_probe_pose(s, radius_m, lever_m=.01, *, axis=(-1., 0., 0.),
+                    pivot=(0., 0., 0.), load_point=(0., .01, 0.),
+                    cap_normal=(0., 0., 1.)):
+    """Return (center_xyz, rotation_3x3) in the supplied joint frame (v2).
+
+    ``axis`` points in the positive Dpad_up direction (the negative of the
+    built dpad_vertical axis). ``s`` is its q-equivalent angle in radians.
+    Neutral load-point distance from the axis is ``lever_m``; the sphere
+    center is the rotated load point plus radius times the rotated outward
+    cap normal. Defaults match the standalone fixture. Backends can supply
+    their own joint-frame vectors. Rotation maps neutral vectors to s.
+    No simulator imports; scalar and array s are supported.
+    """
+    a = np.asarray(axis, dtype=float)
+    a = a / np.linalg.norm(a)
+    p = np.asarray(pivot, dtype=float)
+    r = np.asarray(load_point, dtype=float) - p
+    normal = np.asarray(cap_normal, dtype=float)
+    normal = normal / np.linalg.norm(normal)
+    if radius_m <= 0 or lever_m <= 0 or not np.isclose(
+            np.linalg.norm(r - (r @ a)*a), lever_m, rtol=1e-10, atol=1e-12):
+        raise ValueError('Positive radii and a load point at lever_m from the axis are required')
+    cross = np.array([[0., -a[2], a[1]], [a[2], 0., -a[0]], [-a[1], a[0], 0.]])
+    angle = np.asarray(s, dtype=float)[..., None, None]
+    rotation = (np.cos(angle)*np.eye(3) + (1-np.cos(angle))*np.outer(a, a)
+                + np.sin(angle)*cross)
+    center = p + np.einsum('...ij,j->...i', rotation, r + radius_m*normal)
+    return center, rotation

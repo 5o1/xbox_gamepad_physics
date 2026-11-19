@@ -26,7 +26,9 @@ def _first(mask):
     return int(a[0]) if len(a) else None
 
 
-def evaluate(trace, btn, case_id, dt, meta=None):
+def evaluate(trace, btn, case_id, dt, meta=None, protocol_version=2):
+    if protocol_version not in (1, 2):
+        raise ValueError('protocol_version must be 1 or 2')
     meta = meta or {}
     if meta.get('decimation_stride', 1) != 1:
         raise ValueError('Evaluate full-resolution data; decimated plots cannot certify criteria')
@@ -77,7 +79,7 @@ def evaluate(trace, btn, case_id, dt, meta=None):
     elif case_id[:3] in ('C2a','C2b','C2c','C2d'):
         a,b = phases['hold']
         start = a
-        if case_id.startswith('C2b'):
+        if case_id.startswith('C2b') and protocol_version == 1:
             start = (t[t0]+5*dt) if t0 is not None else np.inf
         end = a+2
         mask = (t>=start)&(t<end)
