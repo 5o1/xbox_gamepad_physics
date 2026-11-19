@@ -44,3 +44,21 @@ all 32 probe references were regenerated with the corrected kernel in a fresh
 process. Full-resolution q>=max(0,s(t+h)) and [0,T] bounds hold to the
 1e-9 T numerical verification tolerance; the stored validation maxima are zero.
 No further A2 corrections were needed.
+
+A3 correction 1 (startup, before engine cases): installed MuJoCo 3.16 exposes
+packed inertia as data.M rather than older data.qM. The inertia readback was
+updated to M[0] for this single-DOF model. No physics value changed.
+
+A3 correction 2 (runtime check serialization): numpy comparison booleans were
+not JSON serializable. Pass fields are now explicitly converted to Python bool
+in runtime-write and expressibility results. No threshold changed.
+
+A3 validation executed: all four alternating same-step spring writes exactly
+match the implicit scalar formula; all 16 branch-equilibrium checks pass (max
+error/T 1.590282003313127e-16). All 184 point runs were evaluated before all
+32 probes. Engine-projected contact force agrees with the independent contact
+constraint-row generalized force on every probe step. No third A3 fix was
+needed. All 216 MuJoCo cases fail K5; these are reported without tuning limits.
+All other applicable engine criteria pass. Eight fine-reference C2b K3
+components fail under the literal five-fine-step condition; all full 10 s hold
+states persist. Pinned-core overhead uses 20000 measured steps per loop.
