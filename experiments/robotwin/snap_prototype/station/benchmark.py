@@ -80,6 +80,7 @@ def main():
         aq.time = SimpleNamespace(**{k: getattr(time, k) for k in dir(time) if not k.startswith("__")})
         aq.time.monotonic_ns = lambda: clock["steps"] * 1_000_000
     native_arrays, total_arrays = [], []
+    native_cpu_arrays, total_cpu_arrays = [], []
     pad_states = []
     original_factory = collection.create_backend
 
@@ -88,11 +89,16 @@ def main():
             super().__init__(scene)
             self.samples = []
             native_arrays.append(self.samples)
+            self.cpu_samples = []
+            native_cpu_arrays.append(self.cpu_samples)
 
         def step(self):
             start = time.perf_counter_ns()
+            cpu_start = time.thread_time_ns()
             self.scene.step()
+            cpu_elapsed = time.thread_time_ns() - cpu_start
             elapsed = time.perf_counter_ns() - start
+            self.cpu_samples.append(cpu_elapsed)
             self.ns += elapsed
             self.samples.append(elapsed)
 
@@ -100,6 +106,8 @@ def main():
         backend = original_factory(*args, **kwargs)
         samples = []
         total_arrays.append(samples)
+        cpu_samples = []
+        total_cpu_arrays.append(cpu_samples)
         original_step = backend.step
         root = backend.gamepad.articulation.root
         clock["steps"] = 0
@@ -128,10 +136,11 @@ def main():
                     arm_joint_names={side:list(getattr(backend.spec,side+"_arm").joint_names) for side in backend.robots})
                 runtime.append(rb)
                 (a.output/"readback.json").write_text(json.dumps(dict(runtime=runtime,allowlist=allowlist), indent=2)+"\n")
-                if rb["flag"] != flag or (getter and rb["binding_flag"] != flag) or rb["pad_iterations"] != (a.iterations or [10,1]) or not np.isclose(rb["timestep_s"], .001, rtol=1e-7, atol=0) or not rb["tgs"]:
+                if rb["flag"] != flag or (getter and rb["binding_flag"] != flag) or rb["pad_iterations"] != (a.iterations or [10,1]) or not np.isclose(rb["timestep_s"], .001, rtol=1e-7, atol=0) or not rb["tgs"] or any(v != [10,1] for v in rb["robot_iterations"].values()) or rb["solver_policy"]["source"] != "timestep_policy" or list(rb["solver_policy"]["iterations"]) != [10,1]:
                     raise RuntimeError("critical readback mismatch; see readback.json")
                 checked = True
             start = time.perf_counter_ns()
+            cpu_start = time.thread_time_ns()
             if a.always_awake:
                 root.wake_up()
                 awake_record["sleeping_after_wake"] += int(root.sleeping)
@@ -139,7 +148,10 @@ def main():
             if a.always_awake:
                 awake_record["calls"] += 1
                 awake_record["sleeping_after_step"] += int(root.sleeping)
-            samples.append(time.perf_counter_ns() - start)
+            cpu_elapsed = time.thread_time_ns() - cpu_start
+            elapsed = time.perf_counter_ns() - start
+            cpu_samples.append(cpu_elapsed)
+            samples.append(elapsed)
             # Diagnostics deliberately follow the end of the original full-step timer.
             contacts = backend.scene.get_contacts()
             contact_rows = []
@@ -197,7 +209,8 @@ def main():
                           a.iterations, None, a.condition == "contact")
     distribution = {}
     arrays = {}
-    for name, repetitions in [("native", native_arrays), ("total", total_arrays)]:
+    for name, repetitions in [("native", native_arrays), ("total", total_arrays),
+                              ("native_cpu", native_cpu_arrays), ("total_cpu", total_cpu_arrays)]:
         trials = []
         for i, samples in enumerate(repetitions):
             values = np.asarray(samples[-a.steps:], dtype=np.int64)
@@ -228,6 +241,7 @@ def main():
     source_root = Path(xbox_gamepad_physics.__file__).resolve().parents[1]
     source_hashes = {str(f.relative_to(source_root)):hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(source_root.rglob("*")) if f.is_file() and "__pycache__" not in f.parts}
     receipt = dict(config=a.config, behavior=a.behavior, runtime=runtime, allowlist=allowlist,
+        cpu_clock="time.thread_time_ns / CLOCK_THREAD_CPUTIME_ID",
         clock_patch="aq_engine_probe.time.monotonic_ns via module-local proxy" if a.behavior else None,
         source_hashes=source_hashes, source_hash=hashlib.sha256(json.dumps(source_hashes,sort_keys=True).encode()).hexdigest(),
         station_commit=a.station_commit, native_library_sha256=hashlib.sha256(a.library.read_bytes()).hexdigest(),

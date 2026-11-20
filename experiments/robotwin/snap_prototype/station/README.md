@@ -37,11 +37,30 @@ Use the L2 interpreter for `wheel_ctrl`, `flag`, and `flag_32`; a3 for `base` an
 `it32`. Configuration selects iterations and flag. Add `--behavior` and
 `--repetitions 1` for the separately registered deterministic runs.
 
-Execution stopped at critical baseline reproduction gate 1: static passed;
-active exceeded the published median's +15% limit. No contact, candidate,
-round-robin matrix, or deterministic behavior comparison was executed. These
-unexecuted paths and their target-identity checks remain unvalidated; this is
-not a completed matrix launcher/scorer. Timing and state arrays from the two
-baseline cells, the bug log, complete readbacks, and the stop report are under
-`build/experiments/snap_phase3/station/`. A reviewer ruling is required before
-resuming measurements after this critical stop.
+`matrix.py` implements ST-2: one pinned core, one process at a time, three
+round-robin timing rounds per condition, per-run load/idle samples, and the
+registered full-step thread CPU stability gate. Supply external handles with
+its command-line options (`--help`). CPU time excludes preemption, but retains
+cache, memory, and SMT contention. `summarize.py` recomputes all distributions
+from NPZ arrays, calculates same-round ratios, derives the requested budget
+estimates, and scores completed deterministic comparisons:
+
+```bash
+PYTHONPATH="$NODE_ROOT/code" "$A3_ENV/bin/python" -m \
+  experiments.robotwin.snap_prototype.station.summarize "$NODE_ROOT"
+```
+
+The original wall-time gate 1 remains failed. ST-2 authorized resumption;
+static passed its replacement CPU stability gate (all 15 timing runs), but
+active failed: base CPU medians 823.6565 / 627.328 / 649.525 us, with the first
+26.81% above the median. Execution stopped after the third active base run.
+Other active configurations have two repetitions each. Contact and all
+deterministic behavior comparisons remain unexecuted; their paths and target
+identity checks are not validated. No unchanged behavior or production
+readiness conclusion is available.
+
+Results, raw arrays, host samples, exact commands, hash inventories, both
+verbatim reviewer rulings, and the bug log are under
+`build/experiments/snap_phase3/station/`. The original gate failure and its
+outputs remain preserved. A reviewer ruling is required before more
+measurements after this critical stop.
