@@ -6,7 +6,7 @@ come from that probe. Individual step arrays are saved outside Git.
 """
 import argparse
 import ctypes
-from types import SimpleNamespace
+import inspect
 from dataclasses import asdict
 import hashlib
 import importlib.metadata
@@ -44,6 +44,7 @@ def main():
                    help="Wake the gamepad before every backend step; include wake/readback in full-step timing")
     p.add_argument("--config", choices=["base", "wheel_ctrl", "flag", "flag_32", "it32"], required=True)
     p.add_argument("--behavior", action="store_true")
+    p.add_argument("--sim-clock", action="store_true", help="Use the ST-1 probe clock for active timing")
     p.add_argument("--library", type=Path, required=True)
     p.add_argument("--station-commit", required=True)
     a = p.parse_args()
@@ -75,10 +76,27 @@ def main():
                      before=list(before_allowlist), after=list(after_allowlist))
     behavior_arrays, runtime = [], []
     clock = {"steps": 0}
-    if a.behavior:
-        # Replace only the probe's module reference, never the shared time module.
-        aq.time = SimpleNamespace(**{k: getattr(time, k) for k in dir(time) if not k.startswith("__")})
-        aq.time.monotonic_ns = lambda: clock["steps"] * 1_000_000
+    clock_patch = None
+    if a.behavior or a.sim_clock:
+        # Change only scheduling reads. Receipt stamps must remain on the real
+        # clock used by LatestInput.select's unchanged stale-message guard.
+        original_source = inspect.getsource(aq.bench)
+        substitutions = {
+            "origin=time.monotonic_ns()": "origin=_station_schedule_time_ns()",
+            "tick=(time.monotonic_ns()-origin)": "tick=(_station_schedule_time_ns()-origin)",
+        }
+        modified_source = original_source
+        for before, after in substitutions.items():
+            if modified_source.count(before) != 1:
+                raise RuntimeError("AQ scheduling-clock call site missing or ambiguous")
+            modified_source = modified_source.replace(before,after)
+        aq._station_schedule_time_ns = lambda: clock["steps"] * 1_000_000
+        exec(compile(modified_source, str(a.aq_probe), "exec"),aq.__dict__)
+        clock_patch = dict(module=aq.__name__, symbol="_station_schedule_time_ns",
+            substitutions=substitutions, receipt_timestamp_clock="unchanged real time.monotonic_ns",
+            original_bench_sha256=hashlib.sha256(original_source.encode()).hexdigest(),
+            executed_bench_sha256=hashlib.sha256(modified_source.encode()).hexdigest())
+        (a.output/"clock_patch.json").write_text(json.dumps(clock_patch,indent=2)+"\n")
     native_arrays, total_arrays = [], []
     native_cpu_arrays, total_cpu_arrays = [], []
     pad_states = []
@@ -240,9 +258,9 @@ def main():
         (a.output/f"contacts_{i}.json").write_text(json.dumps([r["contacts"] for r in records])+"\n")
     source_root = Path(xbox_gamepad_physics.__file__).resolve().parents[1]
     source_hashes = {str(f.relative_to(source_root)):hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(source_root.rglob("*")) if f.is_file() and "__pycache__" not in f.parts}
-    receipt = dict(config=a.config, behavior=a.behavior, runtime=runtime, allowlist=allowlist,
+    receipt = dict(config=a.config, behavior=a.behavior, sim_clock=bool(a.behavior or a.sim_clock), runtime=runtime, allowlist=allowlist,
         cpu_clock="time.thread_time_ns / CLOCK_THREAD_CPUTIME_ID",
-        clock_patch="aq_engine_probe.time.monotonic_ns via module-local proxy" if a.behavior else None,
+        clock_patch=clock_patch,
         source_hashes=source_hashes, source_hash=hashlib.sha256(json.dumps(source_hashes,sort_keys=True).encode()).hexdigest(),
         station_commit=a.station_commit, native_library_sha256=hashlib.sha256(a.library.read_bytes()).hexdigest(),
         result=result, distribution=distribution, pad_states=pad_states,

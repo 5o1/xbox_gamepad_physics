@@ -1,23 +1,44 @@
-# Station snap experiment
+# Station snap cost and robot behavior
 
-Research only. Production use is not approved.
+Research only; production use is not approved. This experiment reuses the AQ
+station probe and the original station RTF benchmark without editing either.
+All external environments, resources and station inputs are read-only handles.
 
-`benchmark.py` is a minimal copy of `experiments/robotwin/station_rtf/benchmark.py`.
-The original benchmark is unchanged. The additions are creation-time flag control,
-actual native scene-flag readback, the ST-1 exact in-memory cone allowlist addition,
-immutable resource-root binding, source/readback receipts, and per-step robot,
-pad, target, contact-owner and contact-impulse recording outside the original
-full-step timer. Whole-articulation overrides use the AQ probe's existing option.
-The native getter reuses the Phase 2 diagnostic library: `rc_scene_flags(link,-1)`
-reads flags without calling a setter. L2 also uses its system getter.
+- `benchmark.py` is a minimal benchmark copy (126 inserted / 5 deleted lines).
+  Additions are scene flag control/readback, ST-1 in-memory allowlist exception,
+  immutable resource binding, thread CPU timers, scheduling-clock selection,
+  per-step state/contact recording and source receipts. Original native/full
+  timer boundaries, station gains, warmup and frozen contact preparation remain.
+- `matrix.py --revision st4` runs active simulated-clock timing, then contact
+  timing, then deterministic behavior. Timing uses three interleaved rounds in
+  base/wheel_ctrl/flag/flag_32/it32 order. One process runs at a time on one fixed
+  core. Host samples include load, pinned-core idle share and its SMT sibling.
+  ST-4 stability checks are non-critical; readback/input/target identity remains
+  critical. The earlier `--revision st2` route remains available for provenance.
+- `summarize.py ROOT --revision st4` recomputes distributions, same-round ratios,
+  quiet-node estimates and registered behavior scores from raw arrays. It selects
+  completed ST-2 static plus ST-4 active/contact/behavior. Old wall-clock active
+  results are context only and excluded from final ratios/estimates.
+- `diagnose_active.py` analyzes the earlier three active bases without simulation.
+  Its sibling sample is current; it does not reconstruct historical sibling load.
 
-ST-1 behavior mode replaces only `aq_engine_probe.time.monotonic_ns` through a
-module-local time proxy with backend-step index times 1 ms. Global clocks and
-the timing mode's wall-clock inputs are unchanged. Arm/hand splits use the
-station spec's arm joint names; each side is one 28-DOF articulation.
+`--sim-clock` selects simulated scheduling for active timing; `--behavior`
+selects it for behavior. Exactly two AQ bench scheduling reads (origin/tick)
+are redirected to `aq_engine_probe._station_schedule_time_ns`, returning
+backend-step index times 1 ms. Packet receipt timestamps retain real monotonic
+time for the unchanged live-input age guard. Global clocks, command values,
+consumer logic and thresholds remain unchanged. Each simulated run records the
+exact substitutions and original/executed bench hashes. The prepared module-wide
+proxy had never been executed; it was corrected before ST-4 because simulated
+receipt stamps would be stale. The API-boundary probe verifies that distinction.
 
-Set the following external handles; no environments or resources are installed
-or modified by this runner:
+Native a3 flag readback reuses `rc_scene_flags(link,-1)` from the existing Phase 2
+library, which only reads flags. L2 also records its system getter. The allowlist
+adds exactly `3.0.3+concon.physx5.6.1.a3.l2dev1` in memory for every configuration,
+keeping a2/a3 and all other checks. Explicit 32/1 applies to the whole pad only;
+the loader policy and robot articulations retain their original 10/1 settings.
+
+To reproduce one contact cell, supply the external handles and a fresh output:
 
 ```bash
 export PYTHONPATH="$NODE_ROOT/code:$NODE_ROOT/code/src:$STATION_ROOT/src"
@@ -26,57 +47,30 @@ export XBOX_GAMEPAD_PHYSICS_RESOURCES="$RESOURCES"
 export CUDA_VISIBLE_DEVICES= DISPLAY= OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 export MKL_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
 cd "$STATION_ROOT"
-taskset -c "$CORE" "$A3_ENV/bin/python" \
+taskset -c "$CORE" "$L2_ENV/bin/python" \
   "$NODE_ROOT/code/experiments/robotwin/snap_prototype/station/benchmark.py" \
-  --aq-probe "$AQ_PROBE" --output "$NODE_ROOT/raw/fresh-base-static" \
-  --condition static --config base --repetitions 3 --steps 3000 \
+  --aq-probe "$AQ_PROBE" --condition contact --config flag_32 \
+  --output "$NODE_ROOT/fresh-contact-flag32" --steps 3000 --repetitions 1 \
   --library "$NATIVE_READBACK_LIBRARY" --station-commit "$STATION_COMMIT"
 ```
 
-Use the L2 interpreter for `wheel_ctrl`, `flag`, and `flag_32`; a3 for `base` and
-`it32`. Configuration selects iterations and flag. Add `--behavior` and
-`--repetitions 1` for the separately registered deterministic runs.
+The final run completed all 30 new timing and 15 behavior cells, with all 30
+registered target-identity checks passing. All six behavior comparisons meet
+the unchanged rule; wheel_ctrl/base trajectories are bit-identical. The active
+and contact CPU stability checks failed and were retained as non-critical.
+Original gate-1 and ST-2 failures also remain failed in the historical evidence.
+The timing-variation mechanism is **not established**.
 
-`matrix.py` implements ST-2: one pinned core, one process at a time, three
-round-robin timing rounds per condition, per-run load/idle samples, and the
-registered full-step thread CPU stability gate. Supply external handles with
-its command-line options (`--help`). CPU time excludes preemption, but retains
-cache, memory, and SMT contention. `summarize.py` recomputes all distributions
-from NPZ arrays, calculates same-round ratios, derives the requested budget
-estimates, and scores completed deterministic comparisons:
+For flag_32 contact, the observed full-step wall median is 1006.556 us. The
+requested quiet-node median estimate is 794.054 us, with a 749.677–944.921 us
+round spread crossing the 800 us budget. Reliable budget compliance is not
+demonstrated. Independent p95 scaling can project below the projected median;
+those requested formula values are reported without treating them as a coherent
+predicted latency distribution. Active quiet estimates also scale a simulated
+input ratio by the published wall-clock-driven 520 us reference.
 
-```bash
-PYTHONPATH="$NODE_ROOT/code" "$A3_ENV/bin/python" -m \
-  experiments.robotwin.snap_prototype.station.summarize "$NODE_ROOT"
-```
-
-The original wall-time gate 1 remains failed. ST-2 authorized resumption;
-static passed its replacement CPU stability gate (all 15 timing runs), but
-active failed: base CPU medians 823.6565 / 627.328 / 649.525 us, with the first
-26.81% above the median. Execution stopped after the third active base run.
-Other active configurations have two repetitions each. Contact and all
-deterministic behavior comparisons remain unexecuted; their paths and target
-identity checks are not validated. No unchanged behavior or production
-readiness conclusion is available.
-
-Results, raw arrays, host samples, exact commands, hash inventories, both
-verbatim reviewer rulings, and the bug log are under
-`build/experiments/snap_phase3/station/`. The original gate failure and its
-outputs remain preserved. A reviewer ruling is required before more
-measurements after this critical stop.
-
-ST-3 adds `diagnose_active.py`, which reads the three existing active base
-traces and computes per-side arm/hand travel, distinct target vectors and
-transitions, contacts, and native/full CPU correlations. It reads actual SMT
-topology and takes a current idle-share sample; historical per-run sibling
-samples do not exist and are not reconstructed. It never starts a simulation.
-
-The diagnostic evidence is mixed: target sequences differ and run-level target
-transition counts track CPU cost, but contacts are always zero, joint travel
-has the opposite run ordering, and within-run correlations are weak. The
-proposed workload cause remains unestablished. Conditional ST-3 simulated-clock
-runs were not started; further execution needs a reviewer ruling. Prior
-wall-clock active timings are report-only context and excluded from current
-ratios and quiet-node estimates. `summarize.py` remains the archived ST-2 scorer;
-its wall-clock active ratio output is superseded under ST-3. The current
-ST-3 summary/report under build explicitly remove those comparisons.
+Full tables, raw arrays and hashes, all gate outcomes, source evidence, commands,
+the bug log and four verbatim reviewer rulings are in the ignored
+`build/experiments/snap_phase3/station/` report. No production defaults, shared
+environment, resources, original benchmark, hardware, public release, push or
+tags were changed.

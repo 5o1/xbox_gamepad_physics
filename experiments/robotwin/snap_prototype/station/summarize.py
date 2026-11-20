@@ -44,17 +44,31 @@ def first_difference(left, right):
     return int(np.flatnonzero(diff)[0]) if np.any(diff) else None
 
 
-def summarize(root):
-    index = json.loads((root/'st2/index.json').read_text())
+def summarize(root, revision='st2'):
+    index = json.loads((root/revision/'index.json').read_text())
+    analysis_runs = [dict(run, source_revision=revision) for run in index['runs']]
+    if revision == 'st4':
+        legacy = json.loads((root/'st2/index.json').read_text())
+        analysis_runs = [dict(run, source_revision='st2') for run in legacy['runs']
+                         if run['condition']=='static' and not run['behavior']] + analysis_runs
+        index['stability']['static'] = dict(legacy['stability']['static'], source_revision='st2')
+        index['static_source_revision'] = 'st2'
+
     cells, receipts, timed_tracking = {}, {}, []
-    for run in index['runs']:
-        path = root/'st2'/run['label']
+    target_hashes, active_activity = {}, []
+    for run in analysis_runs:
+        path = root/run['source_revision']/run['label']
         if not (path/'summary.json').exists():
             continue
         receipt = json.loads((path/'summary.json').read_text())
         receipts[run['label']] = receipt
         state = np.load(path/'states_0.npz')
         tracks = tracking(state, receipt['runtime'][0])
+        target_hashes[run['label']] = {side:hashlib.sha256(state[f'{side}_targets'].tobytes()).hexdigest() for side in ('left','right')}
+        if run['condition'] == 'active':
+            active_activity.append(dict(label=run['label'],sim_clock=receipt.get('sim_clock',False),
+                distinct_target_vectors={side:int(len(np.unique(state[f'{side}_targets'],axis=0))) for side in ('left','right')},
+                arm_target_ptp_max_rad={side:float(np.ptp(state[f'{side}_targets'][:,tracks[side+'_arm']['indices']],axis=0).max()) for side in ('left','right')}))
         if run['behavior']:
             continue
         arrays = np.load(path/'step_times.npz')
@@ -72,7 +86,9 @@ def summarize(root):
     timings = []
     for condition in CONDITIONS:
         for config in CONFIGS:
-            row = dict(condition=condition, config=config, clocks={}, quiet_estimates=None)
+            row = dict(condition=condition, config=config, clocks={}, quiet_estimates=None,
+                       schedule='simulated clock' if revision=='st4' and condition=='active' else 'benchmark schedule',
+                       source_revision='st2' if revision=='st4' and condition=='static' else revision)
             for timer in ('native', 'total', 'native_cpu', 'total_cpu'):
                 trials, ratios = [], {'median': [], 'p95': []}
                 for r in range(1, 4):
@@ -100,11 +116,12 @@ def summarize(root):
                     median_range_us=[ref*x for x in ratios['median']['range']],
                     contact_p95_us=412.6*ratios['p95']['median'] if condition == 'contact' else None,
                     contact_p95_range_us=[412.6*x for x in ratios['p95']['range']] if condition == 'contact' else None,
-                    method='published base full-step value x median of matched-round full-step thread CPU ratios; estimates only')
+                    method='published base full-step value x median of matched-round full-step thread CPU ratios; estimates only',
+                    limitation='Simulated-clock ratio applied to the published wall-clock-driven 520 us base: differently driven reference' if revision=='st4' and condition=='active' else None)
             timings.append(row)
     behavior, wheel_identity, targets = [], [], []
     for condition in CONDITIONS:
-        paths = {c: root/'st2'/f'behavior-{condition}-{c}' for c in CONFIGS}
+        paths = {c: root/revision/f'behavior-{condition}-{c}' for c in CONFIGS}
         states = {c: np.load(p/'states_0.npz') for c,p in paths.items() if (p/'states_0.npz').exists()}
         if 'base' in states:
             for c,state in states.items():
@@ -137,7 +154,8 @@ def summarize(root):
                 reference_mean_robot_pad_impulse_Ns=ref_impulse, candidate_mean_robot_pad_impulse_Ns=flag_impulse,
                 mean_impulse_relative_difference=(flag_impulse-ref_impulse)/ref_impulse if ref_impulse != 0 else None,
                 impulse_relative_difference_reason='zero reference mean' if ref_impulse == 0 else None,
-                unchanged=all(v['unchanged'] for v in errors.values()) and fraction >= .99 and ref_owners == flag_owners))
+                unchanged=all(v['unchanged'] for v in errors.values()) and fraction >= .99 and ref_owners == flag_owners,
+                trajectory_deviation_per_articulation_rad={side:max(errors[side+'_'+kind]['trajectory_deviation_max_rad'] for kind in ('arm','hand')) for side in ('left','right')}))
         if 'base' in states and 'wheel_ctrl' in states:
             differences = {name: first_difference(states['base'][name],states['wheel_ctrl'][name])
                            for name in ('left_qpos','right_qpos','pad_qpos')}
@@ -145,19 +163,24 @@ def summarize(root):
             wheel_identity.append(dict(condition=condition, bit_identical=not firsts,
                 first_differing_step_0based=min(firsts) if firsts else None, per_articulation=differences))
     files = {str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdigest()
-             for top in ('raw','st2','st2-attempt1') for p in sorted((root/top).rglob('*')) if p.is_file()}
-    return dict(status=index['status'],failure=index.get('failure'),timings=timings,
+             for top in ('raw','st2','st2-attempt1','st4') for p in sorted((root/top).rglob('*')) if p.is_file()}
+    identities = {(r['source_hash'],r['provenance']['aq_probe_sha256'],r['provenance']['manifest_sha256'],r['station_commit']) for r in receipts.values()}
+    if len(identities) != 1:
+        raise RuntimeError('Cross-revision source/probe/resource/station identity mismatch')
+    return dict(status=index['status'],revision=revision,failure=index.get('failure'),timings=timings,
         stability=index['stability'],behavior=behavior,wheel_identity=wheel_identity,target_identity=targets,
+        target_array_sha256=target_hashes,active_input_activity=active_activity,
         timed_tracking=timed_tracking,run_index=index,raw_sha256=files,
-        readbacks={label:dict(runtime=r['runtime'],provenance=r['provenance'],source_hash=r['source_hash'],allowlist=r['allowlist']) for label,r in receipts.items()})
+        readbacks={label:dict(runtime=r['runtime'],provenance=r['provenance'],source_hash=r['source_hash'],allowlist=r['allowlist'],clock_patch=r.get('clock_patch'),sim_clock=r.get('sim_clock',False),native_library_sha256=r['native_library_sha256']) for label,r in receipts.items()})
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('root',type=Path)
+    p.add_argument('--revision',choices=('st2','st4'),default='st2')
     a = p.parse_args()
-    result = summarize(a.root)
-    (a.root/'summary-st2.json').write_text(json.dumps(result,indent=2)+'\n')
+    result = summarize(a.root,a.revision)
+    (a.root/('summary-'+a.revision+'.json')).write_text(json.dumps(result,indent=2)+'\n')
     print(json.dumps(dict(status=result['status'],timing_cells=sum(bool(r['clocks']) for r in result['timings']),
                          behavior_pairs=len(result['behavior']),stability=result['stability'])))
 
