@@ -64,3 +64,19 @@ verbatim reviewer rulings, and the bug log are under
 `build/experiments/snap_phase3/station/`. The original gate failure and its
 outputs remain preserved. A reviewer ruling is required before more
 measurements after this critical stop.
+
+ST-3 adds `diagnose_active.py`, which reads the three existing active base
+traces and computes per-side arm/hand travel, distinct target vectors and
+transitions, contacts, and native/full CPU correlations. It reads actual SMT
+topology and takes a current idle-share sample; historical per-run sibling
+samples do not exist and are not reconstructed. It never starts a simulation.
+
+The diagnostic evidence is mixed: target sequences differ and run-level target
+transition counts track CPU cost, but contacts are always zero, joint travel
+has the opposite run ordering, and within-run correlations are weak. The
+proposed workload cause remains unestablished. Conditional ST-3 simulated-clock
+runs were not started; further execution needs a reviewer ruling. Prior
+wall-clock active timings are report-only context and excluded from current
+ratios and quiet-node estimates. `summarize.py` remains the archived ST-2 scorer;
+its wall-clock active ratio output is superseded under ST-3. The current
+ST-3 summary/report under build explicitly remove those comparisons.
