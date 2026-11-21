@@ -3,6 +3,7 @@
 This independent repository owns Xbox gamepad physical assets and validation.
 Do not modify sibling game RL, VLA, or original asset directories as an implicit
 part of work here. No hardware IO or physical robot commands.
+The software-only Linux uinput virtual system gamepad output (`vdev/`) is in scope; it never reads, grabs or relays to physical devices, only logs force feedback, and host permission changes need the owner.
 
 The user-selected visual reference is the Boiler Room Cycles frame recorded
 in `assets/xbox_one_s/approved_render.json`. The v0.4.3 delivery includes native RoboTwin/SAPIEN and MuJoCo assets, plus

@@ -41,6 +41,7 @@ setup(
         ],
         "isaac": [],
         "example": ["PyYAML>=6", "numpy>=1.24", "Pillow>=9", "transforms3d>=0.4"],
+        "vdev": ['evdev>=1.6 ; platform_system == "Linux"'],
     },
     entry_points={
         "console_scripts": [
