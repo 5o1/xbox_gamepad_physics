@@ -53,3 +53,12 @@ prescribed thumb support point is 9.8243882 mm from its rubber surface (limit
 placements ran. The frame prerequisite was checked before completing all P0
 presser readbacks; this sequencing deviation is disclosed in the report.
 `diagnostic.py` draws two-view CPU projections for the stopped geometry gate.
+
+RP-3 excludes the thumb and changes planned counts to S 144 / P 216.
+`placement.py` exports production geometry/readbacks without stepping;
+`plan.py` writes provisional static placements and reach rows; `figures.py`
+draws six CPU projection figures. `check_reach.py` compares against a vertex
+convex-combination LP. The corrected checker and initial sweep disagree by up
+to 84.690340844 um. The RP-3 P1 bug budget is exhausted (3/3). All placement,
+reach and figure outputs remain provisional; no dynamics or complete P1/P0
+validation is claimed. See the generated report for the exact stop and logs.
