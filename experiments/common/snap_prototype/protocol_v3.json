@@ -1,0 +1,35 @@
+{
+  "protocol_id": "snap-prototype-20261122-v3",
+  "registered": "2026-11-22",
+  "base": "snap-prototype-20261120-v2 (protocol_v2.json, commit 48b2779), unchanged except the items below",
+  "status": "registered before any v3 run; frozen",
+  "reason": "Owner decision 2026-11-22 after Phase 3. RC4 (TGS implicit-drive deficit, x = 1/(1 + h(hk + c)r)) appears only when a kinematic actor holds the button: kinematic contacts are solved inside the articulation after the drive. A dynamic sphere, a one-link articulation fingertip and an external joint force show no deficit in static holds (|ratio - 1| <= 1e-5, 48/48 cells each). Robot fingertips are articulation links, so acceptance uses an articulation presser. A moving-contact matrix was not run before this registration.",
+  "changes": {
+    "load_cases.C5_probes.body": {
+      "v2": "kinematic sphere moved along the commanded profile (D-pad: along the v2 arc)",
+      "v3": "articulation fingertip presser, defined in fingertip_presser below. The commanded q-equivalent profile s(t) of C5r and C5t, the radii (4 and 7 mm), the 0.1 mm start gap and the case list are unchanged from v2."
+    },
+    "acceptance_presser": "The kinematic probe is retired as an acceptance presser. Its v1/v2 results remain historical diagnostics; under v3 a kinematic-probe run is report-only."
+  },
+  "fingertip_presser": {
+    "structure": "A separate fixed-root articulation with one moving link carrying the sphere; no joint, attachment or collision filter to the gamepad. The fixed root has no collision shape.",
+    "prismatic_buttons": "One prismatic joint whose axis is the button's press direction through the load point. Joint coordinate u places the sphere center at load_point + press * (u - radius), the same mapping as the v2 kinematic probe at s = u.",
+    "dpad": "One revolute joint whose axis and pivot coincide with the dpad_vertical axis used by the v2 arc helper (protocol.dpad_probe_pose, fixture-frame axis and cap normal as in v2). At joint angle u the sphere pose equals dpad_probe_pose(u, radius) exactly.",
+    "link": "mass 0.02 kg, center of mass at the sphere center, solid-sphere inertia 0.4 * m * radius^2 about the center; gravity disabled; linear and angular damping 0; joint friction 0; armature 0",
+    "drive": "force-mode position drive. Prismatic: k = 1e7 N/m, c = 2 * sqrt(k * m). Revolute: k_theta = 1e7 N/m * R^2 and c_theta = 2 * sqrt(1e7 * m) * R^2, where R is the distance of the sphere center from the axis at u = 0, read from dpad_probe_pose. Force limit 1e6 (N or N*m).",
+    "command": "During step n the drive position target is s[n], the value the v2 kinematic probe was commanded to reach at the end of step n; the drive velocity target is (s[n] - s[n-1]) / dt, with s[-1] = s[0]. Initial joint coordinate s[0], initial velocity 0.",
+    "solver_iterations": "Equal to the gamepad articulation's iterations in the configuration under test (1 ms 10/1, 4 ms 64/16).",
+    "contact": "Same material and offsets as the v2 probe: static and dynamic friction 0, restitution 0, contact offset 1e-5 m, rest offset 0 on the sphere shape.",
+    "measurement": "P_measured for K1 and W_ext for K6 use the contact impulses between the fingertip link and the button link, divided by dt and converted to the generalized load exactly as for the v2 probe. K5 bottom-rebound windows use the commanded profile s(t) (presser commanded at the q = T position), as in v2.",
+    "report_only": "Per-step sphere-center tracking error relative to the commanded center, contact count, presser drive force, and the fingertip's joint coordinate. Tracking error is reported, not gated."
+  },
+  "configuration_under_test": {
+    "wheel": "3.0.3+concon.physx5.6.1.a3.l2dev1",
+    "scene_flag": "enable_external_forces_every_iteration = True, set before scene creation",
+    "gamepad_iterations": "project policy: 1 ms 10/1, 4 ms 64/16; no boost",
+    "cfm": "default (no cfm_scale change)",
+    "compensation": "none (no L1a, no velocity-iteration change)"
+  },
+  "go_no_go_rule_v3": "GO for the configuration under test requires every v2 criterion (K1-K6, thresholds unchanged) to pass for all four buttons at 1 ms and 4 ms in the 184 point-force cases and the 32 fingertip-presser cases. Any failure is reported as measured; thresholds and definitions do not change.",
+  "unchanged": "Parameters, curves, reduced and reference models, point-force load cases, criteria K1-K6 and thresholds, metric code (metrics.evaluate with protocol_version=2 semantics), sampling rule, D-pad arc geometry, groups, and the Phase 2 layer rule."
+}
