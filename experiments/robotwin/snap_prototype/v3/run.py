@@ -18,7 +18,7 @@ from ..rc.rc4 import contact_readback
 from ..rc.run import Native
 from ..rc4b.matrix import ExperimentModel
 from ..run_sapien import save_json
-from .presser import CriticalGate, Fingertip, FingertipModel, configuration_readback, policy
+from .presser import CriticalGate, Fingertip, FingertipModel, ControlModel, configuration_readback, policy
 
 
 def launch_receipt():
@@ -149,7 +149,7 @@ def run_matrix(a, adapter):
     references = {(r['button'],r['dt'],r['case_id']):r for r in reference}
     held, rows, comparisons = {}, [], []
     def factory(btn, dt, candidate, args, native):
-        cls = FingertipModel if a.stage == 'v3' else ExperimentModel
+        cls = FingertipModel if a.stage == 'v3' else ControlModel
         held['model'] = cls(btn, dt, 'baseline', args.urdf, native)
         return held['model']
     cases = a.cases or (protocol.CASES if a.stage == 'v2-point' else protocol.PROBE_CASES)
@@ -168,6 +168,8 @@ def run_matrix(a, adapter):
                     row = case_run(a, adapter, 'baseline', name, dt, case, model_factory=factory)
                     m = held.pop('model')
                     row['v3_stage'] = a.stage
+                    row['registered_protocol_id'] = 'snap-prototype-20261122-v3'
+                    row['metric_semantics_version'] = 2
                     row['configuration_readback'] = row.get('v0_readback', dict(
                         wheel=row['versions']['sapien'], flag=row['external_force_flag_readback'],
                         gamepad_iterations=row['actual_iterations'], gamepad_cfm=row['cfm_scale'],
@@ -192,7 +194,8 @@ def run_matrix(a, adapter):
                             min_q_over_T=float(np.min(tr['q'])/m.btn.T),
                             sample_fields=['command','finger_q','center_error_m','contact_count','drive_force','target_readback','velocity_target_readback'])
                         np.savez_compressed(str(dest.with_suffix(''))+'.fingertip.npz', samples=samples)
-                        row['load_application_v3'] = 'Articulation-link sphere contact; frozen generalized impulse/dt measurement'
+                        row['frozen_loop_load_application_label'] = row['load_application']
+                        row['load_application'] = 'Articulation-link sphere contact; frozen generalized impulse/dt measurement'
                     else:
                         old = references[(name,dt,case)]
                         diff = differences(row['metrics'], old['metrics'])

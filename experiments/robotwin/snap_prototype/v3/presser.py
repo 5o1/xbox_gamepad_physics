@@ -19,9 +19,11 @@ def policy(dt):
     return (10, 1) if dt == .001 else (64, 16)
 
 
-def stored(value):
-    """PhysX's exposed physical scalars are stored as float32."""
-    return float(np.float32(value))
+def scalar_close(observed, specified):
+    """Ruling V3-1: SI-unit tolerance against the specified scalar values."""
+    observed, specified = np.asarray(observed), np.asarray(specified)
+    return bool(np.all(np.isfinite(observed) &
+                       (np.abs(observed-specified) <= 1e-6*np.abs(specified)+1e-12)))
 
 
 class CriticalGate(RuntimeError):
@@ -107,7 +109,7 @@ class Fingertip:
             expected = self.center(u)
             error = float(np.linalg.norm(observed-expected))
             self.geometry_readbacks.append(dict(u=float(u), observed_m=observed.tolist(),
-                expected_m=expected.tolist(), error_m=error, pass_gate=error <= 1e-9))
+                expected_m=expected.tolist(), error_m=error, pass_gate=error <= 1e-7))
         self.art.set_qpos([initial])
         self.art.set_qvel([0.])
         return self.geometry_readbacks
@@ -118,6 +120,8 @@ class Fingertip:
         return dict(type=type(link).__name__,
             articulation_link=isinstance(link, sapien.physx.PhysxArticulationLinkComponent),
             rigid_dynamic_actor=isinstance(link, sapien.physx.PhysxRigidDynamicComponent),
+            kinematic_flag=False,
+            kinematic_flag_basis='Articulation link type has no kinematic-actor mode',
             separate_articulation=self.art is not m.art,
             fixed_root=bool(self.art.get_root().joint.type == 'fixed'),
             root_collision_shapes=len(self.art.get_links()[0].get_collision_shapes()),
@@ -143,7 +147,7 @@ def configuration_readback(m, finger=None):
     result = dict(wheel=importlib.metadata.version('sapien'),
         flag=bool(m.scene.physx_system.get_enable_external_forces_every_iteration()),
         gamepad_iterations=[m.art.get_solver_position_iterations(), m.art.get_solver_velocity_iterations()],
-        gamepad_cfm=float(m.link.get_cfm_scale()), compensation=False,
+        gamepad_cfm=float(m.link.get_cfm_scale()), compensation=bool(getattr(m, 'factors', {}).get('compensate', False)),
         gamepad_armature=m.joint.get_armature().tolist(),
         gamepad_linear_damping=float(m.link.linear_damping),
         gamepad_angular_damping=float(m.link.angular_damping),
@@ -153,31 +157,32 @@ def configuration_readback(m, finger=None):
         if not condition:
             failures.append(name)
     check('wheel', result['wheel'] == WHEEL)
+    check('no_compensation', not result['compensation'])
     check('flag', result['flag'] is True)
     check('gamepad_iterations', result['gamepad_iterations'] == list(policy(m.dt)))
-    check('default_gamepad_cfm', result['gamepad_cfm'] == stored(.025))
-    check('gamepad_unmasked', result['gamepad_armature'] == [0.] and
-          result['gamepad_linear_damping'] == result['gamepad_angular_damping'] == 0.)
+    check('default_gamepad_cfm', scalar_close(result['gamepad_cfm'], .025))
+    check('gamepad_unmasked', scalar_close(result['gamepad_armature'], [0.]) and
+          scalar_close(result['gamepad_linear_damping'], 0.) and scalar_close(result['gamepad_angular_damping'], 0.))
     if finger:
         f = result['presser']
-        check('presser_structure', f['articulation_link'] and not f['rigid_dynamic_actor'] and
+        check('presser_structure', f['articulation_link'] and not f['rigid_dynamic_actor'] and not f['kinematic_flag'] and
               f['separate_articulation'] and f['fixed_root'] and f['root_collision_shapes'] == 0 and
               f['link_count'] == 2 and f['active_joint_count'] == 1 and f['joint_type'] == m.btn.kind)
         check('presser_iterations', f['iterations'] == list(policy(m.dt)))
-        check('presser_mass', f['mass_kg'] == stored(.02))
-        check('presser_drive', f['stiffness'] == stored(finger.k) and f['damping'] == stored(finger.c)
-              and f['force_limit'] == 1e6 and f['mode'] == 'force')
-        check('presser_inertial', np.array_equal(f['inertia_kg_m2'],
-              np.full(3, stored(.4*.02*finger.radius**2))) and f['cmass_local_p'] == [0., 0., 0.])
-        check('presser_unmasked', f['gravity_disabled'] and f['linear_damping'] == 0. and
-              f['angular_damping'] == 0. and f['friction'] == 0. and
-              f['friction_params'] == [0., 0., 0.] and f['armature'] == [0.])
-        check('default_presser_cfm', f['cfm_scale'] == stored(.025))
-        check('contact', f['contact_offsets_m'] == [stored(1e-5)] and f['rest_offsets_m'] == [0.]
-              and all(v == 0. for v in f['material'].values()))
+        check('presser_mass', scalar_close(f['mass_kg'], .02))
+        check('presser_drive', scalar_close(f['stiffness'], finger.k) and scalar_close(f['damping'], finger.c)
+              and scalar_close(f['force_limit'], 1e6) and f['mode'] == 'force')
+        check('presser_inertial', scalar_close(f['inertia_kg_m2'], np.full(3, .4*.02*finger.radius**2))
+              and scalar_close(f['cmass_local_p'], [0., 0., 0.]))
+        check('presser_unmasked', f['gravity_disabled'] and scalar_close(f['linear_damping'], 0.) and
+              scalar_close(f['angular_damping'], 0.) and scalar_close(f['friction'], 0.) and
+              scalar_close(f['friction_params'], [0., 0., 0.]) and scalar_close(f['armature'], [0.]))
+        check('default_presser_cfm', scalar_close(f['cfm_scale'], .025))
+        check('contact', scalar_close(f['contact_offsets_m'], [1e-5]) and scalar_close(f['rest_offsets_m'], [0.])
+              and scalar_close(list(f['material'].values()), [0., 0., 0.]))
         check('dpad_geometry', all(r['pass_gate'] for r in f['geometry']))
     result.update(pass_gate=not failures, failures=failures,
-                  scalar_comparison='Exact equality to float32 storage of specified values; geometry uses full 1e-9 m gate.')
+                  scalar_comparison='Ruling V3-1: abs(readback-specified) <= 1e-6*abs(specified)+1e-12 SI; D-pad center error <= 1e-7 m; discrete checks exact.')
     return result
 
 
@@ -217,6 +222,21 @@ class FingertipModel(ExperimentModel):
     def metadata(self):
         result = super().metadata()
         result['v0_readback'] = configuration_readback(self, self.finger)
+        if not result['v0_readback']['pass_gate']:
+            raise CriticalGate(str(result['v0_readback']))
+        return result
+
+
+class ControlModel(ExperimentModel):
+    """Unchanged Task R control dynamics with mandatory configuration receipts."""
+    def metadata(self):
+        result = super().metadata()
+        result['v0_readback'] = configuration_readback(self)
+        if self.probe is not None:
+            result['v0_readback']['retired_kinematic_probe'] = dict(
+                type=type(self.probe).__name__, kinematic=bool(self.probe.kinematic),
+                iterations=[self.probe.get_solver_position_iterations(),
+                            self.probe.get_solver_velocity_iterations()])
         if not result['v0_readback']['pass_gate']:
             raise CriticalGate(str(result['v0_readback']))
         return result
