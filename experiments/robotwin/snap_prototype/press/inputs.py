@@ -24,6 +24,7 @@ def main():
     p.add_argument('--g20', type=Path, required=True)
     p.add_argument('--v3-root', type=Path, required=True)
     p.add_argument('--output', type=Path, required=True)
+    p.add_argument('--collision-only', action='store_true')
     a = p.parse_args()
     a.output.mkdir(parents=True, exist_ok=True)
     save_json(a.output/'launch.json', launch_receipt())
@@ -64,7 +65,25 @@ def main():
         'collision_is_visual', 'revolute_unwrapped')}
     save_json(a.output/'loader_options.json', defaults)
     print('P0: before default loader.load', flush=True)
+    collision_records = []
+    if a.collision_only:
+        original = loader._build_link
+        def build_without_visuals(link, builder):
+            visuals = list(link.visuals)
+            link.visuals.clear()
+            try:
+                original(link, builder)
+            finally:
+                link.visuals.extend(visuals)
+            collision_records.append(dict(link=link.name, removed_visuals=len(visuals), records=[
+                dict(filename=r.filename, type=r.type, scale=list(map(float,r.scale)),
+                     pose=np.asarray(r.pose.to_transformation_matrix()).tolist(),
+                     density=float(r.density)) for r in builder.collision_records]))
+        loader._build_link = build_without_visuals
     art = loader.load(str(a.g20/'linkerhand_g20_left.urdf'))
+    save_json(a.output/'collision_records.json', dict(options=defaults,
+        method='Temporarily empty parsed Link.visuals during original URDFLoader._build_link; restore after call',
+        collision_handling='Original loader _build_link collision code, unchanged', links=collision_records))
     print('P0: loader.load returned', flush=True)
     rows = []
     for name in ('index_distal', 'thumb_distal'):

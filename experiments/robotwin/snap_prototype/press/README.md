@@ -30,13 +30,26 @@ taskset -c 24 nice -n 19 "$NODE_ENV/bin/python" \
   --g20 "$G20_ROOT" --v3-root "$V3_EVIDENCE" --output "$P0_OUTPUT"
 ```
 
-Current stop: the first P0 native process exited 139/SIGSEGV after writing
+Historical RP-1 stop: the first P0 native process exited 139/SIGSEGV after writing
 successful input hashes and before writing shape readbacks. The exact failing
 native call is unlocated. No dynamics or P1 computation occurred. The executed
 source and log are preserved in generated evidence. The current source adds
 flushed progress markers and faulthandler for a proposed unchanged-input rerun;
-that instrumented rerun has not executed and awaits reviewer ruling.
+that instrumented rerun was subsequently authorized and executed under RP-2 (below).
 
 The generated `build/experiments/snap_phase3/press/PRESS_REPORT.md` preserves
 RP-1 verbatim and the initial newline stop. P1 remains a mandatory placement
 review gate before dynamics.
+
+RP-2 continuation: the single instrumented reproduction locates the native
+crash at visual `RenderMaterial()` creation. `inputs --collision-only` wraps
+the original loader's link parser to omit visuals temporarily, preserving all
+collision defaults and recording the builder records. Both distal links load
+as single convex hulls (44/51 vertices).
+
+Current critical stop: `frames.py` finds one rubber match per finger, but the
+prescribed thumb support point is 9.8243882 mm from its rubber surface (limit
+0.5 mm); index is 0 mm. No replacement frame is chosen. No dynamics or button
+placements ran. The frame prerequisite was checked before completing all P0
+presser readbacks; this sequencing deviation is disclosed in the report.
+`diagnostic.py` draws two-view CPU projections for the stopped geometry gate.
