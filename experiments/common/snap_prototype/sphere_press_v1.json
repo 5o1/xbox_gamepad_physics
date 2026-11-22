@@ -1,0 +1,43 @@
+{
+  "protocol_id": "snap-prototype-20261123-sphere-press-v1",
+  "registered": "2026-11-23",
+  "status": "registered before any run; frozen; REPORT-ONLY (does not change the v3 verdict or the adopted production configuration)",
+  "user_decision": "2026-11-23, the user (directly, in the snap-prototype research session): drop the dexterous-hand presser and validate with a sphere / force point; run all three items (production pad incl. off-centre, CFM-0 control, direct point force); if a case fails, retry with a smaller sphere.",
+  "prior_evidence": "Protocol v3 V4 ran the frozen production-pad suite T4 (dynamic 4 mm sphere at the cap centre, 26 cases) with the l2_flag configuration: every case passed at 1 ms and 4 ms except Pair (known). Protocol v3 fingertip matrix (snap fixture, articulation sphere, radii 4/7 mm, 32 cases) passed K1-K6; max q/T under the q = T command was Guide 0.926, A 0.968, D-pad 0.981, LB 0.990.",
+  "configuration_under_test": {
+    "wheel": "3.0.3+concon.physx5.6.1.a3.l2dev1",
+    "scene_flag": "enable_external_forces_every_iteration = True, set before scene creation",
+    "iterations": "project policy: 1 ms 10/1, 4 ms 64/16; no boost",
+    "cfm": "default unless the case is a CFM-0 case",
+    "resources": "S7 immutable snapshot (manifest SHA256 4f9bae3e25db4addf9c51702816445b0c1de32342bb356657b4e9ce424cd2e51) through the v0.4.3 public loader, with the S7 test-only native-cone allowlist exception for the l2dev1 wheel recorded before/after and restored, exactly as protocol v3 V4 (rc.pad_suite)"
+  },
+  "buttons": ["A", "B", "X", "Y", "LB", "RB", "View", "Menu", "Guide", "L3", "R3", "Dpad_up", "Dpad_down", "Dpad_left", "Dpad_right"],
+  "buttons_note": "All digital button cases of the frozen T4 suite except Pair (known failure, out of scope). Sticks tilt and triggers are analog and out of scope.",
+  "dt_ms": [1, 4],
+  "positions": {
+    "centre": "The T4 contact_plan point unchanged (tests/acceptance/robotwin/probe.py).",
+    "off-centre": "Four positions: centre +/- 0.5 h1 u1 and centre +/- 0.5 h2 u2. u1, u2 = principal axes (PCA, descending variance) of the pressed link's cooked hull vertices projected on the plane perpendicular to the T4 press direction; h1, h2 = half of the projected vertex extent along u1, u2. D-pad: u1 = the T4 arm direction, u2 = press x u1, h1 = h2 = 4 mm. The contact point is found with the T4 ray_surface from the offset centre; a ray that misses the pressed link's hull is reported as 'position off cap' and not run."
+  },
+  "item_1_sphere_on_production_pad": {
+    "presser": "The T4 BallProbe (dynamic sphere, every SETTINGS and PRESS_STOP value unchanged; radius 4 mm), started from the plan start point for each position along the T4 press direction.",
+    "matrix": "15 buttons x 5 positions x 2 dt = 150 cases, CFM default.",
+    "metrics": "T4 criteria unchanged (target signal >= threshold during hold, no misfires per probe.misfires); press-stop reason; max raw q/T of the pressed joint; non-cap contacts of the sphere (other link/shape, first time, max normal force); every other channel's max |signal|.",
+    "reproduction_control": "Critical: the 30 centre cases must reproduce the V4 l2_flag T4 per-case quantities (target_min, target_max, signal_passed, misfires) with rtol 1e-9 and atol 1e-12."
+  },
+  "item_2_cfm0_control": {
+    "scene_P": "Every item-1 case repeated with cfm_scale = 0 on every gamepad articulation link (l2dev1 binding, with readback). The sphere is a rigid dynamic body and has no CFM. 150 cases.",
+    "scene_S": "The 32 protocol-v3 fingertip cases (snap fixture, articulation sphere, radii 4 and 7 mm, C5r and C5t, 4 buttons, 1 and 4 ms) repeated with cfm_scale = 0 on the presser link and the button link, with readback; K1-K6 by metrics.evaluate(..., protocol_version=2); max q/T under the q = T command, side by side with v3. Critical reproduction control: two v3 cells with default CFM (A 1 ms C5r@r4, Guide 4 ms C5t@r7) must match v3 with rtol 1e-9 / atol 1e-12."
+  },
+  "item_3_point_force_on_production_pad": {
+    "load": "An external force along the T4 press direction applied at the item-1 contact point of each position, on the pressed link (add_force_at_point every step; scene flag on). Profile: ramp 0 -> F_max over 3 s, hold 0.5 s, ramp to 0 over 3 s, hold 0.5 s. F_max = 16 N (the T4 sphere force limit).",
+    "matrix": "15 buttons x 5 positions x 2 dt = 150 cases, CFM default.",
+    "metrics": "Force at the first crossing of the signal threshold and at release below it; max raw q/T; T4 misfire rule; other channels' max |signal|; compare with item 1 at the same position."
+  },
+  "fallback_smaller_sphere": {
+    "trigger": "An item-1 or item-2 scene-P case that fails the T4 criteria (target below threshold, a misfire, or a 'blocked' press stop), or a scene-S case that fails any of K1-K6.",
+    "action": "Rerun only that case with radius 2 mm, and if it still fails, with 1 mm. Everything else unchanged (scene P: same plan point, start clearance and SETTINGS other than radius; scene S: same profile and placement rule). The original failure stays the reported result; the reruns are diagnostics reported beside it.",
+    "limit": "No radius below 1 mm; no other parameter is varied."
+  },
+  "escalation": "Any failure is a result, reported with values; thresholds, settings and geometry are never tuned. If a button cannot reach its signal threshold at the centre position with any radius in scene P (CFM default), report it at the top as an owner decision.",
+  "unchanged": "Button models, resources, T4 criteria and settings, v3 snap fixture, metrics code, K1-K6 thresholds."
+}
