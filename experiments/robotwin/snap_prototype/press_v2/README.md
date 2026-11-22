@@ -2,17 +2,27 @@
 
 Q0 reads every G20 collision shape from the existing SAPIEN l2dev1 environment,
 using the unchanged RP-2 collision-only loader path. Q1 implements the reviewer’s
-supplied whole-link, palmar-angle, and distal pad-center construction. Q2 renders
-four matplotlib figures. Nothing here registers realistic_press_v2 or runs dynamics.
+whole-link, palmar-angle, and distal pad-center construction. Q2 renders four
+matplotlib figures. Nothing here registers realistic_press_v2 or runs dynamics.
 
-Inputs are read-only. Set `NODE_ROOT` to the authorized plain worktree mirror,
-`G20_ROOT` to its G20 input directory, and `NODE_ENV` to the existing l2dev1
-environment. `RENDER_ENV` must be an existing environment with NumPy and matplotlib;
-it need not contain SAPIEN. No installation is required or permitted by this task.
-`SOURCE_G20` and `SOURCE_PHOTO` identify the original read-only provenance paths
-for the generated report; `input/photo-vs-render.png` is the unchanged mirrored photo.
+[Ruling V2pre-1](RULING_V2pre-1.md) defines every collision surface as Qhull of the
+read-back link-frame vertices. Current normals, phi, ray exits, surface distance
+iso-lines, and support-plane checks use Qhull equations. Original read-back
+triangles remain unchanged as archive/diagnostic data. Their per-link residuals,
+offending triangle indices, areas, and edge lengths are reported separately.
 
-Run one process at a time on the designated node:
+Inputs and environments are read-only. Set `NODE_ROOT` to the authorized plain
+worktree mirror, `G20_ROOT` to its G20 input directory, and `RENDER_ENV` to an
+existing environment with NumPy/SciPy/matplotlib. The recorded node environment
+already has all three; no installation or local fallback was needed. Q0 stays
+preserved and must not be rerun for this revision.
+
+`SOURCE_G20` and `SOURCE_PHOTO` identify the original provenance paths for the
+report; `input/photo-vs-render.png` is the unchanged mirrored photo. Preserve the
+previous combined NPZ/JSON, report, and four figures in `OUT/revision0/` before
+regeneration. The previous data is used only to report changes.
+
+Run sequentially on the designated node:
 
 ```bash
 cd "$NODE_ROOT"
@@ -20,34 +30,27 @@ export CUDA_VISIBLE_DEVICES= DISPLAY= OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 M
 export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:src
 OUT=build/experiments/snap_phase3/press_v2
 export MPLCONFIGDIR="$NODE_ROOT/$OUT/mplconfig"
-taskset -c 24 nice -n 19 "$NODE_ENV/bin/python" \
-  -m experiments.robotwin.snap_prototype.press_v2.readback \
-  --g20 "$G20_ROOT" --output "$OUT"
-taskset -c 24 nice -n 19 "$NODE_ENV/bin/python" \
+taskset -c 24 nice -n 19 "$RENDER_ENV/bin/python" \
   -m experiments.robotwin.snap_prototype.press_v2.definitions \
-  --g20 "$G20_ROOT" --output "$OUT"
+  --g20 "$G20_ROOT" --output "$OUT" --previous "$OUT/revision0"
 taskset -c 24 nice -n 19 "$RENDER_ENV/bin/python" \
   -m experiments.robotwin.snap_prototype.press_v2.figures \
   --g20 "$G20_ROOT" --photo input/photo-vs-render.png --output "$OUT"
-taskset -c 24 nice -n 19 "$NODE_ENV/bin/python" \
+taskset -c 24 nice -n 19 "$RENDER_ENV/bin/python" \
   -m experiments.robotwin.snap_prototype.press_v2.report --output "$OUT" \
   --source-g20 "$SOURCE_G20" --source-photo "$SOURCE_PHOTO"
 sha256sum "$OUT/hulls_and_definitions.npz"
 ```
 
-Review `V2PRE_REPORT.md`, `BUG_LOG.md`, and the raw JSON/NPZ evidence under `OUT`.
-The sign-check palm support plane is a disclosed kinematic reference requiring
-reviewer confirmation, not an anatomical surface label. The figures use the exact
-read-back topology; Euclidean pad-distance iso-lines intersect spheres with the
-original hull triangles. A synthetic contact example is provided for each legal
-link, using its current pose and its finger’s distal pad center in the world frame.
+Review `V2PRE_REPORT.md`, `REVISION1_BUG_LOG.md`, and the raw JSON/NPZ evidence.
+The Qhull halfspace gate checks every vertex against every facet within 1e-9 m,
+per link. The accepted palm reference-plane direction and all kinematic definitions
+are retained. Surface iso-lines use equation/sphere intersections clipped to
+Qhull simplices; raw triangles do not enter current rendering or geometry.
+The report compares c_pad, ray exit s, and phi statistics against revision0.
 
-No new physical parameters or acceptance thresholds are introduced. Non-distal
-tip/midpoint/pad-center quantities remain null in JSON with an explanation.
-
-Current task result: **stopped, Q1/Q2 unaccepted**. An additional all-link triangle
-support-plane inspection reported a 38.7408 mm outward residual. The affected link
-and cause were not isolated. The task's result-and-stop rule applies; the existing
-figures and quantities are provisional evidence. The generated report preserves
-the finding and proposes a minimal diagnostic for reviewer direction. Do not treat
-regeneration commands as approval to continue past this unresolved result.
+The original readback command and historical stop remain in
+`revision0/V2PRE_REPORT.md`. Owner/reviewer visual confirmation and protocol
+registration remain separate from the numerical gates. No new physical parameters
+or angular/distance acceptance thresholds are introduced. Non-distal tip,
+midpoint, and pad-center quantities remain null with an explanation.

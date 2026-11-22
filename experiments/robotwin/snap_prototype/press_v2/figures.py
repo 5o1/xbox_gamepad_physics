@@ -13,7 +13,7 @@ from matplotlib.collections import PolyCollection, LineCollection
 from matplotlib.colors import Normalize, to_rgba
 from matplotlib.cm import ScalarMappable
 from matplotlib.lines import Line2D
-from .geometry import LEGAL, HOUSINGS, fk, outward, transform, unit, urdf
+from .geometry import LEGAL, HOUSINGS, fk, transform, unit, urdf
 
 COLORS = dict(thumb='#c05a12', index='#007b9e', middle='#7c4aad')
 HOUSING = '#e6b82e'
@@ -40,13 +40,14 @@ def inside(p, tri, tol=1e-11):
     return b>=-tol and c>=-tol and b+c<=1+tol
 
 
-def sphere_triangle_arcs(tri, normal, center, radius):
-    """Exact sphere/face circle, clipped to the original read-back triangle.
+def sphere_triangle_arcs(tri, equation, center, radius):
+    """Intersect a Qhull facet plane and sphere; clip to its Qhull simplex.
 
     Only the surviving circular arcs are tessellated for display (<= 2 degrees).
-    No interpolated vertex-distance contour or remeshed hull is substituted.
+    The plane and normal are Qhull equations, never raw read-back triangles.
     """
-    height = (center-tri[0])@normal
+    normal, offset = equation[:3], equation[3]
+    height = center@normal+offset
     if abs(height)>=radius:
         return []
     cc = center-height*normal
@@ -102,13 +103,13 @@ def draw_hand(ax, data, poses, finger=None, camera=(1, 0, 0), labels=True, all_l
         vv = transform(data[key+'__link_vertices'], T)
         pp = project(vv, B)
         bounds.append(pp)
-        tris = pp[data[key+'__triangles']]
+        tris = pp[data[name+'__qhull_simplices']]
         owner = next((f for f in LEGAL if name in LEGAL[f]), None)
         color = COLORS[owner] if name in active else '#d5d8dc'
         alpha = 1. if name in active else .28
         if name in HOUSINGS and (finger=='thumb' or all_legal):
             color, alpha = HOUSING, 1.
-        normals, _, _ = outward(vv, data[key+'__triangles'])
+        normals = data[name+'__qhull_equations'][:, :3] @ T[:3, :3].T
         shade = .75+.25*np.maximum(normals@unit(camera), 0)
         rgb = np.array(to_rgba(color))
         rgba = np.tile(rgb, (len(tris), 1))
@@ -150,7 +151,7 @@ def draw_hand(ax, data, poses, finger=None, camera=(1, 0, 0), labels=True, all_l
 
 def closeup(ax, data, item, name, view, draw_contours=True):
     v = data[name+'__shape0__link_vertices']
-    faces = data[name+'__shape0__triangles']
+    faces = data[name+'__qhull_simplices']
     camera = np.array(item['n']) if view=='palmar' else -np.array(item['a'])
     B = basis(camera, item['l'])
     pp = project(v, B)
@@ -161,15 +162,25 @@ def closeup(ax, data, item, name, view, draw_contours=True):
         edgecolors=(.2, .2, .2, .24), linewidths=.4))
     fit(ax, [pp], .3)
     arc_counts = {}
+    metrics = dict(max_sphere_radius_residual_m=0., max_facet_equation_residual_m=0.,
+                   max_all_halfspace_residual_m=0., surface_sample_count=0)
     if draw_contours:
-        normals = data[name+'__outward_normals']
+        equations = data[name+'__qhull_equations']
+        normals = equations[:, :3]
         visible = normals@unit(camera)>1e-9
         for radius, color, style in [(3, '#111111', '-'), (6, '#111111', '--'), (9, '#111111', ':')]:
             segments = []
-            for tri, normal, show in zip(v[faces], normals, visible):
+            for tri, equation, show in zip(v[faces], equations, visible):
                 if show:
-                    segments.extend(project(arc, B)[:, :2] for arc in sphere_triangle_arcs(
-                        tri, normal, np.array(item['c_pad_m']), radius/1000))
+                    for arc in sphere_triangle_arcs(tri, equation, np.array(item['c_pad_m']), radius/1000):
+                        segments.append(project(arc, B)[:, :2])
+                        metrics['surface_sample_count'] += len(arc)
+                        metrics['max_sphere_radius_residual_m'] = max(metrics['max_sphere_radius_residual_m'],
+                            float(np.max(np.abs(np.linalg.norm(arc-item['c_pad_m'], axis=1)-radius/1000))))
+                        metrics['max_facet_equation_residual_m'] = max(metrics['max_facet_equation_residual_m'],
+                            float(np.max(np.abs(arc@equation[:3]+equation[3]))))
+                        metrics['max_all_halfspace_residual_m'] = max(metrics['max_all_halfspace_residual_m'],
+                            float(np.max(arc@equations[:, :3].T+equations[:, 3])))
             ax.add_collection(LineCollection(segments, colors=color, linewidths=1.4, linestyles=style))
             arc_counts[str(radius)] = len(segments)
     marker_styles = [('o_m', 'o', '#111111', 'o', (7, -13)),
@@ -204,14 +215,14 @@ def closeup(ax, data, item, name, view, draw_contours=True):
     ax.plot(q[:, 0], q[:, 1], '-.', color='#0b6230', lw=1.3, zorder=12)
     panel(ax, name+'\n'+('view along −n (palmar)' if view=='palmar' else 'view along +a (side)'),
           'projected coordinate (mm)', 'along l (mm)')
-    return arc_counts
+    return dict(arc_counts=arc_counts, **metrics)
 
 
 def other_link(ax, data, item, name):
     B = basis(-np.array(item['a']) if name not in HOUSINGS and not name.endswith('_metacarpals')
               else np.cross(item['l'], item['n']), item['l'])
     v = data[name+'__shape0__link_vertices']
-    faces = data[name+'__shape0__triangles']
+    faces = data[name+'__qhull_simplices']
     pp = project(v, B)
     tris = pp[faces]
     order = np.argsort(tris[:, :, 2].mean(1))
@@ -279,7 +290,7 @@ def main():
         if finger=='thumb':
             handles.insert(1, Line2D([], [], color=HOUSING, lw=7, label='thumb CMC housing: owner to confirm'))
         fig.legend(handles=handles, loc='lower center', bbox_to_anchor=(.5, .005), ncol=3, fontsize=10,
-                   title='Collision geometry only • q = 0 close-ups • arrows 7 mm (distal), 9 mm (strip) • no dynamics',
+                   title='Qhull collision surface • q = 0 close-ups • arrows 7 mm (distal), 9 mm (strip) • no dynamics',
                    title_fontsize=11)
         fig.suptitle('V2 PRE-REGISTRATION — '+finger.upper()+'\nWhole-link legality and collision-defined pad proximity — owner review pending',
                      fontsize=18, weight='bold')
@@ -297,7 +308,7 @@ def main():
     handles += [Line2D([], [], color=HOUSING, lw=8, label='thumb CMC housing: owner to confirm'),
                 Line2D([], [], color='#c5c8cc', lw=8, label='excluded: all ring/pinky links and hand_base_link')]
     fig.legend(handles=handles, loc='lower center', bbox_to_anchor=(.5, .005), ncol=3, fontsize=11,
-               title='Read-back PhysX hulls • whole links include knuckles • gray context is translucent • no dynamics', title_fontsize=12)
+               title='Qhull of PhysX read-back vertices • whole links include knuckles • gray context translucent • no dynamics', title_fontsize=12)
     fig.suptitle('V2 PRE-REGISTRATION — WHOLE-HAND OVERVIEW\nOwner confirmation pending for legal links and CMC housings', fontsize=18, weight='bold')
     fig.text(.5, .082, 'Excluded links: hand_base_link; ring_metacarpals, ring_proximal, ring_middle, ring_distal;\n'
              'pinky_metacarpals, pinky_proximal, pinky_middle, pinky_distal', ha='center', fontsize=10)
@@ -306,6 +317,7 @@ def main():
     receipt = dict(time_utc=datetime.now(timezone.utc).isoformat(), affinity=sorted(os.sched_getaffinity(0)),
         nice=os.getpriority(os.PRIO_PROCESS, 0), loadavg=os.getloadavg(), CUDA_VISIBLE_DEVICES=os.environ.get('CUDA_VISIBLE_DEVICES'),
         matplotlib=matplotlib.__version__, backend=matplotlib.get_backend(),
+        environment=summary['surfaces']['environment'], surface='Qhull simplices and equations; V2pre-1',
         photo_sha256=hashlib.sha256(args.photo.read_bytes()).hexdigest(),
         figures={f: hashlib.sha256((out/f).read_bytes()).hexdigest() for f in
             ['thumb_definitions.png', 'index_definitions.png', 'middle_definitions.png', 'whole_hand_overview.png']},
