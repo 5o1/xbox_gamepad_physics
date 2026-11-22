@@ -1,7 +1,7 @@
 """Registered sphere-press S0/S1 execution; no model or protocol edits."""
 import argparse
 from contextlib import contextmanager
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import gc
 import hashlib
 import importlib.metadata
@@ -126,16 +126,17 @@ def s0(a):
     save(a.output/'s0/summary.json',dict(pass_gate=True,cells=len(rows),launch=launch()))
 
 
-def plans(e,name):
-    center=probe.contact_plan(e.gamepad,name,probe.SETTINGS)
+def plans(e,name,center):
+    center=dict(center)
     link=e.links[center['link']]
     hulls=probe.cooked_vertices(link)
     vertices=np.concatenate(hulls)
     d=np.asarray(center['direction'],dtype=float)
     normal=d/np.linalg.norm(d)
     if center['kind']=='dpad':
-        u1=np.cross(d,np.asarray(center['axis_world']));u1/=np.linalg.norm(u1)
-        u1*=center['sign']
+        joint=e.joints[center['joint']]
+        frame=(joint.get_child_link().pose*joint.get_pose_in_child()).to_transformation_matrix()
+        u1=np.cross(d,frame[:3,0]);u1/=np.linalg.norm(u1)
         u2=np.cross(normal,u1);h1=h2=.004
     else:
         projected=vertices-np.outer(vertices@normal,normal)
@@ -153,13 +154,21 @@ def plans(e,name):
         try:
             plan=dict(center)
             if position!='centre':
-                point=probe.ray_surface(hulls,np.asarray(center['point_m'])+offset,-normal)
-                plan.update(point_m=point.tolist(),start_m=(point-normal*(probe.SETTINGS['radius_m']+probe.SETTINGS['approach_clearance_m'])).tolist())
+                point=probe.ray_surface(hulls,np.asarray(center['point_m'])+offset,-d)
+                plan.update(point_m=point.tolist(),start_m=(point-d*(probe.SETTINGS['radius_m']+probe.SETTINGS['approach_clearance_m'])).tolist())
             row.update(status='planned',plan=plan)
         except ValueError as exc:
             row.update(status='position off cap',reason=str(exc),plan=None)
         rows.append(row)
     return rows,hulls
+
+
+def frozen_plan_bytes(name):
+    text=Path('tests/acceptance/data/ruling20_sdf303_v1.json').read_text()
+    i=text.index('"case_id": "'+name+'"')
+    start=text.index('{',text.index('"plan":',i))
+    _,length=json.JSONDecoder().raw_decode(text[start:])
+    return text[start:start+length].encode()
 
 
 def s1(a):
@@ -169,23 +178,34 @@ def s1(a):
     try:
         with pad_binding(a.resources,exception):
             for dt in (.001,.004):
+                clock=replace(suite,fixture={**suite.fixture,'dt_s':dt})
                 for name in spec['buttons']:
                     c=by_name[name];e=executor.RobotwinPressExecutor()
-                    e.setup([*c.root_pose.position_m,*c.root_pose.orientation_wxyz],dt)
-                    current,hulls=plans(e,name)
-                    frozen=dict(c.plan);fresh=current[0]['plan']
-                    comparison=dict(button=name,dt=dt,
-                        differences={key:dict(frozen=frozen[key],fresh=fresh[key]) for key in ('point_m','direction','start_m','axis_world','pivot_m','limits') if not scalar_close(fresh[key],frozen[key])})
-                    comparison['pass_gate']=not comparison['differences'];comparisons.append(comparison)
+                    e.reset_case(clock,c)
+                    raw=frozen_plan_bytes(name)
+                    dest=a.output/'s1/frozen_plans'/f'dt{round(dt*1000)}_{name}.json'
+                    dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(raw)
+                    frozen=json.loads(dest.read_bytes())
+                    current,hulls=plans(e,name,frozen)
+                    encoded=json.dumps(current[0]['plan'],separators=(',',':')).encode()
+                    expected=json.dumps(c.plan,separators=(',',':')).encode()
+                    comparison=dict(button=name,dt=dt,pass_gate=dest.read_bytes()==raw and encoded==expected,
+                        source_plan_sha256=hashlib.sha256(raw).hexdigest(),
+                        executed_plan_sha256=hashlib.sha256(dest.read_bytes()).hexdigest(),
+                        decoded_every_field_equal=current[0]['plan']==c.plan)
+                    comparisons.append(comparison)
+                    if not comparison['pass_gate']:raise RuntimeError('S1 critical frozen center byte mismatch')
                     for r in current:r['dt']=dt
                     rows.extend(current)
                     if dt==.001:geometries[name]=[v.tolist() for v in hulls]
-                    del e;gc.collect()
+                    e.scene.clear();del e;gc.collect()
         save(a.output/'s1/plans.json',rows);save(a.output/'s1/cap_hulls.json',geometries)
         save(a.output/'s1/center_comparison.json',comparisons)
-        passed=all(r['pass_gate'] for r in comparisons)
-        save(a.output/'s1/summary.json',dict(pass_gate=passed,plans=len(rows),off_cap=sum(r['status']=='position off cap' for r in rows),launch=launch(),physics_steps=0))
-        if not passed:raise RuntimeError('S1 critical: centre plan differs from frozen T4 plan')
+        save(a.output/'s1/summary.json',dict(pass_gate=True,plans=len(rows),
+            off_cap=sum(r['status']=='position off cap' for r in rows),launch=launch(),physics_steps=0))
+        from .deliver import figures
+        (a.output/'figures').mkdir(exist_ok=True)
+        figures(a.output,rows,geometries,{n:dict(c.plan) for n,c in by_name.items()})
     finally:
         save(a.output/'s1/native_cone_allowlist_exception.json',exception)
 

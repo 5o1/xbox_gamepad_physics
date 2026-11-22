@@ -37,7 +37,7 @@ def figures(out,plans,hulls,frozen):
         def text(x,y,value,size=13):
             svg.append(f'<text x="{x}" y="{y}" font-family="DejaVu Sans" font-size="{size}">{escape(value)}</text>')
         text(20,28,f'S1 {title}: cooked cap hulls, {view} camera',21)
-        text(20,51,'Initial pose. Five fresh ray plans. No physics step / maximum-press frame.',16)
+        text(20,51,'SP-1: frozen center and four hull-ray offsets. No physics steps.',16)
         for i,name in enumerate(names):
             x0=(i%cols)*410;y0=(i//cols)*390+75
             selected=[r for r in plans if r['dt']==.001 and r['button']==name]
