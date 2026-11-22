@@ -4,23 +4,39 @@ The frozen specification is
 `experiments/common/snap_prototype/realistic_press_v1.json` at `20a8b45`.
 This report-only task does not change the v3 verdict or decision 1.
 
-Execution stopped at the P0 upstream URDF comparison, before loading SAPIEN
-or starting any dynamics. The vendor URDF differs by its robot name and by
-omitting the upstream file's final newline. All XML content agrees after the
-robot-name substitution, but the task explicitly requires a stop for any
-other difference. No input was normalized or modified.
-
-Reproduce that gate with the already downloaded upstream file:
+Reviewer Ruling RP-1 permits normalization of the robot name and trailing EOF
+whitespace for the upstream/vendor identity comparison. `verify_urdf.py`
+records raw and normalized hashes, complete joint/inertial/mesh-reference
+comparisons, and an exact raw diff. Neither input is changed.
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:src python3 -m experiments.robotwin.snap_prototype.press.verify_urdf \
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:src python3 \
+  -m experiments.robotwin.snap_prototype.press.verify_urdf \
   --upstream "$UPSTREAM_URDF" --vendor "$G20_URDF" \
   --output build/experiments/snap_phase3/press/inputs
 ```
 
-Exit status 2 records the stop. Exact hashes, the diff, byte counts, newline
-flags, pending gates, and reviewer question are in the generated
-`build/experiments/snap_phase3/press/PRESS_REPORT.md` and `inputs/` sidecars.
-No scene-S or scene-P runner has executed. The next action requires the
-reviewer's explicit ruling on the final newline; P1 remains a separate
-mandatory review gate before dynamics.
+`inputs.py` checks the G20 copies, historical URDF and adapter, S7 manifest,
+94 historical resource/test entries, and wheel version, then loads the full
+G20 URDF with default loader options and records the distal shapes. It runs
+no dynamics steps. Execute only on the designated node and core, with the
+existing environment and CPU-only settings:
+
+```bash
+CUDA_VISIBLE_DEVICES= DISPLAY= OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+MKL_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:src \
+taskset -c 24 nice -n 19 "$NODE_ENV/bin/python" \
+  -m experiments.robotwin.snap_prototype.press.inputs \
+  --g20 "$G20_ROOT" --v3-root "$V3_EVIDENCE" --output "$P0_OUTPUT"
+```
+
+Current stop: the first P0 native process exited 139/SIGSEGV after writing
+successful input hashes and before writing shape readbacks. The exact failing
+native call is unlocated. No dynamics or P1 computation occurred. The executed
+source and log are preserved in generated evidence. The current source adds
+flushed progress markers and faulthandler for a proposed unchanged-input rerun;
+that instrumented rerun has not executed and awaits reviewer ruling.
+
+The generated `build/experiments/snap_phase3/press/PRESS_REPORT.md` preserves
+RP-1 verbatim and the initial newline stop. P1 remains a mandatory placement
+review gate before dynamics.
