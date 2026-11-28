@@ -94,6 +94,7 @@ class VisualMeshbaseIntegrationTests(unittest.TestCase):
         build(cls.output, inputs=ROOT)
         cls.manifest = json.loads((cls.output / 'manifest.json').read_text())
         cls.geometry, cls.binary = read_glb(resolve_asset(ROOT / 'assets/xbox_one_s', 'visual_meshbase') / 'visual_meshbase.glb')
+        cls.materials = json.loads((resolve_asset(ROOT / 'assets/xbox_one_s', 'visual_meshbase') / 'materials.json').read_text())
         inventory = json.loads((resolve_asset(ROOT / 'assets/xbox_one_s', 'static_visual') / 'inventory.json').read_text())
         cls.expected_triangles = sum(part['triangles'] for part in inventory['objects'])
 
@@ -117,7 +118,14 @@ class VisualMeshbaseIntegrationTests(unittest.TestCase):
             self.assertEqual(part['triangles'], sum(g['triangles'] for g in part['groups']))
             for group, original in zip(part['groups'], primitives):
                 counts[group['alpha_mode']] += group['triangles']
-                expected = 64 / 255 if group['alpha_mode'] == 'BLEND' else 1
+                if group['alpha_mode'] == 'BLEND':
+                    if 'material_sources' in self.materials:
+                        source_material = self.materials['material_sources'][original['material']]
+                        expected = self.materials['material_descriptions'][source_material]['constant_opacity']['value']
+                    else:
+                        expected = self.materials['constant_opacity']['value']
+                else:
+                    expected = 1
                 self.assertEqual(group['constant_opacity'], expected)
                 document = json.loads((self.output / group['file']).read_text())
                 exported = document['meshes'][0]['primitives'][0]
@@ -126,13 +134,20 @@ class VisualMeshbaseIntegrationTests(unittest.TestCase):
                                      self._accessor_bytes(document, binary, exported['attributes'][name]))
                 self.assertEqual(self._accessor_bytes(self.geometry, self.binary, original['indices']),
                                  self._accessor_bytes(document, binary, exported['indices']))
-        self.assertEqual(counts, {'OPAQUE': self.expected_triangles - 256, 'BLEND': 256})
+        blend_faces = (sum(item['constant_opacity']['source']['statistics']['faces']
+                           for item in self.materials['material_descriptions'])
+                       if 'material_descriptions' in self.materials else 256)
+        self.assertEqual(counts, {'OPAQUE': self.expected_triangles - blend_faces, 'BLEND': blend_faces})
         from xbox_gamepad_physics.builders.export_sim_visual_assets import read_glb
         authored, source = read_glb(next(selected_source(ROOT / 'assets/xbox_one_s').glob('*.glb')))
-        for image, exported in zip(authored['images'], self.manifest['source_textures']):
+        exported_payloads = [(self.output / exported['file']).read_bytes()
+                             for exported in self.manifest['source_textures']]
+        for image in authored['images']:
             view = authored['bufferViews'][image['bufferView']]
             start = view.get('byteOffset', 0)
-            self.assertEqual((self.output / exported['file']).read_bytes(), source[start:start + view['byteLength']])
+            # Multiple materials and content deduplication make export order
+            # independent of the authored global image table.
+            self.assertIn(source[start:start + view['byteLength']], exported_payloads)
 
     def test_attachment_uses_group_opacity_without_changing_link_binding(self):
         class Pose:
