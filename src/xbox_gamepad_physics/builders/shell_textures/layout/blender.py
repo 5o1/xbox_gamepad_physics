@@ -10,6 +10,13 @@ from pathlib import Path
 
 import numpy as np
 
+from .packing import triangle_key
+
+
+def _triangle_order(uv, tri, lpv, pos):
+    keys = [triangle_key(pos[lpv[t]], uv[t]) for t in tri]
+    return sorted(range(len(tri)), key=keys.__getitem__), keys
+
 
 def _groups(uv, tri, lpv, pos, source_ids=None):
     parent = np.arange(len(tri))
@@ -20,8 +27,10 @@ def _groups(uv, tri, lpv, pos, source_ids=None):
             i = parent[i]
         return int(i)
 
+    order, keys = _triangle_order(uv, tri, lpv, pos)
     edges = {}
-    for k, t in enumerate(tri):
+    for k in order:
+        t = tri[k]
         for a, b in ((0, 1), (1, 2), (2, 0)):
             key = tuple(sorted(tuple(np.round(np.r_[pos[lpv[t[j]]], uv[t[j]]], 7))
                                for j in (a, b)))
@@ -32,14 +41,70 @@ def _groups(uv, tri, lpv, pos, source_ids=None):
             else:
                 edges[key] = k
     result = defaultdict(list)
-    for k in range(len(tri)):
+    for k in order:
         result[root(k)].append(k)
-    return list(result.values())
+    return sorted(result.values(), key=lambda rows: tuple(keys[k] for k in rows))
+
+
+def _unwrap_canonical(ob, saved, tri, lpv, pos):
+    """Solve on a canonically ordered proxy, then restore native corner order.
+
+    ANGLE_BASED is sensitive to face insertion order. The proxy changes no
+    triangles or vertices of the retained target; only its UV result is copied.
+    Cyclic corner rotations preserve winding and use position/UV_src keys.
+    """
+    import bpy
+    import bmesh
+
+    mesh = ob.data
+    order, _ = _triangle_order(saved, tri, lpv, pos)
+    canonical_loops = []
+    for k in order:
+        t = tri[k]
+        corners = [tuple(np.r_[pos[lpv[li]], saved[li]]) for li in t]
+        rotation = min(range(3), key=lambda j: tuple(corners[j:] + corners[:j]))
+        canonical_loops.extend(np.roll(t, -rotation))
+    canonical_loops = np.asarray(canonical_loops, int)
+    proxy = bpy.data.meshes.new('Shell_texture_canonical_unwrap')
+    proxy.from_pydata([v.co[:] for v in mesh.vertices], [],
+                      lpv[canonical_loops].reshape(-1, 3).tolist())
+    proxy.uv_layers.new(name='Canonical_source')
+    for item, value in zip(proxy.uv_layers.active.data, saved[canonical_loops]):
+        item.uv = value
+    edge_uv = defaultdict(list)
+    for poly in proxy.polygons:
+        loops = list(poly.loop_indices)
+        for j, a in enumerate(loops):
+            b = loops[(j + 1) % 3]
+            edge_uv[proxy.loops[a].edge_index].append(tuple(sorted((
+                tuple(np.r_[proxy.loops[a].vertex_index, np.round(saved[canonical_loops[a]], 7)]),
+                tuple(np.r_[proxy.loops[b].vertex_index, np.round(saved[canonical_loops[b]], 7)])))))
+    for edge in proxy.edges:
+        edge.use_seam = len(set(edge_uv[edge.index])) > 1
+    ob.data = proxy
+    try:
+        bpy.context.tool_settings.mesh_select_mode = (False, False, True)
+        bpy.ops.object.mode_set(mode='EDIT')
+        bm = bmesh.from_edit_mesh(proxy)
+        bm.faces.ensure_lookup_table()
+        for face in bm.faces:
+            face.select_set(True)
+        bmesh.update_edit_mesh(proxy)
+        bpy.ops.uv.unwrap(method='ANGLE_BASED', fill_holes=True, correct_aspect=False,
+                          margin=.001, iterations=20)
+        bpy.ops.object.mode_set(mode='OBJECT')
+        result = np.empty_like(saved)
+        result[canonical_loops] = np.array([item.uv[:] for item in proxy.uv_layers.active.data])
+        return result
+    finally:
+        if ob.mode != 'OBJECT':
+            bpy.ops.object.mode_set(mode='OBJECT')
+        ob.data = mesh
+        bpy.data.meshes.remove(proxy)
 
 
 def prepare_blender(source, work_dir, scale_mm, settings):
     import bpy
-    import bmesh
 
     output = Path(work_dir)
     output.mkdir(parents=True, exist_ok=True)
@@ -112,26 +177,9 @@ def prepare_blender(source, work_dir, scale_mm, settings):
             chart['fallback'] = {'nearest_valid_source_island': j,
                                  'centroid_distance_mm': float(np.linalg.norm(centers[j]-centers[i])),
                                  'reason': 'source island has no nondegenerate UV area'}
-    edge_uv = defaultdict(list)
-    for t in tri:
-        for j in range(3):
-            a, b = int(t[j]), int(t[(j+1) % 3])
-            edge_uv[mesh.loops[a].edge_index].append(tuple(sorted((
-                tuple(np.r_[lpv[a], np.round(saved[a], 7)]),
-                tuple(np.r_[lpv[b], np.round(saved[b], 7)])))))
-    for edge in mesh.edges:
-        edge.use_seam = len(set(edge_uv[edge.index])) > 1
-    bpy.context.tool_settings.mesh_select_mode = (False, False, True)
-    bpy.ops.object.mode_set(mode='EDIT')
-    bm = bmesh.from_edit_mesh(mesh)
-    bm.faces.ensure_lookup_table()
-    for face in bm.faces:
-        face.select_set(True)
-    bmesh.update_edit_mesh(mesh)
-    bpy.ops.uv.unwrap(method='ANGLE_BASED', fill_holes=True, correct_aspect=False,
-                      margin=.001, iterations=20)
-    bpy.ops.object.mode_set(mode='OBJECT')
-    q = np.array([d.uv[:] for d in mesh.uv_layers['UV_new'].data])
+    q = _unwrap_canonical(ob, saved, tri, lpv, pos)
+    for i, value in enumerate(q):
+        mesh.uv_layers['UV_new'].data[i].uv = tuple(value)
     mesh.calc_tangents(uvmap='UV_new')
     signs = np.array([l.bitangent_sign for l in mesh.loops])
     # The historical conformal extraction first made charts Mikk-negative;
