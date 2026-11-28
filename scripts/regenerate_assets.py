@@ -162,6 +162,10 @@ def regenerate(asset_root: Path, work_dir: Path, *, blender: Path = BLENDER,
                         output = Path(temporary) / 'resource'
                         run = current.generate(output, asset_root=working, inputs=inputs,
                                                versions=versions, blender=blender) or {}
+                        # Standalone maintainer builders may return the output
+                        # path; only mapping results contain per-run metadata.
+                        if isinstance(run, Path):
+                            run = {}
                         shared_recipe.finish(
                             stage, output, generator=current.GENERATOR, upstream=upstream,
                             blobs=blobs, tools=tools, parameters=parameters,

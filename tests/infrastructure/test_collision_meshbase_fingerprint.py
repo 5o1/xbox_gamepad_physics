@@ -98,6 +98,33 @@ class CollisionFingerprintTest(unittest.TestCase):
 
 
 class NoForceFingerprintReuseTest(unittest.TestCase):
+    def test_builder_output_path_is_not_treated_as_run_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'source/upstream'
+            source.mkdir(parents=True)
+            (source / 'version.json').write_text(json.dumps({
+                'schema_version': 1, 'resource': 'source', 'version': 'upstream', 'upstream': {}}))
+            (root / 'resource_versions.json').write_text(json.dumps({
+                'schema_version': 1, 'resources': {
+                    'source': {'version': 'upstream'}, 'corrected_source': {'version': 'none'}}}))
+
+            def generate(output, **kwargs):
+                output.mkdir()
+                (output / 'fixture.txt').write_text('generated\n')
+                return output
+
+            with mock.patch.object(generator, 'tool_versions', return_value={'blender': '4.5.9'}), \
+                 mock.patch.object(generator, 'generator_blobs', return_value={'code': 'fixture'}), \
+                 mock.patch.object(generator.recipe('static_visual'), 'generate', side_effect=generate) as build:
+                first = generator.regenerate(root, root / 'first', through='static_visual', update_config=True)
+                repeated = generator.regenerate(root, root / 'second', through='static_visual')
+            self.assertEqual(build.call_count, 1)
+            self.assertEqual(first['stages'][0]['action'], 'generated')
+            self.assertEqual(set(first['stages'][0]['run']), {'wall_s'})
+            self.assertEqual(repeated['stages'][0]['action'], 'reuse fingerprint')
+            self.assertEqual(first['stages'][0]['version'], repeated['stages'][0]['version'])
+
     def test_compatible_version_does_not_skip_current_recipe_without_force(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
