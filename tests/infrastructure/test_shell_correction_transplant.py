@@ -99,14 +99,127 @@ def compare_body(reference, candidate):
 
 
 
-def synthetic_glb(path, offset=0.0, include_other=False, permutation=None, reverse_winding=False):
+def compare_body_c1(reference, candidate):
+    """Apply Claude's C-1 ruling after matching oriented position triangles.
+
+    UV area is half the absolute 2-D determinant, in UV units squared. A
+    tangent corner is exempt only when its triangle is degenerate in BOTH
+    files. Split accessor record counts and storage order are observations;
+    indexed triangle winding and multiplicity must still match.
+    """
+    from collections import defaultdict
+    from scipy.spatial import cKDTree
+
+    attributes, indices = [], []
+    for path in (reference, candidate):
+        document, binary = read(path)
+        body = next(mesh for mesh in document["meshes"] if mesh["name"].startswith("Controller Body"))
+        att, ind = primitive_arrays(document, binary, body["primitives"][0])
+        attributes.append(att)
+        indices.append(ind.reshape(-1, 3))
+    ra, ca = attributes
+    ri, ci = indices
+    rp, cp = ra["POSITION"][ri], ca["POSITION"][ci]
+
+    def position_key(triangle):
+        return min(tuple(np.roll(triangle, -shift, axis=0).reshape(-1)) for shift in range(3))
+
+    by_position = defaultdict(list)
+    for index, triangle in enumerate(cp):
+        by_position[position_key(triangle)].append(index)
+    tree = cKDTree(cp.mean(axis=1))
+    available = set(range(len(cp)))
+    correspondence, unmatched = [], []
+    for reference_index, triangle in enumerate(rp):
+        candidates = by_position.get(position_key(triangle), [])
+        if not candidates:
+            candidates = tree.query_ball_point(triangle.mean(axis=0), np.sqrt(3) * 1e-7)
+        options = []
+        for candidate_index in candidates:
+            if candidate_index not in available:
+                continue
+            for shift in range(3):  # cyclic rotations preserve winding
+                corners = np.roll(ci[candidate_index], -shift)
+                position_error = float(np.abs(triangle - ca["POSITION"][corners]).max())
+                if position_error <= 1e-7:
+                    # Resolve coincident triangles using UVs/normals, never tangents.
+                    other_error = max(float(np.abs(ra[key][ri[reference_index]] - ca[key][corners]).max())
+                                      for key in ("TEXCOORD_0", "NORMAL"))
+                    options.append((position_error, other_error, candidate_index, shift))
+        if not options:
+            unmatched.append(reference_index)
+            continue
+        _, _, candidate_index, shift = min(options)
+        available.remove(candidate_index)
+        correspondence.append((reference_index, candidate_index, shift))
+    result = {"ruling": "C-1", "tolerances": {"position_normal_uv": 1e-7, "tangent_xyzw": 1e-6,
+              "degenerate_uv_area": 1e-12, "uv_area_units": "UV units^2"},
+              "vertex_counts": [len(ra["POSITION"]), len(ca["POSITION"])],
+              "triangle_counts": [len(ri), len(ci)],
+              "oriented_indices_match_after_matching": not unmatched and not available,
+              "unmatched_reference_triangles": unmatched,
+              "unmatched_candidate_triangles": sorted(available)}
+    if unmatched or available:
+        result["passed"] = False
+        return result
+
+    matched_indices = np.array([np.roll(ci[candidate_index], -shift)
+                                for _, candidate_index, shift in correspondence])
+    deltas = {key: np.abs(ra[key][ri].astype(np.float64) - ca[key][matched_indices].astype(np.float64))
+              for key in ("POSITION", "NORMAL", "TEXCOORD_0", "TANGENT")}
+
+    def uv_area(uv):
+        uv = uv.astype(np.float64)
+        a, b = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
+        return np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]) / 2
+
+    reference_area = uv_area(ra["TEXCOORD_0"][ri])
+    candidate_area = uv_area(ca["TEXCOORD_0"][matched_indices])
+    reference_degenerate, candidate_degenerate = reference_area < 1e-12, candidate_area < 1e-12
+    exempt = reference_degenerate & candidate_degenerate
+    tangent_error = deltas["TANGENT"].max(axis=2)
+    differing = np.argwhere(tangent_error > 1e-7)  # retains the original 25-corner diagnostic
+    corners = []
+    for triangle_index, corner_index in differing:
+        _, candidate_index, shift = correspondence[triangle_index]
+        corners.append({"reference_triangle": int(triangle_index), "reference_corner": int(corner_index),
+                        "candidate_triangle": int(candidate_index), "candidate_corner": int((corner_index + shift) % 3),
+                        "reference_uv_area": float(reference_area[triangle_index]),
+                        "candidate_uv_area": float(candidate_area[triangle_index]),
+                        "reference_degenerate_uv": bool(reference_degenerate[triangle_index]),
+                        "candidate_degenerate_uv": bool(candidate_degenerate[triangle_index]),
+                        "exempt": bool(exempt[triangle_index]),
+                        "tangent_xyz_max_deviation": float(deltas["TANGENT"][triangle_index, corner_index, :3].max()),
+                        "tangent_w_deviation": float(deltas["TANGENT"][triangle_index, corner_index, 3])})
+    defined_error = deltas["TANGENT"][~exempt]
+    maximum_defined = float(defined_error.max()) if defined_error.size else 0.0
+    result.update({"attribute_max_deviation": {key: float(value.max()) for key, value in deltas.items()},
+                   "degenerate_uv_triangles": {"reference": int(reference_degenerate.sum()),
+                       "candidate": int(candidate_degenerate.sum()), "both": int(exempt.sum())},
+                   "differing_corners_at_original_1e7": corners,
+                   "differing_corner_count": len(corners),
+                   "exempt_differing_corner_count": sum(corner["exempt"] for corner in corners),
+                   "nondegenerate_tangent_max_deviation": maximum_defined,
+                   "nondegenerate_tangent_xyz_max_deviation": float(defined_error[:, :, :3].max()) if defined_error.size else 0.0,
+                   "nondegenerate_tangent_w_max_deviation": float(defined_error[:, :, 3].max()) if defined_error.size else 0.0,
+                   "nondegenerate_corners_over_1e6": int((tangent_error[~exempt] > 1e-6).sum())})
+    result["passed"] = (all(result["attribute_max_deviation"][key] <= 1e-7
+                            for key in ("POSITION", "NORMAL", "TEXCOORD_0"))
+                        and maximum_defined <= 1e-6)
+    return result
+
+
+def synthetic_glb(path, offset=0.0, include_other=False, permutation=None, reverse_winding=False,
+                  degenerate_uv=False, tangent_w=-1):
     """Use an interleaved position accessor to exercise the author input layout."""
     positions = np.array([[0, 0, 0, 77], [1, 0, 0, 77], [0, 1, 0, 77]], dtype=np.float32)
     positions[:, 2] += offset
     values = {"POSITION": positions,
               "NORMAL": np.array([[0, 0, 1]] * 3, dtype=np.float32),
-              "TANGENT": np.array([[1, 0, 0, -1]] * 3, dtype=np.float32),
+              "TANGENT": np.array([[1, 0, 0, tangent_w]] * 3, dtype=np.float32),
               "TEXCOORD_0": np.array([[0, 0], [1, 0], [0, 1]], dtype=np.float32)}
+    if degenerate_uv:
+        values["TEXCOORD_0"][:, 1] = 0
     if permutation is not None:
         values = {key: value[permutation] for key, value in values.items()}
     J = {"asset": {"version": "2.0"}, "buffers": [{"byteLength": 0}],
@@ -147,6 +260,21 @@ def synthetic_glb(path, offset=0.0, include_other=False, permutation=None, rever
 
 
 class TransplantBoundaryTests(unittest.TestCase):
+    def test_c1_exempts_only_uv_degenerate_tangents(self):
+        with tempfile.TemporaryDirectory() as directory:
+            reference, candidate = Path(directory) / "a.glb", Path(directory) / "b.glb"
+            for degenerate in (False, True):
+                with self.subTest(degenerate_uv=degenerate):
+                    synthetic_glb(reference, degenerate_uv=degenerate)
+                    synthetic_glb(candidate, degenerate_uv=degenerate, tangent_w=1, permutation=[2, 0, 1])
+                    report = compare_body_c1(reference, candidate)
+                    self.assertEqual(report["passed"], degenerate)
+                    self.assertEqual(report["differing_corner_count"], 3)
+                    self.assertEqual(report["exempt_differing_corner_count"], 3 if degenerate else 0)
+                    self.assertEqual(report["nondegenerate_corners_over_1e6"], 0 if degenerate else 3)
+            synthetic_glb(candidate, degenerate_uv=True, tangent_w=1, reverse_winding=True)
+            self.assertFalse(compare_body_c1(reference, candidate)["passed"])
+
     def test_semantic_comparison_allows_reordering_but_preserves_winding(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -206,21 +334,26 @@ class FrozenTransplantTests(unittest.TestCase):
         output = Path(os.environ["XGP_SHELL_OUTPUT"])
         if output.is_dir():
             output = output / "xbox_one_s_controllergamepad_animated.corrected.glb"
-        report = compare_body(root / "xbox_one_s_controllergamepad_animated.corrected.glb", output)
-        semantic = report["semantic"]
-        self.assertTrue(semantic["attribute_names_equal"])
-        self.assertEqual(semantic["vertex_counts"][0], semantic["vertex_counts"][1])
-        self.assertEqual(semantic["triangle_counts"], [4858, 4858])
-        self.assertTrue(semantic["vertex_record_multiset_equal"])
-        self.assertTrue(semantic["exact_oriented_attribute_triangle_multiset_equal"])
-        self.assertLessEqual(semantic["max_attribute_deviation_after_exact_record_matching"], 1e-7)
-        if semantic["unique_vertex_records"]:
-            self.assertTrue(semantic["bijective_vertex_mapping"])
-            self.assertTrue(semantic["oriented_index_topology_equal_after_vertex_mapping"])
+        report = compare_body_c1(root / "xbox_one_s_controllergamepad_animated.corrected.glb", output)
+        self.assertTrue(report["oriented_indices_match_after_matching"])
+        self.assertEqual(report["triangle_counts"], [4858, 4858])
+        self.assertTrue(report["passed"], report)
         invariant = transplant_invariants(root / "author_upstream.glb", output)
         self.assertTrue(invariant["bin_prefix_identical"])
         self.assertTrue(invariant["json_identical_except_body_primitive_refs_and_appended"])
         self.assertEqual(len(invariant["other_parts_byte_identical"]), 15)
         self.assertTrue(all(invariant["other_parts_byte_identical"].values()))
 if __name__ == "__main__":
-    unittest.main()
+    if "--c1-report" in os.sys.argv:
+        start = os.sys.argv.index("--c1-report")
+        reference, candidate, author, destination = map(Path, os.sys.argv[start + 1:])
+        report = compare_body_c1(reference, candidate)
+        report["sha256"] = {"reference": hashlib.sha256(reference.read_bytes()).hexdigest(),
+                            "candidate": hashlib.sha256(candidate.read_bytes()).hexdigest()}
+        report["transplant"] = transplant_invariants(author, candidate)
+        destination.write_text(json.dumps(report, indent=2) + "\n")
+        print(json.dumps({key: report[key] for key in ("passed", "degenerate_uv_triangles",
+            "differing_corner_count", "exempt_differing_corner_count", "nondegenerate_tangent_max_deviation")}))
+        raise SystemExit(0 if report["passed"] else 1)
+    else:
+        unittest.main()
