@@ -2,7 +2,8 @@
 """Regenerate stale versioned assets on a maintainer CPU node.
 
 Normal user builds never call Blender or CoACD. Use --force in a scratch asset
-copy to reproduce the complete chain; a failed stage stops downstream work.
+copy to check every generation recipe; recorded matching fingerprints are reused.
+A failed stage stops downstream work.
 Existing config pins are changed only with --update-config.
 """
 from __future__ import annotations
@@ -20,7 +21,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from xbox_gamepad_physics.asset_versions import (
-    AssetVersions, make_version, publish_version, version_id,
+    AssetVersions, find_version_by_fingerprint, make_version, publish_version, version_id,
 )
 
 BLENDER = Path("<blender-root>/blender")
@@ -139,39 +140,45 @@ def regenerate(asset_root: Path, work_dir: Path, *, blender: Path = BLENDER,
                     identifier = version_id(GENERATORS[stage], blobs,
                                             tools, parameters, upstream)
                     destination = asset_root / stage / identifier
-                    with tempfile.TemporaryDirectory(prefix=stage + "-", dir=work_dir) as temporary:
-                        output = Path(temporary) / "resource"
-                        if stage == "static_visual":
-                            command = [str(blender), "--background", "--python-exit-code", "1",
-                                       "--python", str(ROOT / GENERATORS[stage]), "--",
-                                       "--asset-root", str(working), "--output", str(output)]
-                            subprocess.run(command, check=True, cwd=ROOT,
-                                           env={**os.environ, "CUDA_VISIBLE_DEVICES": ""})
-                        elif stage == "visual_meshbase":
-                            from build_visual_meshbase import build
-                            build(output, asset_root=working)
-                        elif stage == "collision_meshbase":
-                            from xbox_gamepad_physics.builders.build_resources import build as dag_build
-                            from build_collision_meshbase import build
-                            resources = Path(temporary) / "resources"
-                            # Only the kinematics -> sim_visual closure is requested.
-                            dag_build(resources, inputs=inputs, targets=("sim_visual",))
-                            build(output, resources / "common/xbox_one_s/visual")
-                        else:
-                            from xbox_gamepad_physics.builders.maintainer_coacd import build
-                            build(output, meshbase=versions.resolve("collision_meshbase"))
-                        version_readme(stage, output, upstream)
-                        write_config(output / "generation_recipe.json", {
-                            "generator path": GENERATORS[stage], "generator git blob ids": blobs,
-                            "tool versions": tools, "parameters": parameters, "upstream versions": upstream,
-                        })
-                        make_version(output, stage, identifier, upstream,
-                                     GENERATORS[stage], tools,
-                                     "Automatically regenerated; no new visual/contact approval implied. "
-                                     "git_commit is null because source-only copies need not include Git metadata; "
-                                     "generation_recipe.json records the generator Git blob identities.")
-                        selected = publish_version(output, destination)
-                    action = "generated"
+                    fingerprint = identifier.rsplit("-", 1)[1]
+                    selected = find_version_by_fingerprint(asset_root, stage, fingerprint)
+                    if selected is not None:
+                        action = "reuse fingerprint"
+                    else:
+                        with tempfile.TemporaryDirectory(prefix=stage + "-", dir=work_dir) as temporary:
+                            output = Path(temporary) / "resource"
+                            if stage == "static_visual":
+                                command = [str(blender), "--background", "--python-exit-code", "1",
+                                           "--python", str(ROOT / GENERATORS[stage]), "--",
+                                           "--asset-root", str(working), "--output", str(output)]
+                                subprocess.run(command, check=True, cwd=ROOT,
+                                               env={**os.environ, "CUDA_VISIBLE_DEVICES": ""})
+                            elif stage == "visual_meshbase":
+                                from build_visual_meshbase import build
+                                build(output, asset_root=working)
+                            elif stage == "collision_meshbase":
+                                from xbox_gamepad_physics.builders.build_resources import build as dag_build
+                                from build_collision_meshbase import build
+                                resources = Path(temporary) / "resources"
+                                # Only the kinematics -> sim_visual closure is requested.
+                                dag_build(resources, inputs=inputs, targets=("sim_visual",))
+                                build(output, resources / "common/xbox_one_s/visual")
+                            else:
+                                from xbox_gamepad_physics.builders.maintainer_coacd import build
+                                build(output, meshbase=versions.resolve("collision_meshbase"))
+                            version_readme(stage, output, upstream)
+                            write_config(output / "generation_recipe.json", {
+                                "generator path": GENERATORS[stage], "generator git blob ids": blobs,
+                                "tool versions": tools, "parameters": parameters, "upstream versions": upstream,
+                            })
+                            make_version(output, stage, identifier, upstream,
+                                         GENERATORS[stage], tools,
+                                         "Automatically regenerated; no new visual/contact approval implied. "
+                                         "git_commit is null because source-only copies need not include Git metadata; "
+                                         "generation_recipe.json records the generator Git blob identities.",
+                                         fingerprint=fingerprint)
+                            selected = publish_version(output, destination)
+                        action = "generated"
                 # A source-only store may not have had this resource directory
                 # when the temporary resolver view was constructed.
                 if not (working / stage).exists():
@@ -203,7 +210,7 @@ def main():
     parser.add_argument("--asset-root", type=Path, default=ROOT / "assets/xbox_one_s")
     parser.add_argument("--work-dir", type=Path, default=ROOT / "build/regeneration")
     parser.add_argument("--blender", type=Path, default=BLENDER)
-    parser.add_argument("--force", action="store_true", help="reproduce all stages even if compatible versions exist")
+    parser.add_argument("--force", action="store_true", help="check every generation recipe; reuse recorded matching fingerprints")
     parser.add_argument("--force-resource", choices=STAGES, help="regenerate one stage even if a compatible version exists")
     parser.add_argument("--through", choices=STAGES, default="collision_coacd")
     parser.add_argument("--update-config", action="store_true", help="pin completed outputs after the entire requested chain succeeds")

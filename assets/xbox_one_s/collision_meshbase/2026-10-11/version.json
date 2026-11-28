@@ -1,5 +1,7 @@
 {
   "schema_version": 1,
+  "fingerprint": null,
+  "fingerprint_reason": "Migrated snapshot; not produced by the versioned generator.",
   "resource": "collision_meshbase",
   "version": "2026-10-11",
   "created": "2026-10-11",

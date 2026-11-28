@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from datetime import date
+from unittest import mock
 
 from xbox_gamepad_physics.asset_versions import AssetVersions, publish_version, version_id
 from xbox_gamepad_physics.errors import ResourceError
@@ -109,6 +111,36 @@ class AssetVersionTests(unittest.TestCase):
         with self.assertRaises((ResourceError, FileExistsError, ValueError)):
             publish_version(changed, destination)
         self.assertEqual((destination / 'mesh.obj').read_text(), 'fixture\n')
+
+    def test_regeneration_reuses_recorded_fingerprint_across_days(self):
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts'))
+        import regenerate_assets as generator
+        from xbox_gamepad_physics import asset_versions
+        source = self.version('source', 'upstream', '2026-10-01')
+        (source / 'model.glb').write_bytes(b'synthetic source; not parsed by this test')
+        self.config(source='upstream')
+        def export(command, **kwargs):
+            output = Path(command[command.index('--output') + 1])
+            output.mkdir()
+            (output / 'fixture.txt').write_text('unchanged generated payload\n')
+        with mock.patch.object(generator, 'tool_versions', return_value={'blender': '4.5.9'}), \
+             mock.patch.object(generator.subprocess, 'run', side_effect=export) as exporter:
+            with mock.patch.object(asset_versions, 'date') as clock:
+                clock.today.return_value = date(2026, 11, 28)
+                first = generator.regenerate(self.root, self.root / 'run-one', force=True, through='static_visual')
+            selected = self.root / 'static_visual' / first['stages'][0]['version']
+            before = {path.name: path.read_bytes() for path in selected.iterdir()}
+            with mock.patch.object(asset_versions, 'date') as clock:
+                clock.today.return_value = date(2026, 11, 29)
+                second = generator.regenerate(self.root, self.root / 'run-two', force=True, through='static_visual')
+            self.assertEqual(exporter.call_count, 1)
+        self.assertEqual(first['stages'][0]['version'], second['stages'][0]['version'])
+        self.assertEqual(second['stages'][0]['action'], 'reuse fingerprint')
+        self.assertEqual(len(list((self.root / 'static_visual').iterdir())), 1)
+        self.assertEqual(before, {path.name: path.read_bytes() for path in selected.iterdir()})
+        metadata = json.loads((selected / 'version.json').read_text())
+        self.assertEqual(metadata['fingerprint'], selected.name.rsplit('-', 1)[1])
 
 
 class AssetPackageSelectionTests(unittest.TestCase):
