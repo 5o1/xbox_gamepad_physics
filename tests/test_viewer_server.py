@@ -39,7 +39,8 @@ class ViewerServerTest(unittest.TestCase):
             (assets / 'resource_versions.json').write_text(json.dumps({
                 'schema_version': 1, 'resources': {name: {'version': version} for name, version in
                     [('source', 'upstream'), ('shell_correction_data', 'data'),
-                     ('corrected_source', 'corrected'), ('static_visual', 'static')]},
+                     ('corrected_source', 'corrected'), ('shell_textures', 'none'),
+                     ('static_visual', 'static')]},
             }))
             # This test exercises resource selection and real HTTP routing;
             # synthetic GLB bytes do not exercise the visual/build subsystems.
