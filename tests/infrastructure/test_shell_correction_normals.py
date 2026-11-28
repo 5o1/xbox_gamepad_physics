@@ -22,6 +22,7 @@ import numpy as np
 if "--proxy-checks" in os.sys.argv:
     # Blender's --python execution does not add the checkout package to sys.path.
     os.sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+    os.sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from xbox_gamepad_physics.builders.shell_correction.glb import primitive_arrays, read
 
@@ -362,7 +363,7 @@ def source_correspondence_handle_metrics(n0, upstream, correspondence, inventory
     correspondence rules. Unsupported source points stay null with a reason;
     no spatial nearest-surface association is introduced.
     """
-    from xbox_gamepad_physics.builders.shell_correction.normals_correspondence import triangle_key
+    from test_shell_correction_normals_legacy import triangle_key
     _, _, _, target, target_faces = body(n0)
     _, _, _, source, source_faces = body(upstream)
     with np.load(correspondence, allow_pickle=False) as archive:
@@ -543,8 +544,8 @@ def proxy_handle_label_context(n0, upstream, inventory, scale_mm, handles, proxy
 
 
 class NormalFieldMathTests(unittest.TestCase):
-    def test_default_proxy_mode_is_a_no_op_without_a_mesh(self):
-        from xbox_gamepad_physics.builders.shell_correction.normals_proxy import proxy_corner_normals
+    def test_legacy_proxy_current_mode_is_a_no_op_without_a_mesh(self):
+        from test_shell_correction_normals_legacy import proxy_corner_normals
         normals, metadata = proxy_corner_normals(None)
         self.assertIsNone(normals)
         self.assertEqual(metadata, {"mode": "current", "changed": False})
@@ -608,9 +609,9 @@ class NormalFieldMathTests(unittest.TestCase):
             self.write_fixture(candidate, changed, binary_bad)
             self.assertFalse(normal_only_invariants(baseline, candidate)["passed"])
 
-    def test_production_lossless_splits_and_ordered_corner_gate(self):
+    def test_lossless_split_gate_rejects_corner_reordering(self):
         from test_shell_correction_transplant import synthetic_glb
-        from xbox_gamepad_physics.builders.shell_correction.normal_variants import write_corner_normal_candidate
+        from test_shell_correction_normals_legacy import write_corner_normal_candidate
         with tempfile.TemporaryDirectory() as directory:
             source, candidate = Path(directory) / "source.glb", Path(directory) / "candidate.glb"
             synthetic_glb(source, include_other=True)
@@ -650,18 +651,18 @@ class NormalFieldMathTests(unittest.TestCase):
             self.assertFalse(gate["ordered_non_normal_corner_attributes_identical"]["POSITION"])
             self.assertFalse(gate["passed"])
 
-    def test_default_production_writer_is_a_bit_exact_clone(self):
+    def test_legacy_current_writer_is_a_bit_exact_clone(self):
         from test_shell_correction_transplant import synthetic_glb
-        from xbox_gamepad_physics.builders.shell_correction.normal_variants import write_normal_candidate
+        from test_shell_correction_normals_legacy import write_normal_candidate
         with tempfile.TemporaryDirectory() as directory:
             source, candidate = Path(directory) / "source.glb", Path(directory) / "candidate.glb"
             synthetic_glb(source)
             write_normal_candidate(source, candidate)
             self.assertEqual(source.read_bytes(), candidate.read_bytes())
 
-    def test_production_correspondence_transports_a_translated_triangle(self):
+    def test_legacy_correspondence_transports_a_translated_triangle(self):
         from test_shell_correction_transplant import synthetic_glb
-        from xbox_gamepad_physics.builders.shell_correction.normals_correspondence import transport_normals
+        from test_shell_correction_normals_legacy import transport_normals
         with tempfile.TemporaryDirectory() as directory:
             source, candidate, mapping = (Path(directory) / name for name in ("source.glb", "candidate.glb", "mapping.npz"))
             synthetic_glb(source)
@@ -678,9 +679,9 @@ class NormalFieldMathTests(unittest.TestCase):
             self.assertEqual(metadata["untouched_triangles"], [])
             self.assertEqual(metadata["fallback_faces"], [])
 
-    def test_production_correspondence_keeps_untouched_negative_zero(self):
+    def test_legacy_correspondence_keeps_untouched_negative_zero(self):
         from test_shell_correction_transplant import synthetic_glb
-        from xbox_gamepad_physics.builders.shell_correction.normals_correspondence import transport_normals
+        from test_shell_correction_normals_legacy import transport_normals
         with tempfile.TemporaryDirectory() as directory:
             source, candidate, mapping = (Path(directory) / name for name in ("source.glb", "candidate.glb", "mapping.npz"))
             synthetic_glb(source)
@@ -761,10 +762,10 @@ class NormalFieldAcceptance(unittest.TestCase):
 
 
 def run_proxy_checks(destination):
-    """Blender-only tiny duplicated-boundary regressions; no scene render or save."""
+    """Frozen historical proxy regressions; no production modes or scene render."""
     import bpy
     import math
-    from xbox_gamepad_physics.builders.shell_correction.normals_proxy import proxy_corner_normals
+    from test_shell_correction_normals_legacy import proxy_corner_normals
     bpy.ops.wm.read_factory_settings(use_empty=True)
     theta = 0.9355205297470093
     meshes = []

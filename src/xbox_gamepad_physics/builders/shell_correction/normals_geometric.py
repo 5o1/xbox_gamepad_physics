@@ -1,8 +1,4 @@
-"""Opt-in geometric shading baseline; never changes the mesh's geometry or UVs.
-
-The smoothing threshold is measured from upstream authored-normal continuity.
-This is an alternative shading field, not preservation of authored normals.
-"""
+"""Authored edge-continuity measurement and geometric proxy-normal helpers."""
 import math
 
 
@@ -17,8 +13,7 @@ def _angle(a, b):
     return math.atan2(float(np.linalg.norm(np.cross(a, b))), float(np.dot(a, b)))
 
 
-def measure_authored_edge_continuity(upstream_mesh, continuity_tolerance_degrees=0.01,
-                                     *, edge_domain="geometric"):
+def measure_authored_edge_continuity(upstream_mesh, continuity_tolerance_degrees=0.01):
     """Measure authored continuity without fitting a smoothing threshold.
 
     Geometric interior edges pair exactly identical endpoint positions across
@@ -46,13 +41,7 @@ def measure_authored_edge_continuity(upstream_mesh, continuity_tolerance_degrees
             endpoints.sort()
             geometric.setdefault(tuple(point for point, _ in endpoints), []).append(
                 (polygon.index, [vertex for _, vertex in endpoints], loop.edge_index))
-    if edge_domain == "geometric":
-        groups = list(geometric.values())
-    elif edge_domain == "topological":
-        groups = [[(face, list(edge.vertices), edge.index) for face in adjacency[edge.index]]
-                  for edge in upstream_mesh.edges]
-    else:
-        raise ValueError("Edge domain must be 'geometric' or 'topological'")
+    groups = list(geometric.values())
     records = []
     for group in groups:
         if len(group) != 2 or group[0][0] == group[1][0]:
@@ -78,7 +67,7 @@ def measure_authored_edge_continuity(upstream_mesh, continuity_tolerance_degrees
     metadata = {
         "schema_version": 1,
         "method": "authored_edge_continuity_measurement",
-        "edge_domain": edge_domain,
+        "edge_domain": "geometric",
         "continuity_tolerance_degrees": tolerance,
         "upstream_counts": {
             "vertices": len(upstream_mesh.vertices), "polygons": len(upstream_mesh.polygons),
@@ -95,8 +84,7 @@ def measure_authored_edge_continuity(upstream_mesh, continuity_tolerance_degrees
     return metadata, records
 
 
-def derive_smoothing_angle(upstream_mesh, continuity_tolerance_degrees=0.01,
-                           *, edge_domain="geometric"):
+def derive_smoothing_angle(upstream_mesh, continuity_tolerance_degrees=0.01):
     """Fit a smoothing threshold to measured upstream continuity labels.
 
     The error is authored-split edges with dihedral < angle plus authored-
@@ -104,8 +92,7 @@ def derive_smoothing_angle(upstream_mesh, continuity_tolerance_degrees=0.01,
     """
     import numpy as np
 
-    measurement, records = measure_authored_edge_continuity(
-        upstream_mesh, continuity_tolerance_degrees, edge_domain=edge_domain)
+    measurement, records = measure_authored_edge_continuity(upstream_mesh, continuity_tolerance_degrees)
     tolerance = float(continuity_tolerance_degrees)
     selected = [record for record in records if record["authored_continuous"]]
     if not selected:
@@ -141,13 +128,12 @@ def derive_smoothing_angle(upstream_mesh, continuity_tolerance_degrees=0.01,
 
     metadata = {
         "schema_version": 1,
-        "mode": "geometric",
         "method": "true_clear_then_smooth_by_upstream_continuity_angle",
         "angle_radians": angle,
         "angle_degrees": math.degrees(angle),
         "angle_derivation": "minimize false-split continuous edges (d>=theta) plus false-smooth authored-split edges (d<theta); ties choose smallest theta",
         "threshold_candidates": "zero plus smallest float32 representable angle strictly above every observed float64 dihedral; no arbitrary grid",
-        "edge_domain": edge_domain,
+        "edge_domain": "geometric",
         "continuity_tolerance_degrees": tolerance,
         "units": {"angle": "radians", "distribution": "degrees"},
         "selection": "all interior edges in the stated domain; no region mask, outlier trimming, welding, or hand-picked face indices",
@@ -225,24 +211,8 @@ def geometric_corner_normals(mesh):
                      "mesh_custom_normal_layer_recreated": False}
 
 
-def apply_geometric_normals(mesh, *, mode="current", angle_radians=None,
-                            upstream_mesh=None, continuity_tolerance_degrees=0.01):
-    """Select unchanged current shading or the explicitly requested N2 field.
-
-    Pass the derived angle directly, or provide the upstream authored Mesh. This
-    changes only custom normals, face smoothness, and sharp-edge flags. Blender's
-    automatic corner normals are angle-weighted within each resulting smooth fan.
-    """
-    if mode == "current":
-        return {"mode": "current", "changed": False}
-    if mode != "geometric":
-        raise ValueError("Normal mode must be 'current' or 'geometric'")
-    metadata = None
-    if angle_radians is None:
-        if upstream_mesh is None:
-            raise ValueError("Geometric normal mode needs a measured angle or upstream authored mesh")
-        metadata, _ = derive_smoothing_angle(upstream_mesh, continuity_tolerance_degrees)
-        angle_radians = metadata["angle_radians"]
+def apply_geometric_normals(mesh, *, angle_radians):
+    """Clear custom data, smooth faces, and split fans at the supplied angle."""
     angle = float(angle_radians)
     if not math.isfinite(angle) or not 0 <= angle <= math.pi:
         raise ValueError("Geometric smoothing angle must be finite and within [0,pi]")
@@ -251,8 +221,7 @@ def apply_geometric_normals(mesh, *, mode="current", angle_radians=None,
     mesh.set_sharp_from_angle(angle=angle)
     mesh.update()
     _, fallback = geometric_corner_normals(mesh)
-    return {"mode": mode, "changed": True, "angle_radians": angle,
+    return {"angle_radians": angle,
             "angle_degrees": math.degrees(angle), "clear": cleared,
             "sharp_edges": sum(bool(edge.use_edge_sharp) for edge in mesh.edges),
-            "corner_normal_output": fallback,
-            "derivation": metadata}
+            "corner_normal_output": fallback}
