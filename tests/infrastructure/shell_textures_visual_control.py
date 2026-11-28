@@ -26,6 +26,15 @@ def combine(arguments):
     figure.save(arguments[0])
 
 
+def extract_left(path):
+    from PIL import Image
+    with Image.open(path) as image:
+        panel = image.crop((0, 40, image.width // 2, image.height))
+        buffer = io.BytesIO()
+        panel.save(buffer, format='PNG')
+    sys.stdout.buffer.write(buffer.getvalue())
+
+
 def main():
     import bpy
     from mathutils import Vector
@@ -33,6 +42,8 @@ def main():
     parser.add_argument('--resource', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--image-python', required=True, type=Path)
+    parser.add_argument('--reference-figure', type=Path,
+                        help='Reuse a prior CPU upstream panel; render only the updated left bend')
     args = parser.parse_args(sys.argv[sys.argv.index('--') + 1:])
     output = args.output
     output.mkdir(parents=True, exist_ok=True)
@@ -64,9 +75,12 @@ def main():
     camera.location = center + Vector((-.1, -.8, -.8)).normalized() * 38 / 56.04722
     camera.rotation_euler = (center - camera.location).to_track_quat('-Z', 'Y').to_euler()
     record = {'device': 'CPU', 'world': scene.world.name, 'samples': scene.cycles.samples,
+              'resource': str(args.resource),
               'blender': bpy.app.version_string, 'view': scene.view_settings.view_transform,
               'exposure': scene.view_settings.exposure, 'gamma': scene.view_settings.gamma,
-              'saved_comparison_images': 2, 'CPU_view_evaluations': 4,
+              'saved_comparison_images': 1 if args.reference_figure else 2,
+              'CPU_view_evaluations': 1 if args.reference_figure else 4,
+              'reused_upstream_CPU_figure': str(args.reference_figure) if args.reference_figure else None,
               'raw_image_files_written': 0, 'budget': 3,
               'upstream_parts': len(upstream), 'stage_parts': len(stage), 'views': []}
 
@@ -94,9 +108,12 @@ def main():
                                 'wall_time_seconds': time.monotonic() - started})
         return image
 
-    for name, cam, width, height in [('approved_camera', approved_camera, 1400, 1000),
-                                     ('bend_left_grip', camera, 1200, 800)]:
-        first, second = view(upstream, cam, width, height), view(stage, cam, width, height)
+    cases = [('bend_left_grip', camera, 1200, 800)] if args.reference_figure else [
+        ('approved_camera', approved_camera, 1400, 1000), ('bend_left_grip', camera, 1200, 800)]
+    for name, cam, width, height in cases:
+        first = subprocess.check_output([str(args.image_python), str(Path(__file__).resolve()),
+                                        '--extract-left', str(args.reference_figure)]) if args.reference_figure else view(upstream, cam, width, height)
+        second = view(stage, cam, width, height)
         subprocess.run([str(args.image_python), str(Path(__file__).resolve()), '--combine',
                         str(output / (name + '.png')), name],
                        input=struct.pack('<Q', len(first)) + first + second, check=True)
@@ -106,5 +123,7 @@ def main():
 if __name__ == '__main__':
     if '--combine' in sys.argv:
         combine(sys.argv[sys.argv.index('--combine') + 1:])
+    elif '--extract-left' in sys.argv:
+        extract_left(sys.argv[sys.argv.index('--extract-left') + 1])
     else:
         main()

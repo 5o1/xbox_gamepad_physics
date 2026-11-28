@@ -125,6 +125,7 @@ def _blobs():
     paths = list(Path(__file__).parent.rglob('*.py')) + [ROOT / GENERATOR,
              ROOT / 'src/xbox_gamepad_physics/builders/recipes/shell_textures.py',
              ROOT / 'src/xbox_gamepad_physics/builders/recipes/common.py',
+             ROOT / 'scripts/build_visual_meshbase.py',
              ROOT / 'src/xbox_gamepad_physics/builders/shell_correction/glb.py']
     result = {}
     for path in sorted(paths):

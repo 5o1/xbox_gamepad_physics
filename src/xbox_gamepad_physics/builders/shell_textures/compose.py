@@ -31,12 +31,27 @@ def raster(triangles, width):
 
 
 def owned_coverage(triangles, width, margin):
-    """Coverage belongs to the new shell-only material, not original UV numbers."""
+    """Own every closed classifier footprint, then the unchanged bake margin.
+
+    The classifier sees serialized glTF UV0 in top-left image coordinates. Use
+    its exact float32 V conversion before mapping covered cells back to our
+    bottom-left bake buffers. This includes slivers with no pixel-center hit.
+    """
     from scipy.ndimage import maximum_filter
+    from .coverage import chain_footprint
+    triangles = np.asarray(triangles, dtype=np.float32)
+    if triangles.shape != (len(triangles), 3, 2) or not len(triangles):
+        raise ValueError('Target coverage requires nonempty UV triangles')
+    if not np.isfinite(triangles).all():
+        raise ValueError('Target UV triangles must be finite')
     count = raster(triangles, width)
-    shell = count > 0
-    if not shell.any():
-        raise ValueError('Target UVs cover no image texel centers')
+    gltf = triangles.copy()
+    gltf[:, :, 1] = 1 - gltf[:, :, 1]
+    footprint = chain_footprint()
+    shell = np.zeros((width, width), dtype=bool)
+    for triangle in gltf:
+        x, y = footprint(triangle, width, width)
+        shell[width - 1 - (y % width), x % width] = True
     owned = maximum_filter(shell, size=2 * margin + 1, mode='constant') > 0
     return shell, owned, count
 
@@ -67,6 +82,32 @@ def composite_array(original, baked, owned):
     return result
 
 
+def bake_support(support, owned, epsilon_multiple=8):
+    """Locate fully baked values independently of material alpha.
+
+    The auxiliary unit-emission pass uses the same UVs, margin and filtering.
+    Allow eight float32 epsilons of unit-white arithmetic error; partially
+    covered/clear values are not treated as a complete material sample.
+    """
+    from scipy.ndimage import distance_transform_edt
+    tolerance = epsilon_multiple * np.finfo(np.float32).eps
+    valid = np.isfinite(support) & (support >= 1 - tolerance)
+    if not valid.any():
+        raise ValueError('No fully supported bake values are available for dilation')
+    missing = owned & ~valid
+    nearest = distance_transform_edt(~valid, return_distances=False, return_indices=True) if missing.any() else None
+    return valid, missing, nearest
+
+
+def extend_baked_values(baked, missing, nearest):
+    """Extend existing baked RGBA values; never insert an opacity constant."""
+    if not missing.any():
+        return baked
+    result = baked.copy()
+    result[missing] = baked[tuple(nearest[:, missing])]
+    return result
+
+
 def compose(work_dir, source_images, tri_uv, settings, *, output_dir=None):
     """Write new role PNGs and return material-scoped ownership measurements.
 
@@ -82,10 +123,23 @@ def compose(work_dir, source_images, tri_uv, settings, *, output_dir=None):
     width = settings['output']
     margin = settings['padding_output_pixels']
     shell, owned, count = owned_coverage(tri_uv, width, margin)
+    support_path = work / 'support.npy'
+    if not support_path.is_file():
+        raise ValueError('Missing auxiliary bake support; regenerate the correspondence bake')
+    support = resize_float(np.load(support_path)[:, :, :1], width)[:, :, 0]
+    epsilon_multiple = settings.get('composition', {}).get('support_float32_epsilon_multiple', 8)
+    valid, missing, nearest = bake_support(support, owned, epsilon_multiple)
     report = {
-        'coverage_definition': 'Target UV coverage plus margin on the new shell-only material; other parts retain original material/images',
+        'coverage_definition': 'Chain closed exact triangle/texel footprints plus margin on the new shell-only material; other parts retain original material/images',
         'geometric_shell_texels': int(shell.sum()), 'owned_texels': int(owned.sum()),
         'target_shared_pixel_centers': int((count > 1).sum()),
+        'bake_support': {
+            'fully_supported_texels': int(valid.sum()),
+            'incomplete_owned_texels_before_dilation': int(missing.sum()),
+            'incomplete_exact_footprint_texels_before_dilation': int((missing & shell).sum()),
+            'unit_white_tolerance': float(epsilon_multiple * np.finfo(np.float32).eps),
+            'dilation': 'Nearest fully supported existing baked RGBA after the unchanged bake margin and Lanczos filter; no constant fill',
+        },
         'other_part_coverage_on_new_material': 0, 'channels': {},
     }
     all_diff = np.zeros((width, width), bool)
@@ -104,6 +158,7 @@ def compose(work_dir, source_images, tri_uv, settings, *, output_dir=None):
         if role == 'normal':
             rgb = normal_rgb(rgb)
         baked = np.concatenate([rgb, alpha], 2)
+        baked = extend_baked_values(baked, missing, nearest)
         result = composite_array(original, baked, owned)
         Image.fromarray(result[::-1]).save(destination)
         saved = np.array(Image.open(destination).convert('RGBA'))[::-1]

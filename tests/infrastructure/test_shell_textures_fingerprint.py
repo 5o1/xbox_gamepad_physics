@@ -22,6 +22,7 @@ class ShellTextureFingerprintTest(unittest.TestCase):
         self.assertEqual(command[command.index('--python-exit-code') + 1], '1')
         self.assertTrue(command[-1].endswith('/shell_correction/glb.py'))
         self.assertIn('src/xbox_gamepad_physics/builders/shell_correction/glb.py', build._blobs())
+        self.assertIn('scripts/build_visual_meshbase.py', build._blobs())
 
 
 if __name__ == '__main__':

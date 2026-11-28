@@ -61,7 +61,10 @@ def parameters():
             'model_scale_round_decimals': 5,
         },
         'composition': {
-            'coverage': 'shell islands plus margin',
+            'coverage': 'chain exact closed triangle/texel footprints plus margin',
+            'bake_support': 'Auxiliary unit EMIT, identical UV/margin/filter',
+            'missing_values': 'Nearest fully supported existing baked RGBA',
+            'support_float32_epsilon_multiple': 8,
             'material_scope': 'shell_only',
             'preserve_other_materials': True,
         },
@@ -70,7 +73,8 @@ def parameters():
 
 def builders():
     from xbox_gamepad_physics.builders.shell_textures.build import build
-    return (build,)
+    from xbox_gamepad_physics.builders.shell_textures.coverage import chain_footprint
+    return (build, chain_footprint())
 
 
 def tools(blender):

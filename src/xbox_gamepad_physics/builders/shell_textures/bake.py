@@ -226,6 +226,16 @@ def bake(ob, images, work_dir, values, settings, scale_mm, *, include_ablation=F
         gradient_mix.inputs[0].default_value = 0
         connect_surface(carrier.outputs[0])
         bake_pass('normal_no_highpass', 'NORMAL', 'Non-Color')
+    # Generated float-image A is one even in clear pixels and cannot identify
+    # actual bake support. A separate emission-only white pass measures support
+    # in R under exactly the same UV rasterization and ADJACENT_FACES dilation.
+    # This auxiliary mask is never substituted for a material alpha channel.
+    connect_surface(emission.outputs[0])
+    for link in list(emission.inputs['Color'].links):
+        links.remove(link)
+    emission.inputs['Color'].default_value = (1, 1, 1, 1)
+    emission.inputs['Strength'].default_value = 1
+    bake_pass('support', 'EMIT', 'Non-Color')
     mesh.materials.clear()
     if render_material is not None:
         mesh.materials.append(render_material)
@@ -238,6 +248,12 @@ def bake(ob, images, work_dir, values, settings, scale_mm, *, include_ablation=F
         for triangle in mesh.loop_triangles]))
     report = {'device': 'CPU', 'float_payload_hashes': hashes,
               'wall_time_seconds': time.monotonic() - started,
-              'settings': settings, 'normal_helper': normal_metadata}
+              'settings': settings, 'normal_helper': normal_metadata,
+              'support': {
+                  'file': 'support.npy', 'component': 'R',
+                  'method': 'Auxiliary white EMIT under the material passes\' UV/dilation settings',
+                  'purpose': 'Identify complete bake support before derived nearest-value padding',
+                  'material_alpha_override': False,
+              }}
     (output / 'bake_report.json').write_text(json.dumps(report, indent=2) + '\n')
     return report

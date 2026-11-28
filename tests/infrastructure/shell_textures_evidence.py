@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -12,7 +13,7 @@ from xbox_gamepad_physics.builders.shell_textures.glb import body_primitive, ima
 from xbox_gamepad_physics.builders.shell_textures.layout.geometry import overlap_pairs
 
 
-def evidence(source, output, work):
+def evidence(source, output, work, classifier_path):
     source, output, work = map(Path, (source, output, work))
     before, old = read(source)
     after, packed = read(output / 'xbox_one_s_controllergamepad_animated.retextured.glb')
@@ -41,6 +42,15 @@ def evidence(source, output, work):
     slots = role_textures(before['materials'][original['material']])
     with np.load(work / 'bake/composition_masks.npz') as masks:
         owned = masks['owned'].copy()
+    from test_shell_textures_opacity import load_classifier, opacity_report
+    classifier = load_classifier(classifier_path)
+    opacity = opacity_report(source, output / 'xbox_one_s_controllergamepad_animated.retextured.glb', classifier)
+    exact = np.zeros(owned.shape, dtype=bool)
+    width, height = owned.shape[1], owned.shape[0]
+    for face in ni:
+        x, y = classifier.covered_texels(uv[face], width, height)
+        exact[height - 1 - y % height, x % width] = True
+    unowned_footprint = int((exact & ~owned).sum())
     rows = json.loads((output / 'manifest.json').read_text())['images']
     outside = {}
     for row in rows:
@@ -78,6 +88,8 @@ def evidence(source, output, work):
         'original_binary_prefix_exact': packed[:len(old)] == old,
         'original_metadata_arrays_exact': metadata_prefix, 'non_shell_mesh_records_exact': non_shell,
         'original_structure_exact': structure, 'changed_outside_owned': outside,
+        'exact_footprint_unowned_texels': unowned_footprint,
+        'opacity_invariant': opacity,
         'density_report': density,
         'density_max_absolute_relative_error': max(abs(row['relative_error']) for row in density),
     }
@@ -85,7 +97,7 @@ def evidence(source, output, work):
         len(oi) == len(ni), not pairs, not np.any(determinants == 0),
         result['all_target_mikk_signs_positive'], result['original_binary_prefix_exact'],
         all(metadata_prefix.values()), all(non_shell.values()), all(structure.values()),
-        not any(outside.values())))
+        not any(outside.values()), unowned_footprint == 0, opacity['passed']))
     return result
 
 
@@ -105,8 +117,11 @@ def main():
     parser.add_argument('--work', required=True)
     parser.add_argument('--report', required=True)
     parser.add_argument('--second')
+    parser.add_argument('--classifier', default=os.environ.get('XGP_VISUAL_MESHBASE_CLASSIFIER'))
     args = parser.parse_args()
-    result = evidence(args.source, args.output, args.work)
+    if not args.classifier:
+        raise ValueError('exact opacity qualification requires the actual chain classifier path')
+    result = evidence(args.source, args.output, args.work, args.classifier)
     if args.second:
         result['determinism'] = compare_bytes(args.output, args.second)
         result['passed'] &= result['determinism']['all_bytes_equal']
