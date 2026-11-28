@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 from .algorithms import algorithms
+from .topology_cleanup import topology_cleanup
 
 
 def load_parameters(data):
@@ -147,6 +148,14 @@ def apply(data):
                 evaluated.to_mesh_clear()
                 results["steps"]["repair_tjunctions"] = repair_tjunctions(api, mesh, world, scale_mm)
                 results["steps"]["shading_normals"] = shading_normals(api, mesh, world, scale_mm, values)
+                if switches.get("topology_cleanup", True):
+                    required = ("TOPOLOGY_MINIMUM_HEIGHT_MM", "TOPOLOGY_MAXIMUM_MOVE_MM")
+                    if any(key not in values for key in required):
+                        raise ValueError("Topology cleanup requires correction data with " + ", ".join(required))
+                    results["steps"]["topology_cleanup"] = topology_cleanup(mesh, world, scale_mm, {
+                        "minimum_triangle_height_mm": values[required[0]],
+                        "maximum_vertex_move_mm": values[required[1]],
+                    })
         mesh.update()
         copy = bpy.data.objects.new(obj.name + "_v10", mesh)
         scene.collection.objects.link(copy)

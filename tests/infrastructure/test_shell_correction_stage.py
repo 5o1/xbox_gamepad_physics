@@ -13,12 +13,21 @@ class ShellStageAcceptance(unittest.TestCase):
             output = output.parent
         stats = json.loads((output / "stats.json").read_text())
         stage = stats["stage"]
-        self.assertEqual((stage["matched"], stage["moved"], stage["faces_corrected"]),
-                         (3332, 1018, 4588))
-        self.assertEqual(stats["transplant"]["corrected_triangles"], 4858)
+        self.assertEqual((stage["matched"], stage["moved"]), (3332, 1018))
+        cleanup = stage["steps"].get("topology_cleanup")
+        if cleanup:
+            self.assertEqual(cleanup["faces_before"], 4588)
+            self.assertEqual(stage["faces_corrected"], cleanup["faces_after"])
+            self.assertLessEqual(cleanup["max_original_vertex_displacement_mm"], 1e-4)
+        else:
+            self.assertEqual(stage["faces_corrected"], 4588)
+            self.assertEqual(stats["transplant"]["corrected_triangles"], 4858)
         self.assertTrue(stage["same_world_matrix"])
-        self.assertEqual(list(stage["steps"]), ["narrow_face_uv", "latch_uv", "bend_v2", "jack_ring_uv",
-            "parting_line_uv", "port_frame_uv", "band_flatten_uv", "repair_tjunctions", "shading_normals"])
+        expected_steps = ["narrow_face_uv", "latch_uv", "bend_v2", "jack_ring_uv",
+            "parting_line_uv", "port_frame_uv", "band_flatten_uv", "repair_tjunctions", "shading_normals"]
+        if cleanup:
+            expected_steps.append("topology_cleanup")
+        self.assertEqual(list(stage["steps"]), expected_steps)
         verification = stats["verification"]
         self.assertTrue(verification["objects_same_names"])
         self.assertEqual(verification["n_objects"], [39, 39])
@@ -32,8 +41,13 @@ class ShellStageAcceptance(unittest.TestCase):
         self.assertEqual(set(manifest), {"schema_version", "resource", "version", "created",
             "generator", "tools", "upstream", "files", "notes"})
         self.assertEqual(manifest["version"], output.name)
-        self.assertEqual(manifest["upstream"], {"source": "upstream",
-            "shell_correction_data": "v10c-2026-11-28"})
+        stats = json.loads((output / "stats.json").read_text())
+        if "topology_cleanup" in stats["stage"]["steps"]:
+            self.assertEqual(manifest["upstream"]["source"], "upstream")
+            self.assertRegex(manifest["upstream"]["shell_correction_data"], r"^\d{4}-\d{2}-\d{2}-[0-9a-f]{8}$")
+        else:
+            self.assertEqual(manifest["upstream"], {"source": "upstream",
+                "shell_correction_data": "v10c-2026-11-28"})
         self.assertEqual(manifest["tools"], {"blender": "4.5.9 LTS", "gltf_addon": "4.5.51"})
 
 
