@@ -14,8 +14,9 @@ import trimesh
 
 from .paths import ROOT, DATA_ROOT
 from .usage import document_outputs
-FROZEN = ROOT / "assets/xbox_one_s/collision_coacd"
-MESHBASE = ROOT / "assets/xbox_one_s/collision_meshbase"
+from xbox_gamepad_physics.asset_versions import resolve_asset
+
+ASSETS = ROOT / "assets/xbox_one_s"
 POLICY = DATA_ROOT / "references/full_controls.json"
 DEFAULT_OUTPUT = ROOT / "build/standalone/common/xbox_one_s/collision"
 
@@ -119,8 +120,10 @@ def build_sdf(output, *, meshbase):
     return records
 
 
-def build(output=DEFAULT_OUTPUT, *, meshbase=MESHBASE, frozen=FROZEN, policy=POLICY):
+def build(output=DEFAULT_OUTPUT, *, meshbase=None, frozen=None, policy=POLICY):
     output=Path(output)
+    meshbase = Path(meshbase) if meshbase is not None else resolve_asset(ASSETS, "collision_meshbase")
+    frozen = Path(frozen) if frozen is not None else resolve_asset(ASSETS, "collision_coacd")
     source=json.loads(Path(policy).read_text())["collision_policy"]
     snapshot=read_frozen(output/"coacd",frozen=frozen,policy=source)
     sdf=build_sdf(output/"sdf",meshbase=meshbase)
@@ -141,8 +144,8 @@ def build(output=DEFAULT_OUTPUT, *, meshbase=MESHBASE, frozen=FROZEN, policy=POL
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output",type=Path,default=DEFAULT_OUTPUT)
-    parser.add_argument("--meshbase",type=Path,default=MESHBASE)
-    parser.add_argument("--frozen",type=Path,default=FROZEN)
+    parser.add_argument("--meshbase",type=Path)
+    parser.add_argument("--frozen",type=Path)
     parser.add_argument("--policy",type=Path,default=POLICY)
     build(**vars(parser.parse_args()))
 

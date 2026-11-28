@@ -7,6 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import build_kinematics as builder
+from xbox_gamepad_physics.asset_versions import resolve_asset
 
 
 class KinematicsTest(unittest.TestCase):
@@ -106,7 +107,9 @@ class KinematicsTest(unittest.TestCase):
             "stick_reference",
             "evidence_catalog",
         ):
-            self.assertTrue((builder.ROOT / bindings[field]).is_file(), field)
+            path = (resolve_asset(builder.ROOT / "assets/xbox_one_s", "static_visual") /
+                    "inventory.json") if field == "static_inventory" else builder.ROOT / bindings[field]
+            self.assertTrue(path.is_file(), field)
 
     def test_every_parameter_evidence_id_resolves_in_catalog(self):
         available = set(self.evidence["evidence_index"]["available_ids"])

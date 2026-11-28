@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "resource": "visual_meshbase",
+  "version": "2026-10-16",
+  "created": "2026-10-16",
+  "generator": {
+    "path": "scripts/build_visual_meshbase.py",
+    "git_commit": null
+  },
+  "tools": {
+    "python": null,
+    "numpy": null,
+    "Pillow": null
+  },
+  "upstream": {
+    "static_visual": "2026-10-08"
+  },
+  "files": {
+    "README.md": "3301644e4d31fa6235a69d01a792e759afe00c136369f23ad5e6c6af9511716c",
+    "manifest.json": "ce347a49dae9144bf3b801bfd9724a86c90405c00a3e32fddbf9b2542f15792b",
+    "materials.json": "bd710417a1af45ed069566fe882c83235761a6d67bf5e2484820c7abf1326080",
+    "visual_meshbase.glb": "8ac3cc4cd54868f285efb236671dcf64e6a2f4532de0965a404ccae72bd16840"
+  },
+  "notes": "Migration only: original snapshot files are unchanged. Metadata comes from the existing inventory, manifest and README. Null generator commit/tool versions/creation date mean not recorded in surviving evidence; no simulator defaults were inferred."
+}

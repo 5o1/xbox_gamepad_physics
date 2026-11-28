@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "resource": "static_visual",
+  "version": "2026-10-08",
+  "created": "2026-10-08",
+  "generator": {
+    "path": "scripts/export_xbox_one_s_visual_parts.py",
+    "git_commit": null
+  },
+  "tools": {
+    "blender": "4.5.9",
+    "gltf_addon": null
+  },
+  "upstream": {
+    "source": "upstream"
+  },
+  "files": {
+    "00_A_Button_VISUAL_UNCALIBRATED.obj": "1d91c5c2c3e2773a1595baaab24e08c1873a7200265cd549729ddf3642940cd3",
+    "01_B_Button_VISUAL_UNCALIBRATED.obj": "271d553a63a75efa1391cbd27443a4f5fb00e7fdfbb6072be872c49a8bd6e540",
+    "02_Bumper_L_VISUAL_UNCALIBRATED.obj": "0ab85820dde88e6b64824c3cf9158c441b868c333fbb16ef44809a218e7958f0",
+    "03_Bumper_R_VISUAL_UNCALIBRATED.obj": "de95ba67b1c73e289e046d5b15c568ef9fcef96f4db996d01eb8c7529430cc97",
+    "04_Connect_Button_VISUAL_UNCALIBRATED.obj": "0b154507fd8af8748418bc858fdf114eb2a665fdb9f38012e31461c605141856",
+    "05_Controller_Body_VISUAL_UNCALIBRATED.obj": "1933b0c697eebfd7522c55710bd504a80f327dc4cc62f0d99458180f48561b39",
+    "06_D-Pad_VISUAL_UNCALIBRATED.obj": "51e5c71b81b7f32025c0448f1336acbce24f2079a3296608da564992b9d13c84",
+    "07_Menu_L_VISUAL_UNCALIBRATED.obj": "45b71bfd0767c41265594e64254f296d34e96e73ae0e7e7df92be9f67d640c89",
+    "08_Menu_R_VISUAL_UNCALIBRATED.obj": "079bba6959f3121a9da44f41e3fc1d5111f5f270be49dfdbe676d2c765373ef6",
+    "09_Stick_L_VISUAL_UNCALIBRATED.obj": "2b4e797547f24587f70922cef5287cea7e0482d94ea27fe154140059d13d087f",
+    "10_Stick_R_VISUAL_UNCALIBRATED.obj": "a53d495ce436a216a6ec2adbd6fd69c35b49fece9ebe6b5911805b778ca4999c",
+    "11_Trigger_L_VISUAL_UNCALIBRATED.obj": "39298e0f8dc7d43b9eda39c042439060cd2c630e21c6ba280b4ce0c52de1b442",
+    "12_Trigger_R_VISUAL_UNCALIBRATED.obj": "b5261977817583b87646ace28e23776e62f0a60b014e9583fb36b3c27898b62b",
+    "13_X_Button_VISUAL_UNCALIBRATED.obj": "233868c8ec07233a49ffc1eca0d85b55b0cda7517263d83330d1f7dad3a437e2",
+    "14_XboxButton_VISUAL_UNCALIBRATED.obj": "67f793ffaca4edfe5aabe89c7b56529173c70fdd5352443a6f7218e16b417003",
+    "15_Y_Button_VISUAL_UNCALIBRATED.obj": "6ee229af9eecdbc5a72bf49bf3c853149ceb884a9949a32101df0f11ebde63ca",
+    "Xbox_One_S_BatonyRobson_STATIC_VISUAL_UNCALIBRATED.glb": "7548b189051b48d8fded7de65079763c923fe0a48ad9e1e36b6e2b89e31fa7ee",
+    "inventory.json": "ab310d28155b592344c4e1f3890976f4363b59c645585a09dbca24c5fbb13049"
+  },
+  "notes": "Migration only: original snapshot files are unchanged. Metadata comes from the existing inventory, manifest and README. Null generator commit/tool versions/creation date mean not recorded in surviving evidence; no simulator defaults were inferred. Blender 4.5.9 is documented by the material-validation toolchain; historical glTF add-on revision is not recorded."
+}

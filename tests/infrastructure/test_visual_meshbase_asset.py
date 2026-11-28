@@ -5,10 +5,11 @@ import json
 from pathlib import Path
 import struct
 import unittest
+from xbox_gamepad_physics.asset_versions import resolve_asset
 
 
 ROOT = Path(__file__).resolve().parents[2]
-ASSET = ROOT / "assets/xbox_one_s/visual_meshbase"
+ASSET_ROOT = ROOT / "assets/xbox_one_s"
 ABXY = {
     "00_A_Button_VISUAL_UNCALIBRATED", "01_B_Button_VISUAL_UNCALIBRATED",
     "13_X_Button_VISUAL_UNCALIBRATED", "15_Y_Button_VISUAL_UNCALIBRATED",
@@ -18,6 +19,10 @@ ABXY = {
 class VisualMeshbaseAssetTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls.asset = resolve_asset(ASSET_ROOT, 'visual_meshbase')
+        inventory = json.loads((resolve_asset(ASSET_ROOT, 'static_visual') / 'inventory.json').read_text())
+        cls.expected_triangles = sum(part['triangles'] for part in inventory['objects'])
+        ASSET = cls.asset
         raw = (ASSET / "visual_meshbase.glb").read_bytes()
         magic, version, size = struct.unpack_from("<III", raw)
         if (magic, version, size) != (0x46546C67, 2, len(raw)):
@@ -40,7 +45,7 @@ class VisualMeshbaseAssetTest(unittest.TestCase):
                 count = document["accessors"][primitive["indices"]]["count"]
                 self.assertEqual(count % 3, 0)
                 counts[primitive["material"]] += count // 3
-        self.assertEqual(counts, [6590, 256])
+        self.assertEqual(counts, [self.expected_triangles - 256, 256])
 
     def test_translucent_faces_only_in_abxy(self):
         document = self.document
@@ -78,7 +83,8 @@ class VisualMeshbaseAssetTest(unittest.TestCase):
         self.assertEqual(manifest["derived_from"]["inventory"], "assets/xbox_one_s/visual/inventory.json")
         self.assertEqual((manifest["alpha_rule"]["exact_below"], manifest["alpha_rule"]["halo_below"],
                           manifest["alpha_rule"]["halo_texels"]), (255, 250, 1))
-        self.assertEqual((manifest["statistics"]["opaque"], manifest["statistics"]["blend"]), (6590, 256))
+        self.assertEqual((manifest["statistics"]["opaque"], manifest["statistics"]["blend"]),
+                         (self.expected_triangles - 256, 256))
         self.assertTrue(manifest["seam_gate"]["passed"])
         self.assertTrue(manifest["seam_gate"]["required_for_every_future_split"])
         self.assertEqual(manifest["seam_gate"]["unsafe_edges"], [])
@@ -87,7 +93,7 @@ class VisualMeshbaseAssetTest(unittest.TestCase):
             self.assertTrue(manifest["checks"][name]["passed"], name)
             self.assertTrue(manifest["checks"][name]["evidence"], name)
         for name in manifest["files"]:
-            self.assertTrue((ASSET / name).is_file(), name)
+            self.assertTrue((self.asset / name).is_file(), name)
 
 
 if __name__ == "__main__":

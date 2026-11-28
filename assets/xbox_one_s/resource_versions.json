@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "resources": {
+    "source": {"version": "upstream"},
+    "corrected_source": {"version": "none"},
+    "static_visual": {"version": "2026-10-08"},
+    "visual_meshbase": {"version": "2026-10-16"},
+    "collision_meshbase": {"version": "2026-10-11"},
+    "collision_coacd": {"version": "v0.2.0"}
+  }
+}

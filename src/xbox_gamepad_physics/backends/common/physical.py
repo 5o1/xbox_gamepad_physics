@@ -478,7 +478,8 @@ def build(output: Path, *, full_controls_source: Path | None = None, left_stick_
     left = read(left_stick_source or DATA_ROOT / "references/left_stick.json")
     motion = read(common_motion or ROOT / "build/resources/common/xbox_one_s/motion/full_controls.json")
     profile = read(kinematics) if kinematics is not None else build_kinematics()[1]
-    meshbase = meshbase or ROOT / "assets/xbox_one_s/collision_meshbase"
+    from ...asset_versions import resolve_asset
+    meshbase = meshbase if meshbase is not None else resolve_asset(ROOT / "assets/xbox_one_s", "collision_meshbase")
     collision = read((collision_root or ROOT / "build/resources/common/xbox_one_s/collision") / "manifest.json")
     joints = {record["id"]: dict(record) for record in profile["joints"]}
     for common in motion["joints"]:

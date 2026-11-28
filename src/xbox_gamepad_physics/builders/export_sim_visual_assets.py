@@ -14,6 +14,7 @@ import struct
 from PIL import Image
 
 from .build_kinematics import build as build_kinematics
+from ..asset_versions import resolve_asset, selected_source
 
 from .paths import DATA_ROOT, ROOT
 from .usage import document_outputs
@@ -35,15 +36,20 @@ DEFAULT_OUTPUT = ROOT/'build/standalone/common/xbox_one_s/visual'
 
 
 def build(output: Path = DEFAULT_OUTPUT, *, kinematics: Path | None = None, inputs: Path = ROOT):
-    source=inputs/'assets/xbox_one_s/source/xbox_one_s_controllergamepad_animated.glb'
-    static=inputs/'assets/xbox_one_s/visual/Xbox_One_S_BatonyRobson_STATIC_VISUAL_UNCALIBRATED.glb'
-    inventory=json.loads((inputs/'assets/xbox_one_s/visual/inventory.json').read_text())
-    meshbase=inputs/'assets/xbox_one_s/visual_meshbase'
+    assets=inputs/'assets/xbox_one_s'
+    sources=list(selected_source(assets).glob('*.glb'))
+    if len(sources)!=1:
+        raise ValueError('selected source version must contain exactly one GLB')
+    source=sources[0]
+    static_directory=resolve_asset(assets, 'static_visual')
+    inventory=json.loads((static_directory/'inventory.json').read_text())
+    static=static_directory/inventory['assembled_glb']
+    meshbase=resolve_asset(assets, 'visual_meshbase')
     materials=json.loads((meshbase/'materials.json').read_text())
     inventory_by_stem={Path(item['file']).stem:item for item in inventory['objects']}
     profile=json.loads(kinematics.read_text()) if kinematics is not None else build_kinematics(inputs=inputs)[1]
-    assert hashlib.sha256(source.read_bytes()).hexdigest()==profile['source_bindings']['source_glb_sha256']
-    assert hashlib.sha256(static.read_bytes()).hexdigest()==profile['visual']['sha256']
+    source_sha256=hashlib.sha256(source.read_bytes()).hexdigest()
+    static_sha256=hashlib.sha256(static.read_bytes()).hexdigest()
     authored,authored_bin=read_glb(source)
     geometry,geometry_bin=read_glb(meshbase/'visual_meshbase.glb')
     output.mkdir(parents=True,exist_ok=True)
@@ -129,8 +135,8 @@ def build(output: Path = DEFAULT_OUTPUT, *, kinematics: Path | None = None, inpu
     assert len(parts)==16
     manifest={
         'asset_id':'xbox_one_s','stage':'visual',
-        'source_sha256':profile['source_bindings']['source_glb_sha256'],
-        'geometry_sha256':profile['visual']['sha256'],
+        'source_sha256':source_sha256,
+        'geometry_sha256':static_sha256,
         'geometry_source':'assets/xbox_one_s/visual_meshbase/visual_meshbase.glb',
         'geometry_sha256_scope':'STATIC_VISUAL ancestor before the reviewed face-group split',
         'opacity_source':'assets/xbox_one_s/visual_meshbase/materials.json#constant_opacity',

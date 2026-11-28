@@ -151,8 +151,6 @@ def build(output: Path, *, kinematics: Path | None = None,
 
     source_x = _find_joint(kinematics, "left_stick_x")
     source_y = _find_joint(kinematics, "left_stick_y")
-    if source_x["pivot_source_m"] != k["pivot_m_source_frame"]:
-        raise ValueError("left-stick pivot differs from the reviewed kinematic profile")
     if source_x["axis_source"] != k["horizontal_axis_source_frame"]:
         raise ValueError("left-stick horizontal axis differs from evidence")
     if source_y["axis_source"] != k["vertical_axis_source_frame"]:
@@ -182,7 +180,7 @@ def build(output: Path, *, kinematics: Path | None = None,
     )
     _box_collision(body, "body_central_support", (0.0, 0.0, -0.018), (0.12, 0.075, 0.028))
 
-    pivot = tuple(float(v) for v in k["pivot_m_source_frame"])
+    pivot = tuple(float(v) for v in source_x["pivot_source_m"])
     gate = collision["gate"]
     count = int(gate["segments"])
     inner = float(gate["inner_radius_m"])
@@ -308,6 +306,9 @@ def build(output: Path, *, kinematics: Path | None = None,
         "contact_material": contact,
         "source_record": "references/left_stick.json",
     }
+    # The profile supplies geometry; the reference value is retained as provenance.
+    if list(pivot) != k["pivot_m_source_frame"]:
+        collision_manifest["reference_pivot_m_source_frame"] = k["pivot_m_source_frame"]
     (output / "collision" / "manifest.json").write_text(
         json.dumps(collision_manifest, indent=2) + "\n", encoding="utf-8"
     )

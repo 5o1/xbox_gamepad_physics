@@ -91,7 +91,12 @@ def _build(root: Path, repo: Path | None = None, *, force: bool = False):
 
 def _inputs(root: Path, repo: Path | None = None) -> Path:
     # A checkout may use the same approved inputs directly, without a release zip.
-    return root / "inputs" if (root / ".input-release.json").is_file() else (repo or root / "inputs")
+    inputs = root / "inputs" if (root / ".input-release.json").is_file() else (repo or root / "inputs")
+    config = inputs / "assets/xbox_one_s/resource_versions.json"
+    if config.is_file():
+        from .asset_versions import load_config
+        load_config(config.parent)
+    return inputs
 
 
 def missing_resources(root: Path, *, backends=("robotwin",)) -> list[str]:
@@ -195,6 +200,12 @@ def _import_archive(root: Path, archive: Path, lock: dict, *, locked: bool = Fal
                     raise ResourceFormatError("input zip members differ from the release whitelist")
                 zipped.extractall(inputs)
             receipt = {key: lock[key] for key in ("version", "sha256", "files")}
+            config = inputs / "assets/xbox_one_s/resource_versions.json"
+            if config.is_file():
+                from .asset_versions import AssetVersions
+                selections = AssetVersions(config.parent).resolve_all()
+                receipt["asset_versions"] = {name: path.name if path is not None else "none"
+                                             for name, path in selections.items()}
             (staged / ".input-release.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
             publish_directory(staged, root)
 

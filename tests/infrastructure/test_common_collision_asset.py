@@ -26,13 +26,15 @@ class CommonCollisionAssetTest(unittest.TestCase):
         import numpy as np
         import trimesh
         from scipy.spatial import ConvexHull
-        from build_common_collision import MESHBASE, read_obj, face_shells
-        meshes = json.loads((MESHBASE / "manifest.json").read_text())["meshes"]
+        from build_common_collision import read_obj, face_shells
+        from xbox_gamepad_physics.asset_versions import resolve_asset
+        meshbase = resolve_asset(ROOT / "assets/xbox_one_s", "collision_meshbase")
+        meshes = json.loads((meshbase / "manifest.json").read_text())["meshes"]
         self.assertEqual(set(self.manifest["components"]), set(meshes))
         self.assertEqual(len(meshes), 17)
         for component, relative in meshes.items():
             with self.subTest(component=component):
-                path = MESHBASE / relative
+                path = meshbase / relative
                 vertices, faces = read_obj(path)
                 shells = face_shells(faces)
                 record = self.manifest["components"][component]
