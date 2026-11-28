@@ -172,6 +172,10 @@ def regenerate(asset_root: Path, work_dir: Path, *, blender: Path = BLENDER,
                                      "generation_recipe.json records the generator Git blob identities.")
                         selected = publish_version(output, destination)
                     action = "generated"
+                # A source-only store may not have had this resource directory
+                # when the temporary resolver view was constructed.
+                if not (working / stage).exists():
+                    (working / stage).symlink_to(asset_root / stage, target_is_directory=True)
                 config.setdefault("resources", {})[stage] = {"version": selected.name}
                 write_config(config_path, config)
                 report["stages"].append({"resource": stage, "version": selected.name,
