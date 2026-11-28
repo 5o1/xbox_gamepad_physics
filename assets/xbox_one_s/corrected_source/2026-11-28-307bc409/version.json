@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "resource": "corrected_source",
+  "version": "2026-11-28-307bc409",
+  "created": "2026-11-28",
+  "generator": {
+    "path": "scripts/build_shell_correction.py",
+    "git_commit": null
+  },
+  "tools": {
+    "blender": "4.5.9 LTS",
+    "gltf_addon": "4.5.51"
+  },
+  "upstream": {
+    "source": "upstream",
+    "shell_correction_data": "v10c-2026-11-28"
+  },
+  "files": {
+    "build.log": "d1141e89ec58cfb1bd098d0faa450c6da4e6de43ce41bf9018249959aafa0720",
+    "stats.json": "ac6622ae1cde3729952a2f5b56708fdf85ba4fa05aa32272801d92aa17d9b13f",
+    "verify.log": "5b54767a519a447633af7ecb38d04967a2d139d6a23e86a74c9177bde0ee01db",
+    "xbox_one_s_controllergamepad_animated.corrected.glb": "94ffe8a142fb0d106d91e2211faf7c75a3df29f9b022cfe93d5dd9a1572d63c8"
+  },
+  "notes": "Only the Controller Body primitive is replaced. TANGENT.w is flipped to the author convention. UV patches are temporary, independently switchable defaults. Geometry export is not contact validation."
+}

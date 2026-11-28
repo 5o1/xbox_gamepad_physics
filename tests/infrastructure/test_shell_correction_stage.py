@@ -1,0 +1,71 @@
+"""Frozen shell-stage acceptance; run with XGP_SHELL_OUTPUT set on the node."""
+import json
+import os
+from pathlib import Path
+import unittest
+
+
+@unittest.skipUnless(os.environ.get("XGP_SHELL_OUTPUT"), "XGP_SHELL_OUTPUT is not set")
+class ShellStageAcceptance(unittest.TestCase):
+    def test_reviewed_recipe_statistics_and_blender_verification(self):
+        output = Path(os.environ["XGP_SHELL_OUTPUT"])
+        if output.suffix == ".glb":
+            output = output.parent
+        stats = json.loads((output / "stats.json").read_text())
+        stage = stats["stage"]
+        self.assertEqual((stage["matched"], stage["moved"], stage["faces_corrected"]),
+                         (3332, 1018, 4588))
+        self.assertEqual(stats["transplant"]["corrected_triangles"], 4858)
+        self.assertTrue(stage["same_world_matrix"])
+        self.assertEqual(list(stage["steps"]), ["narrow_face_uv", "latch_uv", "bend_v2", "jack_ring_uv",
+            "parting_line_uv", "port_frame_uv", "band_flatten_uv", "repair_tjunctions", "shading_normals"])
+        verification = stats["verification"]
+        self.assertTrue(verification["objects_same_names"])
+        self.assertEqual(verification["n_objects"], [39, 39])
+        self.assertEqual(verification["mismatching_objects"], [])
+
+    def test_fixed_resource_manifest_schema(self):
+        output = Path(os.environ["XGP_SHELL_OUTPUT"])
+        if output.suffix == ".glb":
+            output = output.parent
+        manifest = json.loads((output / "version.json").read_text())
+        self.assertEqual(set(manifest), {"schema_version", "resource", "version", "created",
+            "generator", "tools", "upstream", "files", "notes"})
+        self.assertEqual(manifest["version"], output.name)
+        self.assertEqual(manifest["upstream"], {"source": "upstream",
+            "shell_correction_data": "v10c-2026-11-28"})
+        self.assertEqual(manifest["tools"], {"blender": "4.5.9 LTS", "gltf_addon": "4.5.51"})
+
+
+@unittest.skipUnless(os.environ.get("XGP_SHELL_DRYRUN"), "XGP_SHELL_DRYRUN is not set")
+class HistoricalAlgorithmTests(unittest.TestCase):
+    def test_functions_preserve_original_ast_after_parameter_binding(self):
+        import ast
+        from xbox_gamepad_physics.builders.shell_correction import algorithms
+        historical = Path(os.environ["XGP_SHELL_DRYRUN"]) / "apply_round_in_approved_blend.py"
+        root = Path(__file__).resolve().parents[2]
+        parameters = json.loads((root / "assets/xbox_one_s/shell_correction_data/v10c-2026-11-28/parameters.json").read_text())["parameters"]
+
+        class Expand(ast.NodeTransformer):
+            def visit_Subscript(self, node):
+                if (isinstance(node.value, ast.Name) and node.value.id == "values"
+                        and isinstance(node.slice, ast.Constant)):
+                    return ast.parse(repr(parameters[node.slice.value]["value"]), mode="eval").body
+                return self.generic_visit(node)
+
+        class RemoveDocstrings(ast.NodeTransformer):
+            def visit_FunctionDef(self, node):
+                if node.body and isinstance(node.body[0], ast.Expr) and isinstance(node.body[0].value, ast.Constant) and isinstance(node.body[0].value.value, str):
+                    node.body.pop(0)
+                return self.generic_visit(node)
+
+        originals = {node.name: node for node in ast.parse(historical.read_text()).body
+                     if isinstance(node, ast.FunctionDef) and node.name != "L"}
+        factory = next(node for node in ast.parse(Path(algorithms.__file__).read_text()).body
+                       if isinstance(node, ast.FunctionDef))
+        ported = {node.name: Expand().visit(node) for node in factory.body if isinstance(node, ast.FunctionDef)}
+        self.assertEqual(set(originals), set(ported))
+        for name, original in originals.items():
+            with self.subTest(function=name):
+                self.assertEqual(ast.dump(RemoveDocstrings().visit(original), include_attributes=False),
+                                 ast.dump(RemoveDocstrings().visit(ported[name]), include_attributes=False))

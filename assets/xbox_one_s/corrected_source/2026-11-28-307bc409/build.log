@@ -1,0 +1,39 @@
+21:33:36 | INFO: Data are loaded, start creating Blender stuff
+21:33:36 | INFO: Blender create Mesh node Bumper_R_XBox Gamepad by Batony Robson_0
+21:33:36 | INFO: Blender create Mesh node Bumper_L_XBox Gamepad by Batony Robson_0
+21:33:36 | INFO: Blender create Mesh node Connect Button_XBox Gamepad by Batony Robson_0
+21:33:36 | INFO: Blender create Mesh node XboxButton_XBox Gamepad by Batony Robson_0
+21:33:36 | INFO: Blender create Mesh node X Button_XBox Gamepad by Batony Robson_0
+21:33:36 | INFO: Blender create Mesh node A Button_XBox Gamepad by Batony Robson_0
+21:33:36 | INFO: Blender create Mesh node B Button_XBox Gamepad by Batony Robson_0
+21:33:36 | INFO: Blender create Mesh node Y Button_XBox Gamepad by Batony Robson_0
+21:33:36 | INFO: Blender create Mesh node Trigger_R_XBox Gamepad by Batony Robson_0
+21:33:36 | INFO: Blender create Mesh node Trigger_L_XBox Gamepad by Batony Robson_0
+21:33:36 | INFO: Blender create Mesh node Menu_R_XBox Gamepad by Batony Robson_0
+21:33:36 | INFO: Blender create Mesh node Menu_L_XBox Gamepad by Batony Robson_0
+21:33:36 | INFO: Blender create Mesh node Stick_R_XBox Gamepad by Batony Robson_0
+21:33:36 | INFO: Blender create Mesh node Stick_L_XBox Gamepad by Batony Robson_0
+21:33:36 | INFO: Blender create Mesh node D-Pad_XBox Gamepad by Batony Robson_0
+21:33:36 | INFO: Blender create Mesh node Controller Body_XBox Gamepad by Batony Robson_0
+21:33:36 | INFO: glTF import finished in 0.15s
+narrow_face_uv (145, 484, (12.13, 16.96, 16.96, 4.83, 12.13))
+latch_uv (160, 159, 0.416, 0.0)
+bend_v2 (7, 5, 3, 14, 204, 266, 15, 9, 0, 0.0, 79.3)
+jack_ring_uv (27, 27, 151, 32, 1e-07)
+parting_line_uv (18, 18, 98)
+port_frame_uv (29, 29, 158, 0, 0.0)
+band_flatten_uv (12, 138, 22)
+INFO Draco mesh compression is available, use library at <blender-root>/4.5/scripts/addons_core/io_scene_gltf2/libextern_draco.so
+21:33:40 | INFO: Starting glTF 2.0 export
+21:33:40 | INFO: Extracting primitive: Controller Body_XBox Gamepad by Batony Robson_0.002
+21:33:40 | INFO: Primitives created: 1
+21:33:40 | INFO: Finished glTF 2.0 export in 0.02648639678955078 s
+
+21:33:40 | INFO: Starting glTF 2.0 export
+21:33:40 | INFO: Extracting primitive: Controller Body_XBox Gamepad by Batony Robson_0.004
+21:33:40 | INFO: Primitives created: 1
+21:33:40 | INFO: Finished glTF 2.0 export in 0.023725032806396484 s
+
+Blender 4.5.9 LTS (hash 8bf95cbd38d1 built 2026-04-21 01:31:15)
+
+Blender quit
