@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "resource": "collision_meshbase",
+  "version": "2026-11-29-f3f72e47",
+  "created": "2026-11-29",
+  "fingerprint": "f3f72e47",
+  "generator": {
+    "path": "scripts/build_collision_meshbase.py",
+    "git_commit": null
+  },
+  "tools": {
+    "python": "3.10.12",
+    "numpy": "2.2.6",
+    "trimesh": "4.5.3",
+    "scipy": "1.15.3"
+  },
+  "upstream": {
+    "visual_meshbase": "2026-11-29-042d31ea"
+  },
+  "files": {
+    "README.md": "4d31d335d65290fcc65586c846dcd2721e63e715bd9a821942dd8939dfdcc125",
+    "generation_details.json": "3d0428e2ca7bb4197294ce29ba0b500e2a4f07e1efa9636747b246d10929acbc",
+    "generation_recipe.json": "ab1994223e9c9d545522c67241077d48c782e33e01c776d89b15f18684418b6b",
+    "manifest.json": "c27c17f76eafb679d8c5125ffa418d4d33b32f37fc8d29762502d530b522951f",
+    "meshes/a.obj": "3660d38630c9e6605277d5e1d03121fa283b9e3acdc1c1c42b39a4ac612c4f01",
+    "meshes/b.obj": "779fb3055cf769e27c10a3a843f97f32cfe02737e8a5d25f98deee53ef72883a",
+    "meshes/dpad.obj": "e422327d83f338f33cb21da1613b6163f475022f4587eacc0288b1bfc9a0e1b4",
+    "meshes/guide.obj": "e014c0b6ae339c68229870f398d7f627a88731da7e553ead893f61556f8e2718",
+    "meshes/left_shoulder.obj": "207d631bf5d6911f2de0c1ae808d9e66a7ac677cee49315e16e055a2fd365b4a",
+    "meshes/left_stick.obj": "dcf4de1465108fd7ad0808905f4b6a5ba7a7cf47818b76063a1e45ac65a50356",
+    "meshes/left_trigger.obj": "f1246b6a9c11e9a798b121e06b364efdb46fdf9e6a348c88e632002660dac75d",
+    "meshes/menu.obj": "5cd73e63f62aff20daa596a3ebcebc51f13bb5f5cdc72d45dfd5106d800798a6",
+    "meshes/pair.obj": "a95245c26025f97877ded4b0bb627c7893cef9d90a733ef7aa99b66963c4e499",
+    "meshes/right_shoulder.obj": "3cb9396c3502bb4724b3b3b981c3109f37c0750f3989c1b21418e3bf17d2c164",
+    "meshes/right_stick.obj": "ad70c59f7ae3d0aaad2a94537d1674394a986fb7d521591d5a53a3a88bbf23fa",
+    "meshes/right_trigger.obj": "34700b7fbbe8d2dcf7119ba116ffe47d625403e72811fa92ec342cee5f052b77",
+    "meshes/shell.obj": "b666d961b0356f61bd63d20e6a512ca387fd35f349e2f005303fbf4d70a90b11",
+    "meshes/shell_front_plate.obj": "e7bb3ffe789c97d6d28ca6db27935d4bdcf5b847de85eaade31eb8c1f8d825fe",
+    "meshes/view.obj": "aa2a99a214d9955ce1d6509531c1c5bbccf7b78bbc18372cbf38257fe0259ed6",
+    "meshes/x.obj": "17c53091eca58583ca051396440b2c57f83d5232342a812f4f9974d738b06c15",
+    "meshes/y.obj": "07e357bd2e370ed1b73f56aac44810887a98c223825f5e1ad125d31e2fb144b4"
+  },
+  "notes": "Automatically regenerated; no new visual/contact approval implied. git_commit is null because source-only copies need not include Git metadata; generation_recipe.json records the generator Git blob identities."
+}

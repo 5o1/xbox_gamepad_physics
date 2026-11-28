@@ -1,0 +1,238 @@
+{
+  "generator path": "src/xbox_gamepad_physics/builders/maintainer_coacd.py",
+  "generator git blob ids": {
+    "src/xbox_gamepad_physics/builders/__init__.py": "eafcb8388dc176fe7b98da6bb680c6facd56bae1",
+    "src/xbox_gamepad_physics/builders/asset_spec.py": "c87c87b1c4e815d543b3374e88e7de77a71cb445",
+    "src/xbox_gamepad_physics/builders/build_common_motion.py": "73b7f8fbf90a62b42856c3e45a237c081a2c7cc6",
+    "src/xbox_gamepad_physics/builders/build_kinematics.py": "2e414c126aacea3bd7321ec5154c1d44e4d1c115",
+    "src/xbox_gamepad_physics/builders/build_resources.py": "3588c06a938a755f92246aa2bdd95788342df860",
+    "src/xbox_gamepad_physics/builders/build_robotwin_full_controls.py": "458d3178d68ccbb33fd1d5f5fe0e1f29fe5ff7c2",
+    "src/xbox_gamepad_physics/builders/build_robotwin_left_stick.py": "d494d3135530f9a90227c2042566a302a855bd2d",
+    "src/xbox_gamepad_physics/builders/collision_meshbase_auto/__init__.py": "6fd411ca8899c2f4f30f3a1bc64e99266aae5661",
+    "src/xbox_gamepad_physics/builders/collision_meshbase_auto/boundary.py": "401b15ebdfac0e5ea42e75342bc41eda6a7a9ddf",
+    "src/xbox_gamepad_physics/builders/collision_meshbase_auto/geometry.py": "227cdd7b8202610c83c5a2e49baa69d617d7da3b",
+    "src/xbox_gamepad_physics/builders/collision_meshbase_auto/openings.py": "a1339c69f90e98da58632a99725240a782aeb104",
+    "src/xbox_gamepad_physics/builders/collision_meshbase_auto/repair.py": "9e9ce9d5ec9473704e457886eb42431c1604a138",
+    "src/xbox_gamepad_physics/builders/collision_meshbase_auto/validity.py": "99ebafee79936ffe7cf0d17076aa140daf4f14e0",
+    "src/xbox_gamepad_physics/builders/common_collision.py": "755c6b2734224def1b92e407d0036e0fca3d92d2",
+    "src/xbox_gamepad_physics/builders/export_sim_visual_assets.py": "343a054805913630d8c311854b7c969c4370ebb4",
+    "src/xbox_gamepad_physics/builders/fixture_stl.py": "d7e49830e63fcb943e5c3e67a909707a9781ec9a",
+    "src/xbox_gamepad_physics/builders/maintainer_coacd.py": "bc86138870804e26f935b39737c4ba8d0ac47465",
+    "src/xbox_gamepad_physics/builders/paths.py": "31675edee4e359cf5c34d72d0183f9221486d10b",
+    "src/xbox_gamepad_physics/builders/recipes/collision_coacd.py": "08ce07ec114cf5baafaf6e4a72abfa1dc40e34e9",
+    "src/xbox_gamepad_physics/builders/recipes/common.py": "189e8babecfcb21edf37b38c1b0820801c368918",
+    "src/xbox_gamepad_physics/builders/shell_correction/__init__.py": "0b77c3b1c5d8f7064d52b0c52ff3270cfa635e0e",
+    "src/xbox_gamepad_physics/builders/shell_correction/algorithms.py": "eb8687e7f582b86980bd84aee57f196b44bb67d5",
+    "src/xbox_gamepad_physics/builders/shell_correction/blender_stage.py": "63416814810d28fa4bbdede3b70919258dad6050",
+    "src/xbox_gamepad_physics/builders/shell_correction/build.py": "0ec2c4f0c6c5a24336abc0e266359a49f33c4963",
+    "src/xbox_gamepad_physics/builders/shell_correction/glb.py": "d5ce02bf4b24409d652d1a2757bd8da3dee60a57",
+    "src/xbox_gamepad_physics/builders/shell_correction/stage.py": "ddaae7d7142834f9eec15ca7b1e9dbd67e75fe83",
+    "src/xbox_gamepad_physics/builders/shell_correction/topology_cleanup.py": "2996ad06093db06448daf46e4b64a925c329dad8",
+    "src/xbox_gamepad_physics/builders/shell_correction/transplant.py": "c8806917a93579503bdea151e77aa3d89ab45c32",
+    "src/xbox_gamepad_physics/builders/shell_correction/verification.py": "8c2d8988295719234c2e49861fa798fdc11fce1a",
+    "src/xbox_gamepad_physics/builders/shell_correction/verify_blender.py": "2d82549218cfbf24edf3ed5600c2a1f96ac01921",
+    "src/xbox_gamepad_physics/builders/shell_correction/versioning.py": "2dbbea2a74be9650f24544fb520ee9a1a234110c",
+    "src/xbox_gamepad_physics/builders/stick_envelope.py": "84bd5a9971b026bb0880e5bb45bae649d41ced56",
+    "src/xbox_gamepad_physics/builders/usage.py": "262c759e48d17966fbf303d068d844aa35af7459"
+  },
+  "tool versions": {
+    "python": "3.10.12",
+    "numpy": "2.2.6",
+    "coacd": "1.0.14"
+  },
+  "parameters": {
+    "method": "Repair the meshbase into closed shells, then apply CoACD per component and per shell; CoACD replaces primitives by default, with SDF available as a loading option",
+    "coordinate_frame": "simulation (x,-z,y), Z up; metres; meshbase already converted",
+    "coacd": {
+      "version": "1.0.14",
+      "threads": 1,
+      "parameters": {
+        "seed": 0,
+        "max_ch_vertex": 255
+      },
+      "thresholds": {
+        "shell": [
+          0.03
+        ],
+        "dpad": [
+          0.03
+        ],
+        "left_stick": [
+          0.03,
+          0.05
+        ],
+        "right_stick": [
+          0.03,
+          0.05
+        ]
+      },
+      "default_threshold": 0.05,
+      "defaults": "All other parameters use coacd 1.0.14 defaults, including preprocess_mode=auto, decimate=False, max_convex_hull=-1.",
+      "max_ch_vertex_note": "Explicit 255 matches all Phase A runs; CoACD uses it only when decimate=True, so it is inactive here."
+    },
+    "sdf": {
+      "spacing_m": 0.001,
+      "min_sapien": "3.0.3",
+      "limitations": [
+        "Cannot collide with an add_ground plane",
+        "Cannot collide with another SDF object"
+      ]
+    },
+    "sources": [
+      {
+        "authors": "Wei et al.",
+        "venue": "SIGGRAPH 2022",
+        "title": "Approximate Convex Decomposition for 3D Meshes with Collision-Aware Concavity and Tree Search",
+        "url": "https://arxiv.org/abs/2205.02961"
+      },
+      "build/experiments/collision_sweep_20261011/REPORT.md",
+      "build/experiments/meshbase_selfx_fix_20261011/"
+    ],
+    "uncertainty_by_component": {
+      "shell": {
+        "outward_max_mm": 2.419362210627059,
+        "outward_p95_mm": 1.1463177929243897,
+        "inward_max_mm": 0.0,
+        "inward_p95_mm": 0.0,
+        "source": "build/experiments/collision_sweep_20261011/coacd/shell_repaired_t0.03_cap-1_prepauto/metrics.json"
+      },
+      "shell_front_plate": {
+        "outward_max_mm": 1.134930600853068,
+        "outward_p95_mm": 0.637757822210735,
+        "inward_max_mm": 0.0,
+        "inward_p95_mm": 0.0,
+        "source": "build/experiments/collision_sweep_20261011/coacd/shell_front_plate_t0.05_cap-1/metrics.json"
+      },
+      "a": {
+        "outward_max_mm": 0.11174749009506481,
+        "outward_p95_mm": 0.01807929833734583,
+        "inward_max_mm": 0.0,
+        "inward_p95_mm": 0.0,
+        "source": "build/experiments/collision_sweep_20261011/coacd/a_t0.05_cap-1/metrics.json"
+      },
+      "b": {
+        "outward_max_mm": null,
+        "outward_p95_mm": null,
+        "inward_max_mm": null,
+        "inward_p95_mm": null,
+        "note": "Unmeasured; structure matches measured components of the same type"
+      },
+      "left_shoulder": {
+        "outward_max_mm": null,
+        "outward_p95_mm": null,
+        "inward_max_mm": null,
+        "inward_p95_mm": null,
+        "note": "Unmeasured; structure matches measured components of the same type"
+      },
+      "right_shoulder": {
+        "outward_max_mm": null,
+        "outward_p95_mm": null,
+        "inward_max_mm": null,
+        "inward_p95_mm": null,
+        "note": "Unmeasured; structure matches measured components of the same type"
+      },
+      "pair": {
+        "outward_max_mm": null,
+        "outward_p95_mm": null,
+        "inward_max_mm": null,
+        "inward_p95_mm": null,
+        "note": "Unmeasured; structure matches measured components of the same type"
+      },
+      "dpad": {
+        "outward_max_mm": 0.09755073743423565,
+        "outward_p95_mm": 0.05994924954776181,
+        "inward_max_mm": 0.0,
+        "inward_p95_mm": 0.0,
+        "source": "build/experiments/collision_sweep_20261011/coacd/dpad_t0.03_cap-1/metrics.json"
+      },
+      "view": {
+        "outward_max_mm": null,
+        "outward_p95_mm": null,
+        "inward_max_mm": null,
+        "inward_p95_mm": null,
+        "note": "Unmeasured; structure matches measured components of the same type"
+      },
+      "menu": {
+        "outward_max_mm": null,
+        "outward_p95_mm": null,
+        "inward_max_mm": null,
+        "inward_p95_mm": null,
+        "note": "Unmeasured; structure matches measured components of the same type"
+      },
+      "left_stick": [
+        {
+          "outward_max_mm": 0.3270989125258722,
+          "outward_p95_mm": 0.15104965635630643,
+          "inward_max_mm": 0.0,
+          "inward_p95_mm": 0.0,
+          "source": "build/experiments/collision_sweep_20261011/coacd/left_stick__0_t0.03_cap-1/metrics.json"
+        },
+        {
+          "outward_max_mm": 0.2622071861302301,
+          "outward_p95_mm": 0.1130672348593472,
+          "inward_max_mm": 0.0,
+          "inward_p95_mm": 0.0,
+          "source": "build/experiments/collision_sweep_20261011/coacd/left_stick__1_t0.05_cap-1/metrics.json"
+        }
+      ],
+      "right_stick": {
+        "outward_max_mm": null,
+        "outward_p95_mm": null,
+        "inward_max_mm": null,
+        "inward_p95_mm": null,
+        "note": "Unmeasured; structure matches measured components of the same type"
+      },
+      "left_trigger": {
+        "outward_max_mm": 0.7010723115477656,
+        "outward_p95_mm": 0.3715632919190885,
+        "inward_max_mm": 0.0,
+        "inward_p95_mm": 0.0,
+        "source": "build/experiments/collision_sweep_20261011/coacd/left_trigger_t0.05_cap-1/metrics.json"
+      },
+      "right_trigger": {
+        "outward_max_mm": null,
+        "outward_p95_mm": null,
+        "inward_max_mm": null,
+        "inward_p95_mm": null,
+        "note": "Unmeasured; structure matches measured components of the same type"
+      },
+      "x": {
+        "outward_max_mm": null,
+        "outward_p95_mm": null,
+        "inward_max_mm": null,
+        "inward_p95_mm": null,
+        "note": "Unmeasured; structure matches measured components of the same type"
+      },
+      "guide": {
+        "outward_max_mm": null,
+        "outward_p95_mm": null,
+        "inward_max_mm": null,
+        "inward_p95_mm": null,
+        "note": "Unmeasured; structure matches measured components of the same type"
+      },
+      "y": {
+        "outward_max_mm": null,
+        "outward_p95_mm": null,
+        "inward_max_mm": null,
+        "inward_p95_mm": null,
+        "note": "Unmeasured; structure matches measured components of the same type"
+      }
+    },
+    "uncertainty_applicability": "Stage A sampled distances relative to meshbase, not a mechanical replica or hardware clearance measurement; repaired shell uses its rerun.",
+    "accepted_known_error": {
+      "decision_date": "2026-10-11",
+      "decision_by": "owner",
+      "description": "Approximately 1\u20131.5 mm of outward expansion in the touchable D-pad and stick-opening regions is provisionally accepted; revise after simulation experiments establish its effect on results"
+    },
+    "internal_filter": {
+      "g0_g1": "preserve existing",
+      "g2_or": 2147483648,
+      "g3": 22594,
+      "source": "build/experiments/collision_v2_review/REPORT.md"
+    },
+    "contact_material": "reuse references/left_stick.json contact estimate"
+  },
+  "upstream versions": {
+    "collision_meshbase": "2026-11-29-f3f72e47"
+  }
+}
