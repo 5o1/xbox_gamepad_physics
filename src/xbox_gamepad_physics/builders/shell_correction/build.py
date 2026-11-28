@@ -4,8 +4,12 @@ import json
 from pathlib import Path
 import subprocess
 import tempfile
+import os
+import shutil
+import numpy as np
 
 from .transplant import transplant
+from .normals_numpy import export_normals
 from .verification import tangent_check
 from .versioning import generator_identity, sha256, version_id, write_version
 
@@ -16,10 +20,11 @@ def run_blender(blender, script, arguments, log):
     command = [str(blender), "-b", "--python-exit-code", "1", "--python", str(script),
                "--", *map(str, arguments)]
     with Path(log).open("w", encoding="utf-8") as stream:
-        subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT, check=True)
+        subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT, check=True,
+                       env={**os.environ, "PYTHONHASHSEED": "0"})
 
 
-def build(source, data, output, blender, source_version="upstream", created=None):
+def build(source, data, output, blender, source_version="upstream", created=None, evidence_dir=None):
     source, data = Path(source).resolve(), Path(data).resolve()
     if not source.is_file():
         raise FileNotFoundError(f"Missing author GLB: {source}")
@@ -38,6 +43,7 @@ def build(source, data, output, blender, source_version="upstream", created=None
         scratch = Path(scratch)
         run_blender(blender, module / "blender_stage.py", [source, data, scratch], scratch / "build.log")
         tools = json.loads((scratch / "tools.json").read_text())
+        tools["numpy"] = np.__version__
         blobs, commit = generator_identity(root)
         version, fingerprint = version_id(GENERATOR, blobs, tools, parameters, upstream, created)
         output = Path(str(output).replace("{version}", version))
@@ -46,9 +52,20 @@ def build(source, data, output, blender, source_version="upstream", created=None
         if output.exists():
             raise FileExistsError(f"Refusing to overwrite existing version directory: {output}")
         corrected = scratch / "xbox_one_s_controllergamepad_animated.corrected.glb"
+        pre_normal = scratch / "pre_normal.glb"
         stats = {"stage": json.loads((scratch / "stage.json").read_text()),
                  "transplant": transplant(source, scratch / "body_corrected.glb",
-                                          scratch / "body_upstream_roundtrip.glb", corrected)}
+                                          scratch / "body_upstream_roundtrip.glb", pre_normal)}
+        tolerance = parameters["parameters"]["AUTHORED_NORMAL_CONTINUITY_DEGREES"]["value"]
+        stats["shading_normals"] = export_normals(
+            pre_normal, source, corrected, polygon_provenance=scratch / "body_polygons.npz",
+            continuity_tolerance_degrees=tolerance)
+        stats["pre_normal_sha256"] = sha256(pre_normal)
+        if evidence_dir is not None:
+            evidence = Path(evidence_dir)
+            evidence.mkdir(parents=True, exist_ok=False)
+            for name in ("pre_normal.glb", "body_polygons.npz", "body_corrected.glb", "stage.json"):
+                shutil.copyfile(scratch / name, evidence / name)
         run_blender(blender, module / "verify_blender.py", [source, corrected, scratch / "verify.json"],
                     scratch / "verify.log")
         stats["verification"] = json.loads((scratch / "verify.json").read_text())
@@ -63,7 +80,8 @@ def build(source, data, output, blender, source_version="upstream", created=None
         (output / "build.log").write_text((scratch / "build.log").read_text(), encoding="utf-8")
         (output / "verify.log").write_text((scratch / "verify.log").read_text(), encoding="utf-8")
         write_version(output, "corrected_source", version, GENERATOR, commit, tools, upstream,
-                      "Only the Controller Body primitive is replaced. TANGENT.w is flipped to the author convention. "
+                      "Only the Controller Body primitive is replaced. Deterministic NumPy N2w normals follow the historical geometry export. "
+                      "Tangents are transported to the new normal plane with author-convention handedness. "
                       "UV patches are temporary, independently switchable defaults. Geometry export is not contact validation.", created)
     return output
 
@@ -77,5 +95,6 @@ def main(argv=None):
     parser.add_argument("--blender", required=True, type=Path)
     parser.add_argument("--source-version", default="upstream")
     parser.add_argument("--created", help="Reproducible creation date (YYYY-MM-DD); default local date")
+    parser.add_argument("--evidence-dir", type=Path, help="New node-only directory for pre-normal geometry and polygon provenance")
     args = parser.parse_args(argv)
-    print(build(args.source, args.data, args.output, args.blender, args.source_version, args.created))
+    print(build(args.source, args.data, args.output, args.blender, args.source_version, args.created, args.evidence_dir))

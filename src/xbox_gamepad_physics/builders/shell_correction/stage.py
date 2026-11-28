@@ -1,4 +1,8 @@
-"""Run the v10c correction in Blender, in the historical operation order."""
+"""Generate deterministic geometry/UVs and the historical export record layout.
+
+N0 shading operations remain ONLY to preserve native export record domains.
+Their values are overwritten by the separate NumPy N2w post-process.
+"""
 import json
 from pathlib import Path
 
@@ -30,6 +34,8 @@ def displacement(mesh, world, table, inverse_table_rotation, tree, offsets, scal
                 vertex.co = vertex.co + inverse_world_rotation @ ((inverse_table_rotation @ delta) / scale_mm)
                 moved += 1
     if moved and mesh.has_custom_normals:
+        # Historical layout compatibility, not a true clear of custom data in
+        # Blender 4.5.9. Final published normals never use this N0 field.
         mesh.normals_split_custom_set([(0.0, 0.0, 0.0)] * len(mesh.loops))
     return matched, moved
 
@@ -74,6 +80,7 @@ def repair_tjunctions(api, mesh, world, scale_mm):
 
 
 def shading_normals(api, mesh, world, scale_mm, values):
+    """N0 export-layout compatibility only; final normals are replaced later."""
     import math
     mesh.shade_smooth()
     mesh.set_sharp_from_angle(angle=math.radians(values["SHARP_ANGLE_DEG"]))
@@ -121,7 +128,8 @@ def apply(data):
         tree.insert(Vector(point.tolist()), index)
     tree.balance()
     results = {"parts": len(objects), "vertices": 0, "matched": 0, "moved": 0,
-               "scale_mm_per_native_unit": scale_mm, "steps": {}, "log": log}
+               "scale_mm_per_native_unit": scale_mm, "steps": {}, "log": log,
+               "normal_field_role": "N0 native export-layout compatibility; overwritten by NumPy N2w"}
     for obj in objects:
         evaluated = obj.evaluated_get(graph)
         mesh = bpy.data.meshes.new_from_object(evaluated, preserve_all_data_layers=True, depsgraph=graph)

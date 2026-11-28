@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "resource": "shell_correction_data",
+  "version": "2026-11-29-49bb9ab4",
+  "created": "2026-11-29",
+  "generator": {
+    "path": "src/xbox_gamepad_physics/builders/shell_correction/versioning.py",
+    "git_commit": null
+  },
+  "tools": {
+    "blender": "4.5.9 LTS",
+    "numpy": "2.2.6"
+  },
+  "upstream": {},
+  "files": {
+    "README.md": "696ddae9c4944ffe1f8c28907954f12bada6cff9e81290a1a45dd19ce95e78ec",
+    "parameters.json": "1be2a1bd2d9a82a436995afff8130bf4c307edd4d0e9c457cc398d944bf8eabc",
+    "v10b_displacement.npz": "7069f24a14d11199b2809441c4f23506cb0b9ac269efdcd12344da15d5231102"
+  },
+  "notes": "Adds owner-fixed authored normal continuity threshold for the N2w classifier; no physical parameters changed."
+}
