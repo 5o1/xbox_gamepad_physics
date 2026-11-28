@@ -57,13 +57,11 @@ class GeneratorInventoryTest(unittest.TestCase):
 
 @unittest.skipIf(bool(MISSING), 'maintainer inventory needs: ' + ', '.join(MISSING))
 class CollisionFingerprintTest(unittest.TestCase):
-    def test_modifying_each_executed_package_or_tool_file_changes_fingerprint(self):
+    def test_modifying_each_executed_package_file_changes_fingerprint(self):
         paths = generator.generator_files('collision_meshbase')
         package = ROOT / 'src/xbox_gamepad_physics/builders/collision_meshbase_auto'
         expected = {p for p in package.rglob('*') if p.is_file()
                     and '__pycache__' not in p.parts and p.suffix not in {'.pyc', '.pyo'}}
-        from xbox_gamepad_physics.builders.collision_meshbase_auto import maintainer_command
-        expected.add(Path(maintainer_command()[1]))
         self.assertTrue(expected <= set(paths))
         with tempfile.TemporaryDirectory() as directory:
             copied = Path(directory)
@@ -87,7 +85,7 @@ class CollisionFingerprintTest(unittest.TestCase):
                         path.write_bytes(original)
 
     def test_every_recorded_tool_version_changes_fingerprint(self):
-        packages = {'numpy': '2.2.6', 'trimesh': '4.5.3', 'scipy': '1.15.3', 'pymeshlab': '2025.7.post1'}
+        packages = {'numpy': '2.2.6', 'trimesh': '4.5.3', 'scipy': '1.15.3'}
         with mock.patch.object(generator.importlib.metadata, 'version', side_effect=packages.__getitem__):
             tools = generator.tool_versions('collision_meshbase', generator.BLENDER)
         self.assertEqual(set(tools), {'python', *packages})

@@ -19,9 +19,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument('--visual', type=Path, default=ROOT / VISUAL_REL)
-    parser.add_argument("--repair-tool", type=Path, help="separate GPL maintainer program")
     args = parser.parse_args()
-    build(args.output, args.visual, repair_tool=args.repair_tool)
+    build(args.output, args.visual)
 
 
 if __name__ == '__main__':

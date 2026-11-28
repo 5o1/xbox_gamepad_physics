@@ -38,8 +38,15 @@ self_crossings = _self_crossings
 
 
 def validate_component(name, mesh):
-    if not len(mesh.faces) or not np.isfinite(mesh.vertices).all():
+    if not len(mesh.vertices) or not len(mesh.faces) or not np.isfinite(mesh.vertices).all():
         raise RuntimeError(f'{name}: empty or nonfinite geometry')
+    if np.any(mesh.faces < 0) or np.any(mesh.faces >= len(mesh.vertices)):
+        raise RuntimeError(f'{name}: triangle index outside the vertex array')
+    triangles = mesh.vertices[mesh.faces]
+    zero_area = np.linalg.norm(np.cross(triangles[:, 1] - triangles[:, 0],
+                                       triangles[:, 2] - triangles[:, 0]), axis=1) == 0
+    if np.any(zero_area):
+        raise RuntimeError(f'{name}: validity gate failed: {int(zero_area.sum())} exact-zero-area faces')
     _, counts = np.unique(mesh.edges_sorted, axis=0, return_counts=True)
     links = [[] for _ in mesh.vertices]
     for face in mesh.faces:
@@ -69,7 +76,7 @@ def validate_component(name, mesh):
     record = {'closed': closed, 'manifold': bool(closed and manifold),
               'winding': bool(mesh.is_winding_consistent),
               'outward': all(v > 0 for v in volumes), 'volumes_m3': volumes,
-              'shells': len(groups), 'faces': len(mesh.faces)}
+              'shells': len(groups), 'faces': len(mesh.faces), 'zero_area_free': True}
     if not all(record[k] for k in ('closed', 'manifold', 'winding', 'outward')):
         raise RuntimeError(f'{name}: validity gate failed: {record}')
     # Deliberately separate shells: stick body/ring overlap is preserved.

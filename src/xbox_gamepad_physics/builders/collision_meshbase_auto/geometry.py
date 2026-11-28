@@ -43,7 +43,7 @@ def load_part(visual, part, scale):
     return trimesh.Trimesh(np.vstack(vertices), np.vstack(faces), process=False)
 
 
-def preprocess(mesh):
+def weld(mesh):
     """A's transitive Euclidean weld: deterministic lowest-index representative."""
     parent = np.arange(len(mesh.vertices))
 
@@ -64,8 +64,20 @@ def preprocess(mesh):
     return result
 
 
-def pieces(mesh):
-    mesh = preprocess(mesh)
+def quantize(mesh):
+    """Use A-5 scalar round, preserving float64 sign-zero and face order."""
+    vertices = np.array([[round(float(value), 9) for value in row]
+                         for row in mesh.vertices], dtype=np.float64)
+    return trimesh.Trimesh(vertices, mesh.faces.copy(), process=False)
+
+
+def preprocess(mesh):
+    """Weld/clean first, then quantize once; no cleanup after quantization."""
+    return quantize(weld(mesh))
+
+
+def pieces(mesh, *, prepare=preprocess):
+    mesh = prepare(mesh)
     groups = trimesh.graph.connected_components(mesh.face_adjacency, nodes=np.arange(len(mesh.faces)))
     return sorted([mesh.submesh([g], append=True, repair=False) for g in groups],
                   key=lambda p: (-p.area, -len(p.faces)))
@@ -104,10 +116,10 @@ def capped_volume(mesh):
     return abs(float(capped.volume))
 
 
-def select_components(meshes):
+def select_components(meshes, *, prepare=preprocess):
     selected, selection = {}, {}
     for name, mesh in meshes.items():
-        candidates = pieces(mesh)
+        candidates = pieces(mesh, prepare=prepare)
         if not candidates:
             raise ValueError(f'{name}: no nondegenerate connected geometry')
         if name == 'shell':
@@ -137,6 +149,38 @@ def select_components(meshes):
 
 def obj_bytes(mesh, precision=9):
     vertex_format = 'v ' + ' '.join([f'%.{precision}f'] * 3) + '\n'
-    return ('# Xbox One S collision mesh base; simulation coordinates; metres; Z up\n'
+    # The validated reference header is part of exact upstream byte parity.
+    return ('# direct-input collision repair probe; metres\n'
             + ''.join(vertex_format % tuple(v) for v in mesh.vertices)
             + ''.join('f %d %d %d\n' % tuple(f + 1) for f in mesh.faces)).encode('ascii')
+
+
+def parse_obj(payload):
+    """Parse shipped ASCII bytes without merging, rounding or reordering."""
+    vertices, faces = [], []
+    for line in payload.decode('ascii').splitlines():
+        tokens = line.split()
+        if tokens and tokens[0] == 'v':
+            vertices.append([float(value) for value in tokens[1:4]])
+        elif tokens and tokens[0] == 'f':
+            faces.append([int(value) - 1 for value in tokens[1:]])
+    return trimesh.Trimesh(np.asarray(vertices, dtype=np.float64),
+                           np.asarray(faces, dtype=np.int64), process=False)
+
+
+def serialization_gate(name, raw):
+    """Require raw repair coordinates, shipped floats and sign-zero to agree."""
+    rounded = quantize(raw)
+    payload = obj_bytes(rounded)
+    parsed = parse_obj(payload)
+    again = parse_obj(obj_bytes(parsed))
+    arrays = [np.ascontiguousarray(mesh.vertices, dtype=np.float64)
+              for mesh in (raw, rounded, parsed, again)]
+    equal = all(np.array_equal(arrays[0], value) and arrays[0].tobytes() == value.tobytes()
+                for value in arrays[1:])
+    faces_equal = all(np.array_equal(raw.faces, mesh.faces) for mesh in (rounded, parsed, again))
+    idempotent = bool(equal and faces_equal and obj_bytes(parsed) == payload)
+    if not idempotent:
+        raise RuntimeError(f'{name}: serialized-output coordinate/sign-zero/face idempotence gate failed')
+    return parsed, payload, {'idempotent': idempotent, 'raw_matches_parsed_float64_bytes': equal,
+                             'faces_equal': faces_equal, 'serialized_bytes_idempotent': True}

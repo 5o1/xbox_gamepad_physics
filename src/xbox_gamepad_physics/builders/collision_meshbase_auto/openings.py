@@ -72,7 +72,7 @@ def opening_report(selected, meshes, selection):
                                 'closed for watertightness, not occupied', 'ruling_A1': ruling})
             if branches:
                 records.append({'component': name, 'shell': shell_index,
-                                'category': 'branched boundary repaired by P3; occupancy unresolved',
+                                'category': 'branched boundary repaired by P1e; occupancy unresolved',
                                 'occupancy': None, 'reason': 'not a simple boundary polygon',
                                 'boundary_components': branches})
     return records
