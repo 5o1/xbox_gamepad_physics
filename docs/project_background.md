@@ -62,12 +62,14 @@ SDF手柄的支撑桌面使用静态盒子，不能使用`add_ground`平面。
 浏览器检查器仍按 Web Gamepad API 传输 21 个浮点数：4 个标准轴，随后是 17 个
 标准按钮值。这只是一种浏览器边界格式。
 
-Python 公共状态接口采用版本化的 `sdl3-gamepad-core-v1`：先放 SDL3 的 6 个标准轴，
+Python 公共状态接口采用版本化的 `sdl3-gamepad-core-v2`（v1 已被取代）：先放 SDL3 的 6 个标准轴，
 再放 26 个标准按钮，共 32 维。每个状态同时携带 `available_mask`、`task_mask` 和
 `device_id`；不可用通道必须补零，动作损失和执行使用两个 mask 的交集。Xbox One S
 设备能力占其中 21 个通道，Pair 键不属于游戏控制。左摇杆局部 profile 只把
 `left_x/left_y` 标为可用；完整 profile 提供全部 21 个设备通道。浏览器、游戏或训练
-代码接入时必须按名称适配，不能按下标直连。
+代码接入时必须按名称适配，不能按下标直连。v2 中 6 个轴保持连续值；26 个按钮都是触点状态，
+只能是 0 或 1。控制器在归一化行程达到 `r_on` 时闭合，`r_on` 取登记的翻转曲线中快速翻过段的
+中点（当前占位值算出 0.55，不是 1708 实测值）。v1 的按钮是连续行程比例，所以 v1 数据不是 v2 数据。
 
 `GamepadSignalController` 是仿真后端之外的公共信号层。两个后端都向它提供具名关节
 位置；归一化、饱和、双摇杆圆形约束、D-pad 拆分和状态 mask 都由该层生成。反向接口把
@@ -88,7 +90,7 @@ http://<loopback-host>:<overlay-port>/viewer/gamepad_overlay/index.html?source=c
 ```
 
 页面同时显示关节角、`left_x/left_y`、信号半径和虚拟摇杆位置。项目适配器只接受
-`sdl3-gamepad-core-v1` 的 32 维值、两个 mask 和 `device_id`，不会按 W3C 下标猜测输入。
+`sdl3-gamepad-core-v2` 的 32 维值、两个 mask 和 `device_id`，不会按 W3C 下标猜测输入。
 正式演示视频以 RoboTwin/SAPIEN 手柄为主画面，并把透明虚拟手柄叠加在右下角。
 视频生成到 `build/experiments/gamepad_overlay_left_stick_circle/`，不进入 Git。
 圆周轨迹作为运动学测试输入写入 articulation；渲染循环随后读回实际 `qpos`，调用

@@ -102,10 +102,17 @@ class ReportTests(unittest.TestCase):
                                 if conflict))
 
     def test_fractional_buttons_are_rejected_without_binarization(self):
+        # Contract v2 rejects them at construction; pack_state keeps its own
+        # check for states built around that validation.
         for name in BUTTON_NAMES[:15]:
             for value in (0.5, 0.999, 1e-12):
                 with self.subTest(name=name, value=value):
-                    state = GamepadState.xbox_one_s({name: value})
+                    with self.assertRaisesRegex(StateValidationError, "must be 0 or 1"):
+                        GamepadState.xbox_one_s({name: value})
+                    state = GamepadState.xbox_one_s({name: 1})
+                    object.__setattr__(state, "values", tuple(
+                        value if channel == name else v
+                        for channel, v in zip(CHANNEL_NAMES, state.values)))
                     with self.assertRaises(StateValidationError) as caught:
                         pack_state(state)
                     message = str(caught.exception)
@@ -114,7 +121,7 @@ class ReportTests(unittest.TestCase):
 
     def test_non_xbox_channels_refused_unless_zero(self):
         for name in BUTTON_NAMES[15:]:
-            for value in (1e-12, 0.5, 1.0):
+            for value in (1.0,):
                 state = GamepadState.from_mapping({name: value}, device_id=0,
                                                  available_channels=CHANNEL_NAMES)
                 with self.subTest(name=name, value=value):
@@ -129,7 +136,7 @@ class ReportTests(unittest.TestCase):
                                        available_channels=("south", "left_y"), task_channels=())
         self.assertEqual(pack_state(state), pack_state(GamepadState.xbox_one_s(
             {"south": 1, "left_y": 0.5})))
-        self.assertEqual(state.layout_id, "sdl3-gamepad-core-v1")
+        self.assertEqual(state.layout_id, "sdl3-gamepad-core-v2")
 
     def test_event_order_digital_and_metadata_comparison(self):
         report = pack_state(GamepadState.xbox_one_s({"west": 1, "dpad_up": 1, "left_x": 1}))

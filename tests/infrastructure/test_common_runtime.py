@@ -49,7 +49,7 @@ from xbox_gamepad_physics.state import (  # noqa: E402
 
 class GamepadStateTests(unittest.TestCase):
     def test_layout_matches_versioned_sdl3_axes_then_buttons_contract(self):
-        self.assertEqual(TENSOR_LAYOUT_ID, "sdl3-gamepad-core-v1")
+        self.assertEqual(TENSOR_LAYOUT_ID, "sdl3-gamepad-core-v2")
         self.assertEqual(
             AXIS_NAMES,
             (
@@ -312,10 +312,15 @@ class GamepadSignalControllerTests(unittest.TestCase):
                 "dpad_vertical": -0.2,
             }
         )
-        self.assertAlmostEqual(state.channel("south"), 0.75)
+        # Contract v2: 0.75 travel and the 2**-0.5 diagonal are closed contacts.
+        self.assertEqual(state.channel("south"), 1.0)
         self.assertAlmostEqual(state.channel("left_trigger"), 0.5)
-        self.assertAlmostEqual(state.channel("dpad_left"), 2**-0.5)
-        self.assertAlmostEqual(state.channel("dpad_up"), 2**-0.5)
+        self.assertEqual(state.channel("dpad_left"), 1.0)
+        self.assertEqual(state.channel("dpad_up"), 1.0)
+        travel = controller.encode_travel(
+            {"a_press": 0.00075, "lt": 0.15, "dpad_horizontal": -0.2, "dpad_vertical": -0.2})
+        self.assertAlmostEqual(travel["south"], 0.75)
+        self.assertAlmostEqual(travel["dpad_left"], 2**-0.5)
         self.assertEqual(state.channel("dpad_right"), 0.0)
         self.assertEqual(state.channel("dpad_down"), 0.0)
         self.assertEqual(sum(state.available_mask), 6)

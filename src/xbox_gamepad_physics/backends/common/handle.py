@@ -32,6 +32,7 @@ class GamepadHandle(Protocol):
     def set_joint_target(self, name: str, target: float) -> None: ...
     def gamepad_state(self, task_channels: Iterable[str] | None = None) -> GamepadState: ...
     def physical_events(self) -> dict[str, float]: ...
+    def travel(self) -> dict[str, float]: ...
     def set_gamepad_state(self, state: GamepadState) -> None: ...
     def set_gamepad_targets(self, state: GamepadState) -> None: ...
     def set_physical_events(self, events: Mapping[str, float]) -> None: ...
@@ -85,6 +86,15 @@ class SignalHandleMixin:
         """Return normalized device-management events outside the game tensor."""
 
         return self._signal_controller.encode_physical_events(self.joint_positions())
+
+    def travel(self) -> dict[str, float]:
+        """Return each mapped channel's normalized travel before contact closure.
+
+        Physical telemetry for acceptance scoring; ``gamepad_state`` is the
+        only signal output.
+        """
+
+        return self._signal_controller.encode_travel(self.joint_positions())
 
     def set_gamepad_state(self, state: GamepadState) -> None:
         """Synchronize articulation qpos from a canonical gamepad state."""

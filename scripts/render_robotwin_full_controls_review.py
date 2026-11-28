@@ -26,9 +26,13 @@ GROUPS = (
 
 
 def pulse(channel: str, label: str, frames: int = 18):
+    # Triggers are analog; contract v2 buttons are contacts, so they get a
+    # closed pulse between released end frames.
+    analog = channel.endswith("_trigger")
     for index in range(frames):
         phase = index / (frames - 1)
-        yield label, {channel: math.sin(math.pi * phase)}, 0.0
+        value = math.sin(math.pi * phase) if analog else float(0 < index < frames - 1)
+        yield label, {channel: value}, 0.0
 
 
 def circle(prefix: str, label: str, frames: int = 48):
@@ -49,18 +53,15 @@ def pair_pulse(label: str, frames: int = 18):
 
 
 def dpad_direction(label: str, horizontal: float, vertical: float, frames: int = 18):
-    values = {}
-    if horizontal < 0:
-        values["dpad_left"] = abs(horizontal)
-    elif horizontal > 0:
-        values["dpad_right"] = horizontal
-    if vertical < 0:
-        values["dpad_up"] = abs(vertical)
-    elif vertical > 0:
-        values["dpad_down"] = vertical
+    # Contract v2 D-pad directions are contacts; diagonals close both.
+    names = []
+    if horizontal:
+        names.append("dpad_left" if horizontal < 0 else "dpad_right")
+    if vertical:
+        names.append("dpad_up" if vertical < 0 else "dpad_down")
     for index in range(frames):
-        phase = math.sin(math.pi * index / (frames - 1))
-        yield label, {name: value * phase for name, value in values.items()}, 0.0
+        closed = float(0 < index < frames - 1)
+        yield label, {name: closed for name in names}, 0.0
 
 
 def sequence(group: str):
@@ -116,7 +117,7 @@ def sequence(group: str):
                 "right_y": 0.65 * math.sin(-1.5 * angle),
                 "left_trigger": phase,
                 "right_trigger": 1.0 - phase,
-                "south": pulse_value,
+                "south": float(pulse_value >= 0.5),
                 "left_shoulder": 1.0 if 0.3 <= phase <= 0.7 else 0.0,
                 "dpad_right": 1.0 if 0.45 <= phase <= 0.65 else 0.0,
             }, 0.0

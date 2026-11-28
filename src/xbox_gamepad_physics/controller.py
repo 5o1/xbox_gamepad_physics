@@ -6,11 +6,13 @@ from dataclasses import dataclass
 import math
 import json
 from pathlib import Path
+from types import MappingProxyType
 from typing import Iterable, Mapping
 
 from .errors import StateValidationError
 from .state import (
     AXIS_NAMES,
+    BUTTON_NAMES,
     CHANNEL_NAMES,
     GamepadDeviceId,
     GamepadState,
@@ -18,22 +20,56 @@ from .state import (
 )
 
 
-def _dpad_threshold_from_record() -> float:
-    # Checkout uses the authorized reference record. Code-only installations
-    # read the corresponding signal_policy record from their motion resource.
-    reference = Path(__file__).resolve().parents[2] / "references/full_controls.json"
-    if reference.is_file():
-        record = json.loads(reference.read_text(encoding="utf-8"))
-    else:
-        from .resources import load_json_resource
-        record = load_json_resource("common", "xbox_one_s", "motion/full_controls.json")
+CONTACT_POLICY_KEY = "contact_closure"
+
+
+def _packaged_contact_policy() -> Mapping[str, object]:
+    # The packaged reference record is the evidence source. Motion resources
+    # built before contract v2 (v0.4.3) carry only the superseded D-pad record.
+    reference = Path(__file__).with_name("build_data") / "references" / "full_controls.json"
+    return json.loads(reference.read_text(encoding="utf-8"))["signal_policy"][CONTACT_POLICY_KEY]
+
+
+def contact_threshold_from_curve(curve: Mapping[str, object]) -> float:
+    """Return r_on, the midpoint of the loading snap-through segment.
+
+    The segment [u_p_peak, u_v_valley] of the registered snap curve has
+    negative stiffness, so a key under a steady press does not rest inside it.
+    """
+
     try:
-        value = record["signal_policy"]["dpad_contact_closure"]["threshold"]
-    except KeyError as error:
-        raise StateValidationError("D-pad contact threshold is missing from the reference/motion resource; update the signal-policy record") from error
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not 0 < value <= 1:
-        raise StateValidationError("D-pad contact threshold must be a finite normalized fraction in (0, 1]")
-    return float(value)
+        peak, valley = curve["u_p_peak"], curve["u_v_valley"]
+    except (KeyError, TypeError) as error:
+        raise StateValidationError("snap curve needs u_p_peak and u_v_valley") from error
+    if not _finite_limits(peak, valley) or not 0 < peak < valley < 1:
+        raise StateValidationError("snap curve needs finite 0 < u_p_peak < u_v_valley < 1")
+    return (float(peak) + float(valley)) / 2
+
+
+def _contact_thresholds(policy: object, channels: Iterable[str]) -> dict[str, float]:
+    try:
+        curves = policy["curves"]  # type: ignore[index]
+        records = policy["channels"]  # type: ignore[index]
+    except (KeyError, TypeError) as error:
+        raise StateValidationError("contact_closure needs curves and channels") from error
+    thresholds = {}
+    for channel in sorted(channels):
+        record = records.get(channel) if isinstance(records, Mapping) else None
+        if not isinstance(record, Mapping):
+            raise StateValidationError(f"missing contact policy for {channel!r}")
+        curve = curves.get(record.get("curve")) if isinstance(curves, Mapping) else None
+        if not isinstance(curve, Mapping):
+            raise StateValidationError(f"contact policy for {channel!r} names an unknown curve")
+        threshold = contact_threshold_from_curve(curve)
+        recorded = record.get("r_on")
+        if (isinstance(recorded, bool) or not isinstance(recorded, (int, float))
+                or not math.isclose(recorded, threshold, rel_tol=0, abs_tol=1e-12)):
+            raise StateValidationError(
+                f"recorded r_on for {channel!r} ({recorded!r}) does not match "
+                f"the curve-derived value {threshold!r}"
+            )
+        thresholds[channel] = threshold
+    return thresholds
 
 
 def _finite_limits(lower: object, upper: object) -> bool:
@@ -341,19 +377,13 @@ class GamepadSignalController:
         self._split_mappings = split
         self._radial_source_groups = source_groups
         self._physical_event_mappings = events
-        self._dpad_contact_threshold = None
-        if any(c.startswith("dpad_") for c in mapped_channels):
-            if signal_policy is None:
-                self._dpad_contact_threshold = _dpad_threshold_from_record()
-            else:
-                try:
-                    threshold = signal_policy["dpad_contact_closure"]["threshold"]
-                except (KeyError, TypeError) as error:
-                    raise StateValidationError("signal_policy needs dpad_contact_closure.threshold") from error
-                if (isinstance(threshold, bool) or not isinstance(threshold, (int, float))
-                        or not math.isfinite(threshold) or not 0 < threshold <= 1):
-                    raise StateValidationError("D-pad contact threshold must be finite in (0, 1]")
-                self._dpad_contact_threshold = float(threshold)
+        digital = mapped_channels.intersection(BUTTON_NAMES)
+        policy = None if signal_policy is None else signal_policy.get(CONTACT_POLICY_KEY)
+        if digital and policy is None:
+            policy = _packaged_contact_policy()
+        self._contact_thresholds = _contact_thresholds(policy, digital) if digital else {}
+        self._dpad_contact_threshold = next(
+            (value for name, value in self._contact_thresholds.items() if name.startswith("dpad_")), None)
 
     @classmethod
     def xbox_one_s(
@@ -382,6 +412,11 @@ class GamepadSignalController:
     @property
     def dpad_contact_threshold(self) -> float | None:
         return self._dpad_contact_threshold
+
+    @property
+    def contact_thresholds(self) -> Mapping[str, float]:
+        """Per-channel r_on of the stateless contact rule ``travel >= r_on``."""
+        return MappingProxyType(self._contact_thresholds)
 
     @property
     def axis_mappings(self) -> tuple[AxisSignalMapping, ...]:
@@ -421,7 +456,29 @@ class GamepadSignalController:
         *,
         task_channels: Iterable[str] | None = None,
     ) -> GamepadState:
-        """Map one mechanism observation to normalized gamepad signals."""
+        """Map one mechanism observation to canonical gamepad signals.
+
+        Analog channels are continuous. Digital channels are stateless contact
+        closures, exactly 0 or 1: ``travel >= r_on`` per channel.
+        """
+
+        values = self.encode_travel(source_positions)
+        for channel, threshold in self._contact_thresholds.items():
+            values[channel] = 1.0 if values[channel] >= threshold else 0.0
+        return GamepadState.from_mapping(
+            values,
+            device_id=self._device_id,
+            available_channels=self.available_channels,
+            task_channels=task_channels,
+        )
+
+    def encode_travel(self, source_positions: Mapping[str, float]) -> dict[str, float]:
+        """Return each mapped channel's normalized travel before contact closure.
+
+        This is physical telemetry for acceptance scoring and diagnostics: the
+        same clamps, neutral epsilons, D-pad split and radial processing as
+        ``encode``, without the contact rule. It is not a second signal output.
+        """
 
         values: dict[str, float] = {}
         for mapping in self._axis_mappings:
@@ -470,18 +527,7 @@ class GamepadSignalController:
                 values[first] *= factor
                 values[second] *= factor
 
-        # Independent contact closure after split/deadzone/radial processing.
-        # Keep continuous amplitudes; genuine diagonal contacts can both close.
-        for channel in ("dpad_up", "dpad_down", "dpad_left", "dpad_right"):
-            if channel in values and values[channel] < self._dpad_contact_threshold:
-                values[channel] = 0.0
-
-        return GamepadState.from_mapping(
-            values,
-            device_id=self._device_id,
-            available_channels=self.available_channels,
-            task_channels=task_channels,
-        )
+        return values
 
     def encode_physical_events(
         self, source_positions: Mapping[str, float]
@@ -496,7 +542,13 @@ class GamepadSignalController:
         return values
 
     def decode_joint_targets(self, state: GamepadState) -> dict[str, float]:
-        """Convert canonical gamepad values to named mechanism coordinates."""
+        """Select named mechanism targets that reproduce the given state.
+
+        Digital contacts carry no travel inside the closed range, so this is a
+        target selection, not an inverse of ``encode``: a closed contact maps
+        to full travel and an open one to rest. A D-pad diagonal is projected
+        onto the rocker's radial limit, so it stays reachable.
+        """
 
         targets = {}
         for mapping in self._axis_mappings:
@@ -508,14 +560,24 @@ class GamepadSignalController:
             targets[mapping.source] = (
                 mapping.lower + value * (mapping.upper - mapping.lower)
             )
+        signed = {}
         for mapping in self._split_mappings:
-            signed = (
+            value = (
                 state.channel(mapping.positive_channel)
                 - state.channel(mapping.negative_channel)
             )
-            signed = max(-1.0, min(1.0, signed))
-            scale = -mapping.lower if signed < 0 else mapping.upper
-            targets[mapping.source] = signed * scale
+            signed[mapping.source] = max(-1.0, min(1.0, value))
+        for group in self._radial_source_groups:
+            first, second = group.sources
+            radius = math.hypot(signed[first], signed[second])
+            if radius > group.radius:
+                factor = group.radius / radius
+                signed[first] *= factor
+                signed[second] *= factor
+        for mapping in self._split_mappings:
+            value = signed[mapping.source]
+            scale = -mapping.lower if value < 0 else mapping.upper
+            targets[mapping.source] = value * scale
         return targets
 
     def decode_physical_event_targets(

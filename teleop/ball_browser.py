@@ -64,7 +64,7 @@ async def check(url, name, output):
         overlay_ok=color["passed"]
         # Pair is intentionally absent from the 32-dimensional game tensor.
         frames=await target.evaluate('__k13')
-        canonical_ok=all(f['frame']==f['meta']['canonical_state'] and f['frame']['layout_id']=='sdl3-gamepad-core-v1' and len(f['frame']['values'])==32 and
+        canonical_ok=all(f['frame']==f['meta']['canonical_state'] and f['frame']['layout_id']=='sdl3-gamepad-core-v2' and len(f['frame']['values'])==32 and
             f['frame']['values'][:21]==[f['meta']['signals'][n] for n in
               ('left_x','left_y','right_x','right_y','left_trigger','right_trigger','south','east','west','north','back','guide','start','left_stick','right_stick','left_shoulder','right_shoulder','dpad_up','dpad_down','dpad_left','dpad_right')]
             for f in frames)

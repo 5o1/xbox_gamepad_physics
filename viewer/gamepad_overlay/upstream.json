@@ -59,6 +59,18 @@
           "reason": "Ruling 15: restore the original signal-active yellow fill/glow only."
         }
       }
+    },
+    {
+      "id": "contract-v2-contacts-20261129",
+      "date": "2026-11-29",
+      "reason": "State contract sdl3-gamepad-core-v2: digital channels are contacts (exactly 0 or 1); analog sticks and triggers stay continuous.",
+      "files": {
+        "canonical_adapter.mjs": {
+          "before_sha256": "110b7e245d89a873bca61cd3988a99ea366d920432bb120c69e5f81213536aaf",
+          "sha256": "8b474c67c2b3cb7cae27c8e6483027de9c1d7f93f4940cfd61b8ee25e35729d6",
+          "reason": "Accept only layout sdl3-gamepad-core-v2 and reject non-0/1 digital channel values."
+        }
+      }
     }
   ],
   "project_adapter_files": {

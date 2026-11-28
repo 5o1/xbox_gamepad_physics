@@ -26,19 +26,29 @@ RoboTwin/SAPIEN 和 MuJoCo 资源。它覆盖 20 个活动关节、21 个游戏�
 把实际 dead-zone 交给应用处理，并把死区外归一化列为可选；SDL3 返回轴状态，W3C
 Gamepad 对轴做线性归一化。因此游戏侧 dead-zone 将作为独立策略配置，不写进原始设备层。
 
-十字键信号在 `GamepadSignalController.encode` 完成拆分、死区和径向处理后，
-对上、下、左、右四个通道分别模拟触点闭合：归一化幅值低于触发阈值就输出0，
-达到或超过时保留原有连续值，不放大到1。四个方向独立判断，真正的斜向按压
-可以同时输出两个方向。
-阈值从 `references/full_controls.json` 的
-`signal_policy.dpad_contact_closure.threshold` 读取，当前为满行程的30%（0.3，无量纲），
-是**未实测的测试值**，用于区分微小正交运动与有意触发；不是实物开关参数。
-未来需同步测量翻转角和每个方向的电触点通断，重复按下/释放及斜向动作，
-分别标定闭合、断开阈值和滞回，再替换测试值。
-仅关节状态到32维信号的encode有这一处理；decode_joint_targets和其他通道不变。
-RoboTwin和MuJoCo共用控制器，所以信号行为同时作用于两后端；
-MuJoCo冻结文件不改。代码独立安装时应在其运动资源中提供同一signal_policy记录；
-缺少阈值会明确报错，不静默写死0.3。
+数字键（ABXY、View/Menu/Guide、L3/R3、LB/RB）和十字键四个方向在
+`GamepadSignalController.encode` 完成归一化、拆分、死区和径向处理后，统一按触点闭合输出：
+归一化行程达到 `r_on` 输出1，否则输出0（契约 `sdl3-gamepad-core-v2`）。规则无状态，信号代码里
+不加滞回；力的滞回来自物理翻转模型的继电记忆。四个十字键方向独立判断，真正的斜向按压可以
+同时闭合两个方向。
+
+`r_on` 取登记翻转曲线（`experiments/common/snap_prototype/protocol_v3.json`，参数见
+`protocol.json` 的 `placeholder_positions_u`）快速翻过段 [u_peak, u_valley] 的中点，由控制器在
+加载时从曲线参数算出；记录里的 `r_on` 只供审阅，与算出值不一致会报错。当前占位值
+u_peak=0.45、u_valley=0.65，算出0.55。负责人2026-11-29决定：不能按到底才接通（物理引擎在
+端点剧烈抖动），要取曲线力对行程斜率快的一段，降低刚好停在中间状态的概率。这是从占位曲线
+推出的值，不是1708实测；物理接点和断开位置保持 null 并写明原因。依据记录在
+`references/full_controls.json` 的 `signal_policy.contact_closure`。
+
+已知局限：按压时行程穿过 `r_on` 落在负刚度段，键不会停在那里；松开时 `r_on` 位于已按下分支的
+稳定段（u_r_release 到 1），缓慢松开的键可能停在 `r_on` 附近。v0.4.3 基线资源还没有翻转模型，
+在那里“快速穿过”尚未建立。
+
+`decode_joint_targets` 现在是“按触点状态选择目标”，不是 encode 的逆：闭合映射到满行程，断开
+映射到静止位；十字键斜向会投影到摇板径向极限内，保证可达。`encode_travel()` 和各后端句柄的
+`travel()` 给出闭合前的连续行程，只作为验收评分用的物理遥测，不是第二种信号配置。
+原 0.3 的十字键测试阈值保留在 `signal_policy.superseded_dpad_contact_closure`，只用于重算已录的
+v1 数据和冻结验收。
 
 RoboTwin 中四个摇杆倾斜关节的无量纲 PhysX 摩擦系数设为 `0.1`。这是用户指定的
 仿真参数，尚未由实物测量确认。

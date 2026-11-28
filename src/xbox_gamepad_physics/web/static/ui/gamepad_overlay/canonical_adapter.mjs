@@ -1,4 +1,4 @@
-export const LAYOUT_ID = "sdl3-gamepad-core-v1";
+export const LAYOUT_ID = "sdl3-gamepad-core-v2";
 
 export const CHANNEL_NAMES = Object.freeze([
     "left_x", "left_y", "right_x", "right_y", "left_trigger", "right_trigger",
@@ -32,9 +32,13 @@ export function validateCanonicalFrame(frame) {
             throw new Error(`${name} entries must be boolean`);
         }
     }
+    const digitalNames = new Set(CHANNEL_NAMES.filter(name => !["left_x", "left_y", "right_x", "right_y", "left_trigger", "right_trigger"].includes(name)));
     frame.values.forEach((value, index) => {
         if (!Number.isFinite(value)) {
             throw new Error(`Channel ${CHANNEL_NAMES[index]} must be finite`);
+        }
+        if (digitalNames.has(CHANNEL_NAMES[index]) && value !== 0 && value !== 1) {
+            throw new Error(`Digital channel ${CHANNEL_NAMES[index]} must be 0 or 1`);
         }
         if (!frame.available_mask[index] && value !== 0) {
             throw new Error(`Unavailable channel ${CHANNEL_NAMES[index]} must be zero`);

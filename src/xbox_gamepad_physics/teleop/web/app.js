@@ -31,7 +31,7 @@ function panel(m) {
   text('pose',active.pose.slice(0,3).map(v=>v.toFixed(4)).join(' '));text('rotation',active.pose.slice(3).map(v=>v.toFixed(3)).join(' '));
   text('step',m.step);text('sequence',m.last_input_seq);
   document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('selected',b.dataset.view===m.view));
-  const frame=m.canonical_state??{layout_id:'sdl3-gamepad-core-v1',values:CHANNEL_NAMES.map(n=>m.signals[n]??0),available_mask:CHANNEL_NAMES.map(n=>n in m.signals),task_mask:CHANNEL_NAMES.map(n=>n in m.signals),device_id:0};
+  const frame=m.canonical_state??{layout_id:'sdl3-gamepad-core-v2',values:CHANNEL_NAMES.map(n=>m.signals[n]??0),available_mask:CHANNEL_NAMES.map(n=>n in m.signals),task_mask:CHANNEL_NAMES.map(n=>n in m.signals),device_id:0};
   canonicalFrameToOverlayState(frame);
   const adapter=document.querySelector('#overlay').contentWindow.__gamepadOverlayAdapter;
   if(adapter?.ready)adapter.applyFrame(frame).catch(e=>stats.errors.push(String(e)));

@@ -1,6 +1,30 @@
 """Ruling20 physical scoring, separated from presentation/browser evidence."""
 from __future__ import annotations
 
+import json
+from functools import cache
+from pathlib import Path
+
+
+@cache
+def historical_dpad_suppression():
+    record=json.loads((Path(__file__).resolve().parents[2]/"references/full_controls.json").read_text())
+    return float(record["signal_policy"]["superseded_dpad_contact_closure"]["threshold"])
+
+
+def scored_signals(row):
+    """Return the quantity the frozen protocol scores: the v1 continuous signal.
+
+    Contract v2 signals are contact states, so the score is rebuilt from the
+    recorded travel, including v1's D-pad sub-threshold suppression; the
+    result equals the v1 output. Rows recorded before v2 have no travel and
+    already carry the v1 signal.
+    """
+    travel=row.get("travel")
+    if travel is None:return row["signals"]
+    floor=historical_dpad_suppression()
+    return {n:(0. if n.startswith("dpad_") and v<floor else v) for n,v in travel.items()}
+
 
 def target_value(spec,signals,events):
     if spec["channel"] is None:return events.get("pair_bind_connect",0)
@@ -28,11 +52,12 @@ def score_case(suite,case,rows):
     stable=hold[-hold_steps:]
     if len(stable)!=hold_steps:
         raise ValueError(f"ruling20 requires {hold_steps} complete hold steps (0.5 s)")
-    values=[target_value(spec,r["signals"],r["probe"]["events"]) for r in stable]
-    bad={n:max(abs(r["signals"][n]) for r in stable) for n in stable[0]["signals"]
-         if any(n in misfires(spec,r["signals"],criteria) for r in stable)}
+    scored={id(r):scored_signals(r) for r in rows}
+    values=[target_value(spec,scored[id(r)],r["probe"]["events"]) for r in stable]
+    bad={n:max(abs(scored[id(r)][n]) for r in stable) for n in scored[id(stable[0])]
+         if any(n in misfires(spec,scored[id(r)],criteria) for r in stable)}
     observe=[r for r in rows if r["probe"]["phase"]=="observe"]
-    neutral=next((r for i,r in enumerate(observe) if all(abs(target_value(spec,x["signals"],x["probe"]["events"]))<=criteria["neutral_epsilon"] for x in observe[i:])),None)
+    neutral=next((r for i,r in enumerate(observe) if all(abs(target_value(spec,scored[id(x)],x["probe"]["events"]))<=criteria["neutral_epsilon"] for x in observe[i:])),None)
     return_time=(neutral["step"]-observe[0]["step"])*dt if neutral is not None else None
     internal=max(r["gamepad_internal_pairs"] for r in rows)
     reached=min(values)>=threshold(spec["channel"],criteria)

@@ -275,6 +275,67 @@ class UinputTests(unittest.TestCase):
         self.assertFalse(sink._thread.is_alive())
 
 
+class ControllerEndToEndTests(unittest.TestCase):
+    """Controller state -> report -> fake device events; no value is rejected."""
+
+    def setUp(self):
+        self.evdev = fake_evdev()
+        self.modules = patch.dict(sys.modules, {"evdev": self.evdev})
+        self.modules.start()
+        self.addCleanup(self.modules.stop)
+        self.sink_type = importlib.import_module("xbox_gamepad_physics.vdev.linux_uinput").UinputXbox360Sink
+
+    def controller(self):
+        from xbox_gamepad_physics.controller import (AxisSignalMapping, GamepadSignalController,
+            RadialSignalGroup, RadialSourceGroup, ScalarSignalMapping, SplitSignalMapping)
+        scalars = [ScalarSignalMapping(name, name, 0.0, 1.0) for name, _ in BUTTON_CODES]
+        scalars += [ScalarSignalMapping(name, name, 0.0, 1.0) for name in ("left_trigger", "right_trigger")]
+        return GamepadSignalController.xbox_one_s(
+            tuple(AxisSignalMapping(name, name, -1.0, 1.0) for name in ("left_x", "left_y", "right_x", "right_y")),
+            (RadialSignalGroup(("left_x", "left_y"), 1.0, 0.02), RadialSignalGroup(("right_x", "right_y"), 1.0, 0.02)),
+            scalars,
+            (SplitSignalMapping("dpad_left", "dpad_right", "dpad_x", -1.0, 1.0),
+             SplitSignalMapping("dpad_up", "dpad_down", "dpad_y", -1.0, 1.0)),
+            (RadialSourceGroup(("dpad_x", "dpad_y"), 1.0, 1e-4),))
+
+    def test_controller_states_reach_device_events(self):
+        from xbox_gamepad_physics.vdev import VirtualGamepadOutput
+        controller = self.controller()
+        r_on = controller.contact_thresholds["south"]
+        clock = [0]
+        sink = self.sink_type()
+        output = VirtualGamepadOutput(sink, clock_ns=lambda: clock[0],
+                                      sleep=lambda s: clock.__setitem__(0, clock[0] + round(s * 1e9) + 1))
+        mechanism = {"left_x": 0.5, "left_y": -0.25, "right_x": 0.0, "right_y": 0.0,
+                     "left_trigger": 0.4, "right_trigger": 1.0}
+        cases = []
+        for index, (name, _) in enumerate(BUTTON_CODES):
+            travel = r_on + 0.1 if index % 2 == 0 else r_on - 0.1
+            cases.append((name, travel))
+            mechanism[name] = travel
+        mechanism["dpad_x"], mechanism["dpad_y"] = -1.0, 0.7
+        state = controller.encode(mechanism)
+        self.assertTrue(all(state.channel(name) in (0.0, 1.0) for name, _ in BUTTON_CODES))
+        output.submit(state)
+        output.flush()
+        output.close()
+        ui = self.evdev.instances[-1]
+        frame = ui.writes[:20]
+        self.assertEqual(frame[-1], (0, 0, 0))
+        keys = {code: value for kind, code, value in frame if kind == EV_KEY}
+        for (name, code), (_, travel) in zip(BUTTON_CODES, cases):
+            self.assertEqual(keys[code], int(travel >= r_on), name)
+        axes = {code: value for kind, code, value in frame if kind == EV_ABS}
+        self.assertEqual(axes[ABS_CODES[0]], round(32767 * 0.5))
+        self.assertEqual(axes[ABS_CODES[1]], round(32768 * -0.25))
+        self.assertEqual(axes[ABS_CODES[2]], round(255 * 0.4))
+        self.assertEqual(axes[ABS_CODES[5]], 255)
+        # dpad_x=-1, dpad_y=0.7 projects to radius 1: left 0.82 and down 0.57, both closed.
+        self.assertEqual((axes[ABS_CODES[6]], axes[ABS_CODES[7]]), (-1, 1))
+        self.assertEqual(ui.writes[-20:], list(NEUTRAL_REPORT.events()) + [(0, 0, 0)])
+        self.assertEqual(output.stats["emitted"], 2)
+
+
 class AcceptanceLogicTests(unittest.TestCase):
     def setUp(self):
         modules = patch.dict(sys.modules, {})

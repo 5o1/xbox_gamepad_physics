@@ -6,7 +6,7 @@ controller's mechanical sign matches that contract remains unverified
 (research H-C1) and is outside this module's scope.
 
 GamepadState validates ranges and unavailable zeros. This boundary requires
-v2 digital semantics by value, without gating on the still-v1 layout_id.
+v2 digital semantics by value.
 It adds no deadzones, thresholds, smoothing, or filtering.
 """
 

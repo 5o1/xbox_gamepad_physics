@@ -49,14 +49,15 @@ def run(cfg: dict, ctx: RunContext) -> dict:
     physical_events = gamepad.physical_events()
     gamepad.set_joint_positions({event["joint"]: 0.0})
 
+    # Contract v2: analog values are continuous, digital contacts are 0/1.
     command_values = {
         "left_x": 0.3, "left_y": -0.4, "right_x": -0.2, "right_y": 0.1,
         "left_trigger": 0.35, "right_trigger": 0.7,
-        "south": 1.0, "east": 0.25, "west": 0.5, "north": 0.75,
-        "back": 1.0, "guide": 0.2, "start": 0.6,
-        "left_stick": 0.4, "right_stick": 0.8,
-        "left_shoulder": 0.3, "right_shoulder": 0.9,
-        "dpad_left": 0.4, "dpad_down": 0.6,
+        "south": 1.0, "east": 0.0, "west": 1.0, "north": 1.0,
+        "back": 1.0, "guide": 0.0, "start": 1.0,
+        "left_stick": 0.0, "right_stick": 1.0,
+        "left_shoulder": 0.0, "right_shoulder": 1.0,
+        "dpad_left": 1.0, "dpad_down": 1.0,
     }
     command = GamepadState.xbox_one_s(command_values)
     gamepad.set_gamepad_state(command)

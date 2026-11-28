@@ -223,7 +223,8 @@ def main():
                     cosine=float(torch.dot(shaft,inward).clamp(-1.,1.));q=float(art.data.joint_pos[0,click])
                     bodies=torch.cat((art.data.body_link_pos_w[0],art.data.body_link_quat_w[0]),-1).cpu().tolist()
                     row={**spec,'q_m':q,'raw_fraction':q/P['travel_m'],
-                        'signal':pad.gamepad_state().channel(side+'_stick'),'shaft_angle_deg':math.degrees(math.acos(cosine)),
+                        'signal':pad.gamepad_state().channel(side+'_stick'),'travel':pad.travel()[side+'_stick'],
+                        'shaft_angle_deg':math.degrees(math.acos(cosine)),
                         'application_point_world_m':application[0].cpu().tolist(),
                         'force_horizontal_world_n':horizontal.cpu().tolist(),'force_vertical_world_n':vertical.cpu().tolist(),
                         'body_poses':dict(zip(art.body_names,bodies))}
@@ -253,7 +254,7 @@ def main():
                 direction=_rotate(art.data.body_link_quat_w[:,cap],axis)[0]
                 cosine=float(torch.dot(direction,inward).clamp(-1.,1.))
                 q=float(art.data.joint_pos[0,click]);signal=pad.gamepad_state().channel(side+'_stick')
-                return {'q_m':q,'raw_fraction':q/P['travel_m'],'signal':signal,'cosine':cosine,
+                return {'q_m':q,'raw_fraction':q/P['travel_m'],'signal':signal,'travel':pad.travel()[side+'_stick'],'cosine':cosine,
                         'shaft_angle_deg':math.degrees(math.acos(cosine))}
             def axial(force):
                 direction=_rotate(art.data.body_link_quat_w[:,cap],axis)[0]
@@ -273,23 +274,23 @@ def main():
                         f=12*(i/steps if i<=steps else (2*steps-i)/steps)
                         row={**axial(f),'time_s':(i+1)*dt,'loading':i<=steps};rows.append(row);sink.write(json.dumps(row)+'\n')
                     loading=[r for r in rows if r['loading']]
-                    def crossing(level):return next((r['applied_force_n'] for r in loading if r['signal']>=level),None)
+                    def crossing(level):return next((r['applied_force_n'] for r in loading if r['travel']>=level),None)
                     f05,f50,f95=[crossing(v) for v in [.05,.5,.95]]
                     window=f95-f05 if f05 is not None and f95 is not None else None
-                    trigger_row=next((r for r in loading if r['signal']>=.5),None)
+                    trigger_row=next((r for r in loading if r['travel']>=.5),None)
                     expected=7.4/trigger_row['cosine'] if trigger_row is not None else 7.4/math.cos(math.radians(a.angle))
-                    low=max(max(r['signal'],r['raw_fraction']) for r in rows if r['applied_force_n']<.9*7.4/r['cosine'])
+                    low=max(max(r['travel'],r['raw_fraction']) for r in rows if r['applied_force_n']<.9*7.4/r['cosine'])
                     error=max(abs(r['shaft_angle_deg']-a.angle) for r in rows)
                     passed=(low<=.05 and window is not None and window<=1 and f50 is not None and abs(f50/expected-1)<=.1
-                        and max(rows[-1]['signal'],rows[-1]['raw_fraction'])<=.05 and error<=.5)
+                        and max(rows[-1]['travel'],rows[-1]['raw_fraction'])<=.05 and error<=.5)
                     result.update(trigger_force_n=f50,predicted_force_n=expected,transition_window_n=window,
                         low_force_max_signal_or_fraction=low,max_angle_error_deg=error,final=rows[-1],passed=passed)
                 elif a.test=='T2':
                     for i in range(round(P['T2']['hold_s']/dt)):
                         row={**axial(a.multiplier*7.4),'time_s':(i+1)*dt};rows.append(row);sink.write(json.dumps(row)+'\n')
-                    stable=rows[-round(.5/dt):];low=max(max(r['signal'],r['raw_fraction']) for r in stable)
-                    high=min(min(r['signal'],r['raw_fraction']) for r in stable)
-                    middle=lambda r:sum(.05<x['signal']<.95 for x in r)/len(r)
+                    stable=rows[-round(.5/dt):];low=max(max(r['travel'],r['raw_fraction']) for r in stable)
+                    high=min(min(r['travel'],r['raw_fraction']) for r in stable)
+                    middle=lambda r:sum(.05<x['travel']<.95 for x in r)/len(r)
                     result.update(multiplier=a.multiplier,stable_max=low,stable_min=high,middle_time_fraction=middle(rows),
                         stable_middle_time_fraction=middle(stable),passed=low<=.05 if a.multiplier<=.95 else high>=.95)
                 else:
@@ -372,7 +373,7 @@ def main():
                             'native_cap_net_force_n':sensor.data.net_forces_w.reshape(-1,3).sum(0).cpu().tolist(),
                             'all_link_force_matrix_n':{name:sen.data.force_matrix_w.reshape(-1,3).sum(0).cpu().tolist() for name,sen in sensors.items()}};rows.append(row);sink.write(json.dumps(row)+'\n')
                     scored=[r for r in rows if r['time_s']>.2 and r['cap_contact_points'] and r['normal_vertical_contact_n']<6.66]
-                    maximum=max((max(r['signal'],r['raw_fraction']) for r in scored),default=None);tilt=max(r['shaft_angle_deg'] for r in rows)
+                    maximum=max((max(r['travel'],r['raw_fraction']) for r in scored),default=None);tilt=max(r['shaft_angle_deg'] for r in rows)
                     result.update(normal_force_n=a.normal_force,scored_contact_steps=len(scored),max_signal_or_fraction_below_limit=maximum,
                         max_tilt_deg=tilt,passed=maximum is not None and maximum<=.05 and tilt>=1)
                     contact_rows=[r for r in rows if r['time_s']>.2 and r['upper_cap_contact_points'] and sum(f*f for f in r['native_cap_force_matrix_n'])>1e-12]

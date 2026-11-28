@@ -10,7 +10,7 @@ from dataclasses import dataclass
 import math
 import torch
 from ...errors import StateValidationError
-from ...state import CHANNEL_NAMES
+from ...state import BUTTON_NAMES, CHANNEL_NAMES
 
 
 @dataclass(frozen=True)
@@ -102,14 +102,11 @@ class TorchSignalMapper:
         for group in c.radial_groups:
             a,b=(self.channels[name] for name in group.channels)
             values[:,a],values[:,b]=self._radial(values[:,a].clone(),values[:,b].clone(),group)
-        threshold=c.dpad_contact_threshold
         adjacent=torch.zeros(n,dtype=torch.bool,device=self.device)
-        if threshold is not None:
-            for name in ("dpad_up","dpad_down","dpad_left","dpad_right"):
-                if name in c.available_channels:
-                    index=self.channels[name]
-                    adjacent |= (values[:,index]-threshold).abs() <= 32*math.ulp(threshold)
-                    values[:,index]=torch.where(values[:,index]<threshold,0.,values[:,index])
+        for name,threshold in c.contact_thresholds.items():
+            index=self.channels[name]
+            adjacent |= (values[:,index]-threshold).abs() <= 32*math.ulp(threshold)
+            values[:,index]=(values[:,index]>=threshold).to(torch.float64)
         # Projection followed by a discontinuous closure can amplify a 1-ulp
         # hypot difference. Re-evaluate only those boundary rows with the oracle.
         for row in (adjacent.nonzero().flatten().tolist()
@@ -151,6 +148,9 @@ class TorchSignalMapper:
         values=state.values.to(torch.float64)
         if bool(((values<lower)|(values>1)|(values.masked_fill(expected,0)!=0)).any()):
             raise StateValidationError("state values are out of range or unavailable")
+        digital=values[:,[self.channels[name] for name in BUTTON_NAMES]]
+        if bool(((digital!=0)&(digital!=1)).any()):
+            raise StateValidationError("digital channels must be 0 or 1")
         if (state.device_id.device!=self.device or state.device_id.dtype!=torch.int64
                 or tuple(state.device_id.shape)!=(n,) or bool((state.device_id!=self.controller._device_id).any())):
             raise StateValidationError("state device_id mismatch")
@@ -165,9 +165,17 @@ class TorchSignalMapper:
             result[mapping.source]=value*torch.where(value<0,torch.full_like(value,-mapping.lower),torch.full_like(value,mapping.upper))
         for mapping in c.scalar_mappings:
             result[mapping.source]=mapping.lower+values[:,self.channels[mapping.channel]]*(mapping.upper-mapping.lower)
+        signed={m.source:(values[:,self.channels[m.positive_channel]]-values[:,self.channels[m.negative_channel]]).clamp(-1,1)
+                for m in c.split_mappings}
+        # Same reachable-diagonal projection as the scalar decoder.
+        for group in c.radial_source_groups:
+            a,b=group.sources
+            radius=torch.hypot(signed[a],signed[b])
+            factor=torch.where(radius>group.radius,group.radius/radius.clamp_min(1e-300),torch.ones_like(radius))
+            signed[a],signed[b]=signed[a]*factor,signed[b]*factor
         for mapping in c.split_mappings:
-            signed=(values[:,self.channels[mapping.positive_channel]]-values[:,self.channels[mapping.negative_channel]]).clamp(-1,1)
-            result[mapping.source]=signed*torch.where(signed<0,torch.full_like(signed,-mapping.lower),torch.full_like(signed,mapping.upper))
+            value=signed[mapping.source]
+            result[mapping.source]=value*torch.where(value<0,torch.full_like(value,-mapping.lower),torch.full_like(value,mapping.upper))
         packed=torch.stack(tuple(result.values()),dim=1) if result else values[:,:0]
         return NamedJointBatch(tuple(result),packed.to(self.dtype))
 

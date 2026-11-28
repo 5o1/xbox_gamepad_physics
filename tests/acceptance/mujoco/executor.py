@@ -209,7 +209,7 @@ class MujocoPressExecutor:
                                 *self.data.xquat[self._ball_id].tolist()],
                       "velocity_m_s": self.ball_state()["velocity_m_s"],
                       "events": self.gamepad.physical_events()},
-            "signals": state.as_dict(), "joints": joints,
+            "signals": state.as_dict(), "travel": self.gamepad.travel(), "joints": joints,
             "joint_velocities": {n: self.gamepad.joint_velocity(n) for n in joints},
             "root_pose": asdict(self.gamepad.root_pose()),
             "root_twist": self.gamepad.root_twist(),

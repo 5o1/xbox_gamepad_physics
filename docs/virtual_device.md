@@ -19,10 +19,8 @@ vdev.linux_uinput.UinputXbox360Sink：uinput 设备；FF_RUMBLE 只记录
 
 **输入要求（sdl3-gamepad-core-v2 语义）**：数字按键必须恰好是 0 或 1，轴为连续值。
 设备层遇到非 0/1 的数字值会抛出 `StateValidationError`，**绝不在这里二值化**。
-v2 尚未落地：当前 `GamepadSignalController` 仍输出连续的按键行程比例（D-pad 在阈值以上也保留
-连续值），所以目前直接把控制器输出送进设备层会被拒绝。v2 落地前请使用合成的 0/1 状态
-（见 `examples/virtual_gamepad_demo.py`）。`layout_id` 仍是 v1 字符串，设备层不据此拦截，
-只校验数值。
+v2 已落地：`GamepadSignalController` 对每个数字键（含 D-pad 每个方向）按触点闭合输出 0/1，
+可以直接送进设备层。设备层不按 `layout_id` 拦截，只校验数值。
 
 ## 设备身份与映射
 

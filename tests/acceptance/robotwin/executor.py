@@ -90,7 +90,8 @@ class RobotwinPressExecutor:
         contacts, internal = self.contacts()
         return {"probe": {"pose": [float(x) for x in (*self.ball.pose.p, *self.ball.pose.q)],
                           "events": self.gamepad.physical_events()},
-                "signals": self.gamepad.gamepad_state().as_dict(), "joints": positions,
+                "signals": self.gamepad.gamepad_state().as_dict(), "travel": self.gamepad.travel(),
+                "joints": positions,
                 "contacts": contacts, "gamepad_internal_pairs": internal,
                 "joint_limit_excess": {n: max(lo-positions[n], positions[n]-hi, 0.)
                     for n, (lo, hi) in self.case.joint_limits.items()
