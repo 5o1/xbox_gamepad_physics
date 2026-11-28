@@ -33,10 +33,16 @@ PART_BY_CONTROL = {
 }
 
 
+def maintainer_command(tool=None):
+    """The executable command shared by repair and recipe input discovery."""
+    script = Path(tool) if tool is not None else ROOT / 'scripts/maintainer_tools/pymeshlab_repair.py'
+    return [sys.executable, str(script)]
+
+
 def _repair(piece, directory, tool):
     source, output, receipt = (directory / name for name in ('input.obj', 'output.obj', 'receipt.json'))
     source.write_bytes(obj_bytes(piece, precision=17))
-    command = [sys.executable, str(tool), '--input', str(source), '--output', str(output), '--receipt', str(receipt)]
+    command = maintainer_command(tool) + ['--input', str(source), '--output', str(output), '--receipt', str(receipt)]
     try:
         subprocess.run(command, check=True, capture_output=True, text=True,
                        env={**os.environ, 'CUDA_VISIBLE_DEVICES': '', 'OMP_NUM_THREADS': '1'})
@@ -54,7 +60,7 @@ def build(output, visual, repair_tool=None):
     an immutable review candidate, exactly as required by regenerate_assets.
     """
     output, visual = Path(output).resolve(), Path(visual).resolve()
-    tool = Path(repair_tool) if repair_tool else ROOT / 'scripts/maintainer_tools/pymeshlab_repair.py'
+    tool = Path(maintainer_command(repair_tool)[1])
     if not tool.is_file():
         raise ValueError(f'maintainer-only P3 tool missing: {tool}; user builds consume frozen outputs')
     source = json.loads((visual / 'manifest.json').read_text())

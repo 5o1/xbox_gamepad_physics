@@ -64,6 +64,8 @@ class AssetVersions:
         return result
 
     def _metadata(self, path: Path, name: str) -> dict:
+        if not (path / 'version.json').is_file():
+            raise ResourceError(f'missing input {name}/{path.name}: {path}/version.json')
         try:
             value = json.loads((path / 'version.json').read_text())
         except (OSError, ValueError) as error:

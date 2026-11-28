@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Regenerate stale versioned assets on a maintainer CPU node.
 
-Normal user builds never call Blender or CoACD. Use --force in a scratch asset
-copy to check every generation recipe; recorded matching fingerprints are reused.
+Normal user builds never call Blender or CoACD. Every maintainer invocation
+checks the current recipe; recorded matching fingerprints are reused.
 A failed stage stops downstream work.
 Existing config pins are changed only with --update-config.
 """
@@ -11,6 +11,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import importlib.metadata
+import importlib
+import inspect
 import json
 import os
 from pathlib import Path
@@ -40,13 +42,56 @@ def git_blob(path: Path) -> str:
     return hashlib.sha1(b"blob " + str(len(content)).encode() + b"\0" + content).hexdigest()
 
 
+def stage_builders(stage: str) -> tuple:
+    """Return the same callables used by execution and source discovery.
+
+    The Blender script is executed externally, so it must not be imported into
+    the maintainer Python process. In particular, discovery never imports GPL.
+    """
+    if stage == "static_visual":
+        return ()
+    if stage == "visual_meshbase":
+        from build_visual_meshbase import build
+        return (build,)
+    if stage == "collision_meshbase":
+        from xbox_gamepad_physics.builders.build_resources import build as dag_build
+        from build_collision_meshbase import build
+        return dag_build, build
+    if stage == "collision_coacd":
+        from xbox_gamepad_physics.builders.maintainer_coacd import build
+        return (build,)
+    raise ValueError(f"unknown generation stage: {stage}")
+
+
+def generator_files(stage: str) -> tuple[Path, ...]:
+    """Inventory executed builders' packages and external script commands.
+
+    Package inventories include every regular source/data file, including newly
+    added files. Interpreter bytecode caches are not generation inputs. A tool
+    command comes from its execution factory, never a second script-path list.
+    """
+    paths = {ROOT / GENERATORS[stage], Path(__file__).resolve(),
+             Path(inspect.getfile(AssetVersions)).resolve()}
+    for builder in stage_builders(stage):
+        module = inspect.getmodule(builder)
+        if module.__package__:
+            package = importlib.import_module(module.__package__)
+            directory = Path(package.__file__).resolve().parent
+            paths.update(path for path in directory.rglob("*")
+                         if path.is_file() and "__pycache__" not in path.parts
+                         and path.suffix not in {".pyc", ".pyo"})
+        else:
+            paths.add(Path(inspect.getfile(builder)).resolve())
+        command_factory = getattr(module, "maintainer_command", None)
+        if command_factory is not None:
+            paths.update(Path(argument).resolve() for argument in command_factory()
+                         if Path(argument).suffix == ".py")
+    return tuple(sorted(paths))
+
+
 def generator_blobs(stage: str) -> dict[str, str]:
-    paths = [GENERATORS[stage], "scripts/regenerate_assets.py",
-             "src/xbox_gamepad_physics/asset_versions.py"]
-    if stage in {"collision_meshbase", "collision_coacd"}:
-        paths.extend("src/xbox_gamepad_physics/builders/" + name + ".py" for name in (
-            "build_resources", "build_kinematics", "export_sim_visual_assets", "common_collision"))
-    return {name: git_blob(ROOT / name) for name in sorted(set(paths))}
+    return {path.relative_to(ROOT).as_posix(): git_blob(path)
+            for path in generator_files(stage)}
 
 
 def tool_versions(stage: str, blender: Path) -> dict[str, str]:
@@ -64,7 +109,7 @@ def tool_versions(stage: str, blender: Path) -> dict[str, str]:
             raise ValueError(f"requires Blender 4.5.9 and glTF add-on 4.5.51; found {tools}")
     packages = {
         "static_visual": (), "visual_meshbase": ("numpy", "Pillow"),
-        "collision_meshbase": ("numpy", "trimesh"),
+        "collision_meshbase": ("numpy", "trimesh", "scipy", "pymeshlab"),
         "collision_coacd": ("numpy", "coacd"),
     }[stage]
     for package in packages:
@@ -72,15 +117,6 @@ def tool_versions(stage: str, blender: Path) -> dict[str, str]:
     if stage == "collision_coacd" and tools["coacd"] != "1.0.14":
         raise ValueError(f"requires coacd 1.0.14, found {tools['coacd']}")
     return tools
-
-
-def newest_compatible(asset_root: Path, name: str, upstream: dict) -> Path | None:
-    versions = []
-    for record in (asset_root / name).glob("*/version.json"):
-        info = json.loads(record.read_text())
-        if info.get("upstream") == upstream:
-            versions.append((info.get("created") or "", info["version"], record.parent))
-    return max(versions)[2] if versions else None
 
 
 def write_config(path: Path, config: dict):
@@ -124,61 +160,54 @@ def regenerate(asset_root: Path, work_dir: Path, *, blender: Path = BLENDER,
             try:
                 versions = AssetVersions(working)
                 upstream = versions.upstream(stage)
-                latest = newest_compatible(asset_root, stage, upstream)
-                if latest is not None and not force and stage != force_resource:
-                    selected = latest
-                    action = "reuse latest compatible"
+                # Compatibility alone does not establish recipe equality. Always
+                # compute the current fingerprint, including without --force.
+                tools = tool_versions(stage, blender)
+                parameters = {}
+                if stage == "static_visual":
+                    parameters = {"frame": 0, "disable_bone_shape": True}
+                if stage == "collision_coacd":
+                    policy = ROOT / "src/xbox_gamepad_physics/build_data/references/full_controls.json"
+                    parameters = json.loads(policy.read_text())["collision_policy"]["coacd"]
+                blobs = generator_blobs(stage)
+                identifier = version_id(GENERATORS[stage], blobs, tools, parameters, upstream)
+                destination = asset_root / stage / identifier
+                fingerprint = identifier.rsplit("-", 1)[1]
+                selected = find_version_by_fingerprint(asset_root, stage, fingerprint)
+                if selected is not None:
+                    action = "reuse fingerprint"
                 else:
-                    tools = tool_versions(stage, blender)
-                    parameters = {}
-                    if stage == "static_visual":
-                        parameters = {"frame": 0, "disable_bone_shape": True}
-                    if stage == "collision_coacd":
-                        policy = ROOT / "src/xbox_gamepad_physics/build_data/references/full_controls.json"
-                        parameters = json.loads(policy.read_text())["collision_policy"]["coacd"]
-                    blobs = generator_blobs(stage)
-                    identifier = version_id(GENERATORS[stage], blobs,
-                                            tools, parameters, upstream)
-                    destination = asset_root / stage / identifier
-                    fingerprint = identifier.rsplit("-", 1)[1]
-                    selected = find_version_by_fingerprint(asset_root, stage, fingerprint)
-                    if selected is not None:
-                        action = "reuse fingerprint"
-                    else:
-                        with tempfile.TemporaryDirectory(prefix=stage + "-", dir=work_dir) as temporary:
-                            output = Path(temporary) / "resource"
-                            if stage == "static_visual":
-                                command = [str(blender), "--background", "--python-exit-code", "1",
-                                           "--python", str(ROOT / GENERATORS[stage]), "--",
-                                           "--asset-root", str(working), "--output", str(output)]
-                                subprocess.run(command, check=True, cwd=ROOT,
-                                               env={**os.environ, "CUDA_VISIBLE_DEVICES": ""})
-                            elif stage == "visual_meshbase":
-                                from build_visual_meshbase import build
-                                build(output, asset_root=working)
-                            elif stage == "collision_meshbase":
-                                from xbox_gamepad_physics.builders.build_resources import build as dag_build
-                                from build_collision_meshbase import build
-                                resources = Path(temporary) / "resources"
-                                # Only the kinematics -> sim_visual closure is requested.
-                                dag_build(resources, inputs=inputs, targets=("sim_visual",))
-                                build(output, resources / "common/xbox_one_s/visual")
-                            else:
-                                from xbox_gamepad_physics.builders.maintainer_coacd import build
-                                build(output, meshbase=versions.resolve("collision_meshbase"))
-                            version_readme(stage, output, upstream)
-                            write_config(output / "generation_recipe.json", {
-                                "generator path": GENERATORS[stage], "generator git blob ids": blobs,
-                                "tool versions": tools, "parameters": parameters, "upstream versions": upstream,
-                            })
-                            make_version(output, stage, identifier, upstream,
-                                         GENERATORS[stage], tools,
-                                         "Automatically regenerated; no new visual/contact approval implied. "
-                                         "git_commit is null because source-only copies need not include Git metadata; "
-                                         "generation_recipe.json records the generator Git blob identities.",
-                                         fingerprint=fingerprint)
-                            selected = publish_version(output, destination)
-                        action = "generated"
+                    builders = stage_builders(stage)
+                    with tempfile.TemporaryDirectory(prefix=stage + "-", dir=work_dir) as temporary:
+                        output = Path(temporary) / "resource"
+                        if stage == "static_visual":
+                            command = [str(blender), "--background", "--python-exit-code", "1",
+                                       "--python", str(ROOT / GENERATORS[stage]), "--",
+                                       "--asset-root", str(working), "--output", str(output)]
+                            subprocess.run(command, check=True, cwd=ROOT,
+                                           env={**os.environ, "CUDA_VISIBLE_DEVICES": ""})
+                        elif stage == "visual_meshbase":
+                            builders[0](output, asset_root=working)
+                        elif stage == "collision_meshbase":
+                            dag_build, build = builders
+                            resources = Path(temporary) / "resources"
+                            dag_build(resources, inputs=inputs, targets=("sim_visual",))
+                            build(output, resources / "common/xbox_one_s/visual")
+                        else:
+                            builders[0](output, meshbase=versions.resolve("collision_meshbase"))
+                        version_readme(stage, output, upstream)
+                        write_config(output / "generation_recipe.json", {
+                            "generator path": GENERATORS[stage], "generator git blob ids": blobs,
+                            "tool versions": tools, "parameters": parameters, "upstream versions": upstream,
+                        })
+                        make_version(output, stage, identifier, upstream,
+                                     GENERATORS[stage], tools,
+                                     "Automatically regenerated; no new visual/contact approval implied. "
+                                     "git_commit is null because source-only copies need not include Git metadata; "
+                                     "generation_recipe.json records the generator Git blob identities.",
+                                     fingerprint=fingerprint)
+                        selected = publish_version(output, destination)
+                    action = "generated"
                 # A source-only store may not have had this resource directory
                 # when the temporary resolver view was constructed.
                 if not (working / stage).exists():
@@ -210,8 +239,8 @@ def main():
     parser.add_argument("--asset-root", type=Path, default=ROOT / "assets/xbox_one_s")
     parser.add_argument("--work-dir", type=Path, default=ROOT / "build/regeneration")
     parser.add_argument("--blender", type=Path, default=BLENDER)
-    parser.add_argument("--force", action="store_true", help="check every generation recipe; reuse recorded matching fingerprints")
-    parser.add_argument("--force-resource", choices=STAGES, help="regenerate one stage even if a compatible version exists")
+    parser.add_argument("--force", action="store_true", help="compatibility option; all current recipes are checked by default")
+    parser.add_argument("--force-resource", choices=STAGES, help="compatibility option; matching fingerprints remain reusable")
     parser.add_argument("--through", choices=STAGES, default="collision_coacd")
     parser.add_argument("--update-config", action="store_true", help="pin completed outputs after the entire requested chain succeeds")
     args = parser.parse_args()
