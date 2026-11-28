@@ -4,6 +4,10 @@ from pathlib import Path
 
 from .algorithms import algorithms
 from .topology_cleanup import topology_cleanup
+from .normals_geometric import clear_custom_normals
+from .normals_proxy import compute_proxy_normals
+
+RAW_NORMAL_ATTRIBUTE = "shell_n2w_normal"
 
 
 def load_parameters(data):
@@ -29,8 +33,6 @@ def displacement(mesh, world, table, inverse_table_rotation, tree, offsets, scal
             if delta.length > values["DISPLACEMENT_MIN_MM"]:
                 vertex.co = vertex.co + inverse_world_rotation @ ((inverse_table_rotation @ delta) / scale_mm)
                 moved += 1
-    if moved and mesh.has_custom_normals:
-        mesh.normals_split_custom_set([(0.0, 0.0, 0.0)] * len(mesh.loops))
     return matched, moved
 
 
@@ -73,14 +75,25 @@ def repair_tjunctions(api, mesh, world, scale_mm):
     return count
 
 
-def shading_normals(api, mesh, world, scale_mm, values):
-    import math
+def shading_normals(mesh, upstream, values):
+    """Generate N2w from the direct upstream input, retaining raw float normals."""
+    normals, evidence = compute_proxy_normals(mesh, upstream,
+        continuity_tolerance_degrees=values["AUTHORED_NORMAL_CONTINUITY_DEGREES"])
+    clear_custom_normals(mesh)
     mesh.shade_smooth()
-    mesh.set_sharp_from_angle(angle=math.radians(values["SHARP_ANGLE_DEG"]))
-    return api["band_normals"](mesh, world, scale_mm)
+    for edge in mesh.edges:
+        edge.use_edge_sharp = False
+    mesh.normals_split_custom_set(normals.tolist())
+    # Blender custom-normal encoding is quantized. The exporter consumes this
+    # float32 corner layer after tessellation instead of decoding that encoding.
+    layer = mesh.attributes.new(RAW_NORMAL_ATTRIBUTE, "FLOAT_VECTOR", "CORNER")
+    layer.data.foreach_set("vector", normals.reshape(-1))
+    evidence["method"] = "N2w"
+    evidence["raw_corner_attribute"] = RAW_NORMAL_ATTRIBUTE
+    return evidence
 
 
-def apply(data, *, capture_correspondence=False):
+def apply(data):
     """Copy evaluated frame-zero parts, correcting the body in object-local space."""
     import bpy
     import numpy as np
@@ -128,9 +141,6 @@ def apply(data, *, capture_correspondence=False):
         world = evaluated.matrix_world.copy()
         results["vertices"] += len(mesh.vertices)
         if "Controller Body" in obj.name:
-            if capture_correspondence:
-                from .normals_correspondence import capture_source_coordinates
-                capture_source_coordinates(mesh)
             matched, moved = displacement(mesh, world, table, inverse_table_rotation, tree, offsets, scale_mm, values)
             results.update(matched=matched, moved=moved)
             if moved:
@@ -148,9 +158,7 @@ def apply(data, *, capture_correspondence=False):
                     if switches.get(name, True):
                         results["steps"][name] = operation()
                         logger(name, results["steps"][name])
-                evaluated.to_mesh_clear()
                 results["steps"]["repair_tjunctions"] = repair_tjunctions(api, mesh, world, scale_mm)
-                results["steps"]["shading_normals"] = shading_normals(api, mesh, world, scale_mm, values)
                 if switches.get("topology_cleanup", True):
                     required = ("TOPOLOGY_MINIMUM_HEIGHT_MM", "TOPOLOGY_MAXIMUM_MOVE_MM")
                     if any(key not in values for key in required):
@@ -159,6 +167,8 @@ def apply(data, *, capture_correspondence=False):
                         "minimum_triangle_height_mm": values[required[0]],
                         "maximum_vertex_move_mm": values[required[1]],
                     })
+                results["steps"]["shading_normals"] = shading_normals(mesh, original, values)
+                evaluated.to_mesh_clear()
         mesh.update()
         copy = bpy.data.objects.new(obj.name + "_v10", mesh)
         scene.collection.objects.link(copy)

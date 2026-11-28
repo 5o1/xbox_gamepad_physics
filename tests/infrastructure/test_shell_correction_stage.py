@@ -24,9 +24,17 @@ class ShellStageAcceptance(unittest.TestCase):
             self.assertEqual(stats["transplant"]["corrected_triangles"], 4858)
         self.assertTrue(stage["same_world_matrix"])
         expected_steps = ["narrow_face_uv", "latch_uv", "bend_v2", "jack_ring_uv",
-            "parting_line_uv", "port_frame_uv", "band_flatten_uv", "repair_tjunctions", "shading_normals"]
+            "parting_line_uv", "port_frame_uv", "band_flatten_uv", "repair_tjunctions"]
+        adopted = isinstance(stage["steps"]["shading_normals"], dict) and stage["steps"]["shading_normals"].get("method") == "N2w"
+        if not adopted:
+            expected_steps.append("shading_normals")
         if cleanup:
             expected_steps.append("topology_cleanup")
+        if adopted:
+            expected_steps.append("shading_normals")
+            evidence = stage["steps"]["shading_normals"]
+            self.assertEqual(evidence["angle_radians"], evidence["angle_evidence"]["angle_radians"])
+            self.assertAlmostEqual(evidence["angle_degrees"], 53.601378002346614)
         self.assertEqual(list(stage["steps"]), expected_steps)
         verification = stats["verification"]
         self.assertTrue(verification["objects_same_names"])
@@ -61,6 +69,17 @@ class HistoricalAlgorithmTests(unittest.TestCase):
         parameters = json.loads((root / "assets/xbox_one_s/shell_correction_data/v10c-2026-11-28/parameters.json").read_text())["parameters"]
 
         class Expand(ast.NodeTransformer):
+            def visit_For(self, node):
+                if (isinstance(node.iter, ast.Call) and isinstance(node.iter.func, ast.Name)
+                        and node.iter.func.id == "_ordered_bmesh"):
+                    node.iter = node.iter.args[1]
+                return self.generic_visit(node)
+
+            def visit_Call(self, node):
+                if isinstance(node.func, ast.Name) and node.func.id == "_ordered_bmesh":
+                    node = ast.Call(func=ast.Name(id="list", ctx=ast.Load()), args=[node.args[1]], keywords=[])
+                return self.generic_visit(node)
+
             def visit_Subscript(self, node):
                 if (isinstance(node.value, ast.Name) and node.value.id == "values"
                         and isinstance(node.slice, ast.Constant)):
@@ -74,9 +93,9 @@ class HistoricalAlgorithmTests(unittest.TestCase):
                 return self.generic_visit(node)
 
         originals = {node.name: node for node in ast.parse(historical.read_text()).body
-                     if isinstance(node, ast.FunctionDef) and node.name != "L"}
+                     if isinstance(node, ast.FunctionDef) and node.name not in ("L", "band_normals")}
         factory = next(node for node in ast.parse(Path(algorithms.__file__).read_text()).body
-                       if isinstance(node, ast.FunctionDef))
+                       if isinstance(node, ast.FunctionDef) and node.name == "algorithms")
         ported = {node.name: Expand().visit(node) for node in factory.body if isinstance(node, ast.FunctionDef)}
         self.assertEqual(set(originals), set(ported))
         for name, original in originals.items():

@@ -4,10 +4,17 @@ from pathlib import Path
 import sys
 
 import bpy
+import numpy as np
 
 # Blender's --python execution does not establish a package import context.
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-from xbox_gamepad_physics.builders.shell_correction.stage import apply
+from xbox_gamepad_physics.builders.shell_correction.stage import apply, RAW_NORMAL_ATTRIBUTE
+from xbox_gamepad_physics.builders.shell_correction.glb import read, primitive_arrays
+from xbox_gamepad_physics.builders.shell_correction.normal_encoding import write_corner_normals
+
+
+def _triangle_key(points):
+    return min(tuple(np.roll(points, -shift, axis=0).reshape(-1)) for shift in range(3))
 
 
 def export_body(mesh, path):
@@ -22,12 +29,46 @@ def export_body(mesh, path):
     for other in scene.objects:
         other.select_set(other == obj)
     bpy.context.view_layer.objects.active = obj
+    raw = None
+    if RAW_NORMAL_ATTRIBUTE in mesh.attributes:
+        graph = bpy.context.evaluated_depsgraph_get()
+        evaluated = obj.evaluated_get(graph)
+        triangles = evaluated.to_mesh(preserve_all_data_layers=True, depsgraph=graph)
+        triangles.calc_loop_triangles()
+        conversion = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], dtype=np.float32)
+        raw = {}
+        for triangle in triangles.loop_triangles:
+            positions = np.asarray([triangles.vertices[triangles.loops[li].vertex_index].co
+                                    for li in triangle.loops], dtype=np.float32) @ conversion.T
+            normals = np.asarray([triangles.attributes[RAW_NORMAL_ATTRIBUTE].data[li].vector
+                                  for li in triangle.loops], dtype=np.float32) @ conversion.T
+            key = _triangle_key(positions)
+            if key in raw:
+                raise ValueError("Ambiguous position triangle while exporting proxy normals")
+            raw[key] = (positions, normals)
+        evaluated.to_mesh_clear()
     bpy.ops.export_scene.gltf(
         filepath=str(path), export_format="GLB", use_selection=True, export_yup=True, export_apply=True,
         export_normals=True, export_tangents=True, export_texcoords=True, export_materials="PLACEHOLDER",
         export_animations=False, export_skins=False, export_morph=False, export_extras=False,
         export_attributes=False)
     bpy.data.objects.remove(obj, do_unlink=True)
+    if raw is not None:
+        document, binary = read(path)
+        attributes, indices = primitive_arrays(document, binary, document["meshes"][0]["primitives"][0])
+        field = []
+        for triangle in indices.reshape(-1, 3):
+            target = attributes["POSITION"][triangle]
+            source_positions, source_normals = raw[_triangle_key(target)]
+            for shift in range(3):
+                if np.array_equal(np.roll(source_positions, -shift, axis=0), target):
+                    field.append(np.roll(source_normals, -shift, axis=0))
+                    break
+            else:
+                raise ValueError("Proxy normal corner correspondence is unavailable")
+        encoded = Path(str(path) + ".raw-normals.glb")
+        write_corner_normals(path, encoded, np.asarray(field, dtype=np.float32))
+        encoded.replace(path)
 
 
 def build(author, data, output):

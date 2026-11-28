@@ -39,7 +39,8 @@ def topology_cleanup(mesh, world, scale_mm, settings):
     work = bm.faces.layers.int.new("cleanup_work_index")
     for index, face in enumerate(bm.faces):
         face[source] = index
-    # Preserve existing analytic/custom loop normals through interpolating edits.
+    # Preserve input corner data through geometry edits; final shading is
+    # generated independently after this cleanup.
     normals = bm.loops.layers.float_vector.new("cleanup_corner_normal")
     for face, polygon in zip(bm.faces, mesh.polygons):
         for loop, loop_index in zip(face.loops, polygon.loop_indices):

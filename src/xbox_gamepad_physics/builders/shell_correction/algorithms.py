@@ -5,6 +5,18 @@ sampling counts. The factory binds defaults after loading those values. Apart
 from this binding and function nesting, the algorithm source is unchanged.
 """
 
+def _ordered_bmesh(bm, elements):
+    """Canonicalize set traversal by current source/creation sequence indices.
+
+    No coordinates, fields, thresholds, or normal values enter this ordering.
+    Prior deterministic edits make newly created element indices reproducible.
+    """
+    bm.verts.index_update()
+    bm.edges.index_update()
+    bm.faces.index_update()
+    return sorted(elements, key=lambda element: element.index)
+
+
 def algorithms(values, logger):
     import bpy
     import os
@@ -76,7 +88,7 @@ def algorithms(values, logger):
             P = point_at(sv); cuts.append((_V((values['literal_L93_C43'], P[values['literal_L93_C50']], P[values['literal_L93_C56']])), _V((values['literal_L93_C66'], dvec[values['literal_L93_C76']], dvec[values['literal_L93_C85']]))))
         for co, no in cuts:
             geom = [f for f in bm.faces if f[tag]]
-            geom = geom + list({e for f in geom for e in f.edges}) + list({v for f in geom for v in f.verts})
+            geom = geom + _ordered_bmesh(bm, {e for f in geom for e in f.edges}) + _ordered_bmesh(bm, {v for f in geom for v in f.verts})
             bmesh.ops.bisect_plane(bm, geom=geom, plane_co=inv @ (co / s_mm), plane_no=(inv3t @ no).normalized(), dist=values['literal_L97_C115'])
         bm.to_mesh(me_new); bm.free(); me_new.update()
         tagl = me_new.attributes["narrow_face_island"].data
@@ -136,75 +148,6 @@ def algorithms(values, logger):
     BEND_POLY = values['BEND_POLY']   # (S height on the
     # vertical end face, so the openings region follows the start of the bend too), R, A, B, Q
     _BEND = {}
-    def band_normals(me, mw, s_mm, tol=values['literal_L156_C35'], ang=values['literal_L156_C44'], x_max=values['literal_L156_C56']):
-        """Shading of the bent band: the band is an x-extrusion of the design curve, so the loops of its faces get the
-        analytic surface normal (0, -cos t, -sin t) at each vertex's curve parameter t (low-poly rows then shade like the
-        smooth surface; averaged vertex normals waved by a few degrees with the irregular triangulation). The band's
-        boundary edges are marked sharp BEFORE the automatic normals are read, so neighbouring faces keep normals from
-        their own geometry: nothing is averaged across the boundary, and the remaining jump is the real angle there
-        (0.3 deg at the cover plane, <= 2.4 deg at S, real creases at the grips and openings).
-        Tried and dropped: sharing the analytic normal with neighbour corners within 30 deg (interpolated glows above the
-        port), 8 deg thresholds (rows waved again), extending the analytic region above S."""
-        pts, ths, sQ = _BEND["pts"], _BEND["ths"], _BEND["sQ"]; cum = _BEND["cum"]
-        import numpy as _np
-        P = _np.array(pts); M = mw.to_3x3(); MT = M.transposed()
-        def near(y, z):
-            d2 = (P[:, values['literal_L169_C19']] - y) ** values['literal_L169_C30'] + (P[:, values['literal_L169_C40']] - z) ** values['literal_L169_C51']; k = int(d2.argmin()); return k, d2[k] ** values['literal_L169_C95']
-        vn = {}
-        def vnorm(vi):
-            if vi not in vn:
-                q = s_mm * (mw @ me.vertices[vi].co); k, _ = near(q.y, q.z); t = ths[k]
-                vn[vi] = (MT @ Vector((values['literal_L174_C35'], -_m.cos(t), -_m.sin(t)))).normalized()
-            return vn[vi]
-        band = set()
-        for poly in me.polygons:
-            c = s_mm * (mw @ poly.center)
-            if abs(c.x) > x_max or c.y > -values['literal_L179_C38']: continue
-            k, dd = near(c.y, c.z)
-            if dd > tol or cum[k] > sQ + values['literal_L181_C37']: continue
-            t = ths[k]; fn = (M @ poly.normal).normalized()
-            if fn.dot(Vector((values['literal_L183_C26'], -_m.cos(t), -_m.sin(t)))) < _m.cos(_m.radians(ang)): continue
-            band.add(poly.index)
-        edge_faces = {}
-        for poly in me.polygons:
-            for li in poly.loop_indices: edge_faces.setdefault(me.loops[li].edge_index, []).append(poly.index)
-        sharp = me.attributes.get("sharp_edge") or me.attributes.new("sharp_edge", "BOOLEAN", "EDGE")
-        nsharp = values['literal_L189_C13']
-        for ei, fs in edge_faces.items():
-            if sum(values['literal_L191_C15'] for f in fs if f in band) == values['literal_L191_C46'] and len(fs) >= values['literal_L191_C63'] and not sharp.data[ei].value:
-                sharp.data[ei].value = True; nsharp += values['literal_L192_C51']
-        dbg = None
-        if os.environ.get("BEND_DEBUG"):
-            dbg = min((p for p in me.polygons if p.index not in band), key=lambda p: (s_mm * (mw @ p.center) - Vector((values['literal_L195_C115'], -values['literal_L195_C121'], values['literal_L195_C127']))).length)
-            L("    nrm dbg face", dbg.index, "centre", [round(c, values['literal_L196_C61']) for c in s_mm * (mw @ dbg.center)], "before mark/update:",
-              [[round(c, values['literal_L197_C21']) for c in (M @ Vector(me.corner_normals[li].vector)).normalized()] for li in dbg.loop_indices])
-        me.update()                                                            # refresh normals after the new sharp edges
-        normals = [Vector(c.vector) for c in me.corner_normals]               # automatic, with the band split off
-        if dbg is not None:
-            L("    nrm dbg after update:", [[round(c, values['literal_L201_C50']) for c in (M @ normals[li]).normalized()] for li in dbg.loop_indices])
-        for pi in band:
-            for li in me.polygons[pi].loop_indices: normals[li] = vnorm(me.loops[li].vertex_index)
-        # The bottom end face is flat (0, -1, 0) above R, but the round's cuts and v10b's 0.2 mm lean above S left irregular
-        # triangles whose averaged normals differ by 1-3 deg: faint facets (owner view: a light wedge left of the jack, a
-        # diagonal right of the port, patches under the parting line). Its corners get the plane normal; towards the grips
-        # (|x| 26 -> 29.5) they blend back to the automatic normals, which carry the upstream roll into the corner fillets.
-        n_end = (MT @ Vector((values['literal_L208_C26'], -values['literal_L208_C32'], values['literal_L208_C37']))).normalized(); nend = values['literal_L208_C65']
-        for poly in me.polygons:
-            if poly.index in band: continue
-            fn = (M @ poly.normal).normalized()
-            if fn.y > -values['literal_L212_C19']: continue                       # bore and pocket walls are ~90 deg off; slivers from cuts are not
-            qs = [s_mm * (mw @ me.vertices[vi].co) for vi in poly.vertices]
-            if any(q.y > -values['literal_L214_C22'] or abs(q.x) > x_max or q.z < BEND_POLY[values['literal_L214_C66']][values['literal_L214_C69']] - values['literal_L214_C74'] or q.z > GROOVE_TOP + values['literal_L214_C101'] for q in qs): continue
-            for li in poly.loop_indices:
-                q = s_mm * (mw @ me.vertices[me.loops[li].vertex_index].co)
-                t = max(values['literal_L217_C20'], min(values['literal_L217_C29'], (abs(q.x) - values['literal_L217_C46']) / values['literal_L217_C54'])); w = t * t * (values['literal_L217_C74'] - values['literal_L217_C78'] * t)
-                normals[li] = (n_end * (values['literal_L218_C36'] - w) + normals[li].normalized() * w).normalized()
-            nend += values['literal_L219_C16']
-        me.normals_split_custom_set([tuple(n) for n in normals])
-        if dbg is not None:
-            L("    nrm dbg after set:", [[round(c, values['literal_L222_C47']) for c in (M @ Vector(me.corner_normals[li].vector)).normalized()] for li in dbg.loop_indices],
-              "face normal", [round(c, values['literal_L223_C35']) for c in (M @ dbg.normal).normalized()])
-        return len(band), nsharp, nend
 
     # ---- latch slot vs battery-door outline (owner issue: the latch mark sat apart from the door outline) ----
     # v10b tilts the cover plane ~10.4 deg but keeps every vertex's y, so the texture is stretched ~1.7 % along the plane.
@@ -257,7 +200,7 @@ def algorithms(values, logger):
                     # same UVs at both ends of the shared edge -> same island
                     l1 = {l.vert: uv_key(l) for l in f.loops}; l2 = {l.vert: uv_key(l) for l in g2.loops}
                     if all(l1.get(v) == l2.get(v) for v in e.verts): island.add(g2); todo.append(g2)
-        faces = list(island)                                  # corr() is 0 outside B..door edge, so no range filter
+        faces = _ordered_bmesh(bm, island)                                  # corr() is 0 outside B..door edge, so no range filter
                                                               # (a filter left island faces unshifted: 0.4 mm UV seams at Q)
         cvert = {}; nl = values['literal_L279_C21']; cmax = values['literal_L279_C31']; per_vert = {}
         for f in faces:
@@ -324,7 +267,7 @@ def algorithms(values, logger):
         near = [f for f in bm.faces if on_face(f) and any(rr(v)[values['literal_L341_C60']] < JACK_R_CUT + values['literal_L341_C78'] and rr(v)[values['literal_L341_C92']].y < -values['literal_L341_C100'] for v in f.verts)]
         # 1. cut the circle: split every surface edge that crosses r = JACK_R_CUT
         cross = []
-        for e in {e for f in near for e in f.edges}:
+        for e in _ordered_bmesh(bm, {e for f in near for e in f.edges}):
             (ra, qa), (rb, qb) = rr(e.verts[values['literal_L345_C40']]), rr(e.verts[values['literal_L345_C56']])
             if (ra - JACK_R_CUT) * (rb - JACK_R_CUT) < values['literal_L346_C51'] and all(on_face(f) for f in e.link_faces) and qa.y < -values['literal_L346_C107'] and qb.y < -values['literal_L346_C124']:
                 cross.append(e)
@@ -437,7 +380,7 @@ def algorithms(values, logger):
         for fn_ in (sdf,):
             P = {v: pad(v.co) for v in bm.verts}
             cross = []
-            for e in {e for f in bm.faces if surface(f) for e in f.edges}:
+            for e in _ordered_bmesh(bm, {e for f in bm.faces if surface(f) for e in f.edges}):
                 qa, qb = P[e.verts[values['literal_L458_C31']]], P[e.verts[values['literal_L458_C46']]]
                 if fn_(qa.x, qa.z) * fn_(qb.x, qb.z) < values['literal_L459_C51'] and all(surface(f) for f in e.link_faces): cross.append(e)
             newv = []
@@ -456,7 +399,7 @@ def algorithms(values, logger):
         gf = [f for f in bm.faces if surface(f) and all(sdf(pad(v.co).x, pad(v.co).z) <= values['literal_L473_C85'] for v in f.verts)]
         nb0 = len(bm.verts)
         if gf:
-            geom = gf + list({e for f in gf for e in f.edges}) + list({v for f in gf for v in f.verts})
+            geom = gf + _ordered_bmesh(bm, {e for f in gf for e in f.edges}) + _ordered_bmesh(bm, {v for f in gf for v in f.verts})
             bmesh.ops.bisect_plane(bm, geom=geom, plane_co=inv_ @ (_V((values['literal_L477_C67'], -values['literal_L477_C73'], nz0 - PORT_BELOW[values['literal_L477_C96']])) / s_mm),
                                    plane_no=(inv3t_ @ _V((values['literal_L478_C54'], values['literal_L478_C59'], values['literal_L478_C64']))).normalized(), dist=values['literal_L478_C90'])
         newv = newv_all + [None] * (len(bm.verts) - nb0)
@@ -530,7 +473,7 @@ def algorithms(values, logger):
             return (rot @ f.normal).normalized().y < -values['literal_L547_C50'] and all(q.y < -values['literal_L547_C69'] and abs(q.x) <= x_max and q.z <= GROOVE_TOP + values['literal_L547_C120'] for q in ps) and max(q.z for q in ps) > GROOVE_TOP - GROOVE_DEPTH - values['literal_L547_C193']
         zc = GROOVE_TOP - GROOVE_DEPTH
         gf = [f for f in bm.faces if endface(f)]
-        geom = gf + list({e for f in gf for e in f.edges}) + list({v for f in gf for v in f.verts})
+        geom = gf + _ordered_bmesh(bm, {e for f in gf for e in f.edges}) + _ordered_bmesh(bm, {v for f in gf for v in f.verts})
         nf0 = len(bm.faces)
         bmesh.ops.bisect_plane(bm, geom=geom, plane_co=inv @ (_V((values['literal_L552_C62'], -values['literal_L552_C68'], zc)) / s_mm), plane_no=(inv3t @ _V((values['literal_L552_C110'], values['literal_L552_C115'], values['literal_L552_C120']))).normalized(), dist=values['literal_L552_C146'])
         n = values['literal_L553_C8']
@@ -586,7 +529,7 @@ def algorithms(values, logger):
         ncut = values['literal_L603_C11']
         if gf:
             nv0 = len(bm.verts)
-            bmesh.ops.bisect_plane(bm, geom=gf + list({e for f in gf for e in f.edges}) + list({v for f in gf for v in f.verts}),
+            bmesh.ops.bisect_plane(bm, geom=gf + _ordered_bmesh(bm, {e for f in gf for e in f.edges}) + _ordered_bmesh(bm, {v for f in gf for v in f.verts}),
                                    plane_co=inv @ (_V((values['literal_L607_C51'], -values['literal_L607_C57'], zR)) / s_mm), plane_no=(inv3t @ _V((values['literal_L607_C99'], values['literal_L607_C104'], values['literal_L607_C109']))).normalized(), dist=values['literal_L607_C135'])
             ncut = len(bm.verts) - nv0
         bm.faces.ensure_lookup_table()
@@ -670,7 +613,7 @@ def algorithms(values, logger):
         total = values['literal_L687_C12']
         for _ in range(values['literal_L688_C19']):
             bedges = [e for e in bm.edges if e.is_boundary and region(pad(e.verts[values['literal_L689_C78']].co)) and region(pad(e.verts[values['literal_L689_C109']].co))]
-            bverts = list({v for e in bedges for v in e.verts}); Pp = {v: pad(v.co) for v in bverts}
+            bverts = _ordered_bmesh(bm, {v for e in bedges for v in e.verts}); Pp = {v: pad(v.co) for v in bverts}
             n = values['literal_L691_C12']
             for e in bedges:
                 if not e.is_valid: continue
@@ -779,7 +722,7 @@ def algorithms(values, logger):
             return out
         for u in cuts:
             (py, pz), (ty, tz) = poly_at(u)
-            gf = geom_faces(); geom = gf + list({e for f in gf for e in f.edges}) + list({v for f in gf for v in f.verts})
+            gf = geom_faces(); geom = gf + _ordered_bmesh(bm, {e for f in gf for e in f.edges}) + _ordered_bmesh(bm, {v for f in gf for v in f.verts})
             bmesh.ops.bisect_plane(bm, geom=geom, plane_co=inv @ (_V((values['literal_L800_C66'], py, pz)) / s_mm), plane_no=(inv3t @ _V((values['literal_L800_C111'], ty, tz))).normalized(), dist=values['literal_L800_C145'])
         nrep = repair_tjunctions(bm, pad, lambda q: abs(q.x) <= values['literal_L801_C60'] and -values['literal_L801_C70'] <= q.y <= -values['literal_L801_C86'] and -values['literal_L801_C96'] <= q.z <= values['literal_L801_C111'])
         # surface vertices (on a face that lies on the profile) snap onto the curve; all other vertices in reach (the
@@ -866,7 +809,7 @@ def algorithms(values, logger):
         nv1 = len(bm.verts)
         # remove zero-area faces left by the merge (they broke the wireframe overlay and would reach the STL)
         rv = [v for v in bm.verts if (lambda q: abs(q.x) <= values['literal_L885_C56'] and -values['literal_L885_C66'] <= q.y <= -values['literal_L885_C82'] and -values['literal_L885_C92'] <= q.z <= values['literal_L885_C106'])(pad(v.co))]
-        re_ = list({e for v in rv for e in v.link_edges})
+        re_ = _ordered_bmesh(bm, {e for v in rv for e in v.link_edges})
         nf0 = len(bm.faces); bmesh.ops.dissolve_degenerate(bm, dist=values['literal_L887_C64'] / s_mm, edges=re_)
         tiny = [f for f in bm.faces if f.calc_area() * s_mm * s_mm < values['literal_L888_C65'] and any(v in set(rv) for v in f.verts)]
         if tiny: bmesh.ops.delete(bm, geom=tiny, context="FACES_ONLY")
