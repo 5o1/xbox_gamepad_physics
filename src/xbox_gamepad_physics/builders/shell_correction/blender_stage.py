@@ -8,19 +8,23 @@ import numpy as np
 
 # Blender's --python execution does not establish a package import context.
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-from xbox_gamepad_physics.builders.shell_correction.stage import apply, RAW_NORMAL_ATTRIBUTE
+from xbox_gamepad_physics.builders.shell_correction.stage import apply
 from xbox_gamepad_physics.builders.shell_correction.glb import read, primitive_arrays
-from xbox_gamepad_physics.builders.shell_correction.normal_encoding import write_corner_normals
 
 
-def _triangle_key(points):
-    return min(tuple(np.roll(points, -shift, axis=0).reshape(-1)) for shift in range(3))
-
-
-def export_body(mesh, path):
+def export_body(mesh, path, provenance_path=None):
     scene = bpy.context.scene
     obj = bpy.data.objects.new("Controller Body_XBox Gamepad by Batony Robson_0_export", mesh.copy())
     scene.collection.objects.link(obj)
+    if provenance_path is not None:
+        # Producer metadata preserves the original polygon normal domain through
+        # triangulation. These attributes are never exported into the GLB.
+        provenance = obj.data.attributes.new("correction_original_loop", "INT", "CORNER")
+        provenance.data.foreach_set("value", np.arange(len(obj.data.loops), dtype=np.int32))
+        polygon_points = np.asarray([obj.data.vertices[loop.vertex_index].co[:]
+                                     for loop in obj.data.loops], dtype=np.float32)
+        polygon_points = polygon_points[:, [0, 2, 1]] * np.asarray([1, 1, -1], dtype=np.float32)
+        offsets = np.asarray([poly.loop_start for poly in obj.data.polygons] + [len(obj.data.loops)])
     triangulate = obj.modifiers.new("tri", "TRIANGULATE")
     triangulate.quad_method = "FIXED"
     triangulate.ngon_method = "BEAUTY"
@@ -29,46 +33,35 @@ def export_body(mesh, path):
     for other in scene.objects:
         other.select_set(other == obj)
     bpy.context.view_layer.objects.active = obj
-    raw = None
-    if RAW_NORMAL_ATTRIBUTE in mesh.attributes:
-        graph = bpy.context.evaluated_depsgraph_get()
-        evaluated = obj.evaluated_get(graph)
-        triangles = evaluated.to_mesh(preserve_all_data_layers=True, depsgraph=graph)
-        triangles.calc_loop_triangles()
-        conversion = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], dtype=np.float32)
-        raw = {}
-        for triangle in triangles.loop_triangles:
-            positions = np.asarray([triangles.vertices[triangles.loops[li].vertex_index].co
-                                    for li in triangle.loops], dtype=np.float32) @ conversion.T
-            normals = np.asarray([triangles.attributes[RAW_NORMAL_ATTRIBUTE].data[li].vector
-                                  for li in triangle.loops], dtype=np.float32) @ conversion.T
-            key = _triangle_key(positions)
-            if key in raw:
-                raise ValueError("Ambiguous position triangle while exporting proxy normals")
-            raw[key] = (positions, normals)
+    if provenance_path is not None:
+        evaluated = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        triangulated = evaluated.to_mesh(preserve_all_data_layers=True,
+                                        depsgraph=bpy.context.evaluated_depsgraph_get())
+        original = triangulated.attributes["correction_original_loop"]
+        mapping = np.asarray([[original.data[loop].value for loop in poly.loop_indices]
+                              for poly in triangulated.polygons], dtype=np.int64)
         evaluated.to_mesh_clear()
     bpy.ops.export_scene.gltf(
         filepath=str(path), export_format="GLB", use_selection=True, export_yup=True, export_apply=True,
         export_normals=True, export_tangents=True, export_texcoords=True, export_materials="PLACEHOLDER",
         export_animations=False, export_skins=False, export_morph=False, export_extras=False,
         export_attributes=False)
-    bpy.data.objects.remove(obj, do_unlink=True)
-    if raw is not None:
+    if provenance_path is not None:
         document, binary = read(path)
-        attributes, indices = primitive_arrays(document, binary, document["meshes"][0]["primitives"][0])
-        field = []
-        for triangle in indices.reshape(-1, 3):
-            target = attributes["POSITION"][triangle]
-            source_positions, source_normals = raw[_triangle_key(target)]
-            for shift in range(3):
-                if np.array_equal(np.roll(source_positions, -shift, axis=0), target):
-                    field.append(np.roll(source_normals, -shift, axis=0))
-                    break
-            else:
-                raise ValueError("Proxy normal corner correspondence is unavailable")
-        encoded = Path(str(path) + ".raw-normals.glb")
-        write_corner_normals(path, encoded, np.asarray(field, dtype=np.float32))
-        encoded.replace(path)
+        arrays, indices = primitive_arrays(document, binary, document["meshes"][0]["primitives"][0])
+        lookup = {}
+        for triangle in mapping:
+            for rotation in range(3):
+                corners = np.roll(triangle, -rotation)
+                key = tuple(polygon_points[corners].reshape(-1))
+                if key in lookup:
+                    raise ValueError("Ambiguous producer triangle provenance")
+                lookup[key] = corners
+        ordered = np.asarray([lookup[tuple(triangle.reshape(-1))]
+                              for triangle in arrays["POSITION"][indices.reshape(-1, 3)]])
+        np.savez(provenance_path, polygon_corner_positions=polygon_points,
+                 polygon_offsets=offsets, triangle_corner_to_polygon_corner=ordered)
+    bpy.data.objects.remove(obj, do_unlink=True)
 
 
 def build(author, data, output):
@@ -84,7 +77,7 @@ def build(author, data, output):
                  faces_corrected=len(body1.data.polygons),
                  same_world_matrix=all(abs(a - b) < 1e-9 for r0, r1 in zip(body0.matrix_world, body1.matrix_world)
                                        for a, b in zip(r0, r1)))
-    export_body(body1.data, output / "body_corrected.glb")
+    export_body(body1.data, output / "body_corrected.glb", output / "body_polygons.npz")
     mesh = body0.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh().copy()
     export_body(mesh, output / "body_upstream_roundtrip.glb")
     (output / "stage.json").write_text(json.dumps(stats, indent=2) + "\n", encoding="utf-8")

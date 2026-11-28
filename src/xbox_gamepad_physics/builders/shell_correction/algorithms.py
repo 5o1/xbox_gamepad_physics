@@ -2,7 +2,8 @@
 
 Numeric values are loaded from the correction data, including tolerances and
 sampling counts. The factory binds defaults after loading those values. Apart
-from this binding and function nesting, the algorithm source is unchanged.
+from this binding and function nesting, only unordered BMesh traversals are
+canonicalized by element index (ruling C3-final-2).
 """
 
 def _ordered_bmesh(bm, elements):
@@ -148,6 +149,77 @@ def algorithms(values, logger):
     BEND_POLY = values['BEND_POLY']   # (S height on the
     # vertical end face, so the openings region follows the start of the bend too), R, A, B, Q
     _BEND = {}
+    def band_normals(me, mw, s_mm, tol=values['literal_L156_C35'], ang=values['literal_L156_C44'], x_max=values['literal_L156_C56']):
+        """Compatibility-only N0 field; final NumPy N2w overwrites these values.
+
+        Historical description follows. Shading of the bent band: the band is an x-extrusion of the design curve, so the loops of its faces get the
+        analytic surface normal (0, -cos t, -sin t) at each vertex's curve parameter t (low-poly rows then shade like the
+        smooth surface; averaged vertex normals waved by a few degrees with the irregular triangulation). The band's
+        boundary edges are marked sharp BEFORE the automatic normals are read, so neighbouring faces keep normals from
+        their own geometry: nothing is averaged across the boundary, and the remaining jump is the real angle there
+        (0.3 deg at the cover plane, <= 2.4 deg at S, real creases at the grips and openings).
+        Tried and dropped: sharing the analytic normal with neighbour corners within 30 deg (interpolated glows above the
+        port), 8 deg thresholds (rows waved again), extending the analytic region above S."""
+        pts, ths, sQ = _BEND["pts"], _BEND["ths"], _BEND["sQ"]; cum = _BEND["cum"]
+        import numpy as _np
+        P = _np.array(pts); M = mw.to_3x3(); MT = M.transposed()
+        def near(y, z):
+            d2 = (P[:, values['literal_L169_C19']] - y) ** values['literal_L169_C30'] + (P[:, values['literal_L169_C40']] - z) ** values['literal_L169_C51']; k = int(d2.argmin()); return k, d2[k] ** values['literal_L169_C95']
+        vn = {}
+        def vnorm(vi):
+            if vi not in vn:
+                q = s_mm * (mw @ me.vertices[vi].co); k, _ = near(q.y, q.z); t = ths[k]
+                vn[vi] = (MT @ Vector((values['literal_L174_C35'], -_m.cos(t), -_m.sin(t)))).normalized()
+            return vn[vi]
+        band = set()
+        for poly in me.polygons:
+            c = s_mm * (mw @ poly.center)
+            if abs(c.x) > x_max or c.y > -values['literal_L179_C38']: continue
+            k, dd = near(c.y, c.z)
+            if dd > tol or cum[k] > sQ + values['literal_L181_C37']: continue
+            t = ths[k]; fn = (M @ poly.normal).normalized()
+            if fn.dot(Vector((values['literal_L183_C26'], -_m.cos(t), -_m.sin(t)))) < _m.cos(_m.radians(ang)): continue
+            band.add(poly.index)
+        edge_faces = {}
+        for poly in me.polygons:
+            for li in poly.loop_indices: edge_faces.setdefault(me.loops[li].edge_index, []).append(poly.index)
+        sharp = me.attributes.get("sharp_edge") or me.attributes.new("sharp_edge", "BOOLEAN", "EDGE")
+        nsharp = values['literal_L189_C13']
+        for ei, fs in edge_faces.items():
+            if sum(values['literal_L191_C15'] for f in fs if f in band) == values['literal_L191_C46'] and len(fs) >= values['literal_L191_C63'] and not sharp.data[ei].value:
+                sharp.data[ei].value = True; nsharp += values['literal_L192_C51']
+        dbg = None
+        if os.environ.get("BEND_DEBUG"):
+            dbg = min((p for p in me.polygons if p.index not in band), key=lambda p: (s_mm * (mw @ p.center) - Vector((values['literal_L195_C115'], -values['literal_L195_C121'], values['literal_L195_C127']))).length)
+            L("    nrm dbg face", dbg.index, "centre", [round(c, values['literal_L196_C61']) for c in s_mm * (mw @ dbg.center)], "before mark/update:",
+              [[round(c, values['literal_L197_C21']) for c in (M @ Vector(me.corner_normals[li].vector)).normalized()] for li in dbg.loop_indices])
+        me.update()                                                            # refresh normals after the new sharp edges
+        normals = [Vector(c.vector) for c in me.corner_normals]               # automatic, with the band split off
+        if dbg is not None:
+            L("    nrm dbg after update:", [[round(c, values['literal_L201_C50']) for c in (M @ normals[li]).normalized()] for li in dbg.loop_indices])
+        for pi in band:
+            for li in me.polygons[pi].loop_indices: normals[li] = vnorm(me.loops[li].vertex_index)
+        # The bottom end face is flat (0, -1, 0) above R, but the round's cuts and v10b's 0.2 mm lean above S left irregular
+        # triangles whose averaged normals differ by 1-3 deg: faint facets (owner view: a light wedge left of the jack, a
+        # diagonal right of the port, patches under the parting line). Its corners get the plane normal; towards the grips
+        # (|x| 26 -> 29.5) they blend back to the automatic normals, which carry the upstream roll into the corner fillets.
+        n_end = (MT @ Vector((values['literal_L208_C26'], -values['literal_L208_C32'], values['literal_L208_C37']))).normalized(); nend = values['literal_L208_C65']
+        for poly in me.polygons:
+            if poly.index in band: continue
+            fn = (M @ poly.normal).normalized()
+            if fn.y > -values['literal_L212_C19']: continue                       # bore and pocket walls are ~90 deg off; slivers from cuts are not
+            qs = [s_mm * (mw @ me.vertices[vi].co) for vi in poly.vertices]
+            if any(q.y > -values['literal_L214_C22'] or abs(q.x) > x_max or q.z < BEND_POLY[values['literal_L214_C66']][values['literal_L214_C69']] - values['literal_L214_C74'] or q.z > GROOVE_TOP + values['literal_L214_C101'] for q in qs): continue
+            for li in poly.loop_indices:
+                q = s_mm * (mw @ me.vertices[me.loops[li].vertex_index].co)
+                t = max(values['literal_L217_C20'], min(values['literal_L217_C29'], (abs(q.x) - values['literal_L217_C46']) / values['literal_L217_C54'])); w = t * t * (values['literal_L217_C74'] - values['literal_L217_C78'] * t)
+                normals[li] = (n_end * (values['literal_L218_C36'] - w) + normals[li].normalized() * w).normalized()
+            nend += values['literal_L219_C16']
+        me.normals_split_custom_set([tuple(n) for n in normals])
+        if dbg is not None:
+            L("    nrm dbg after set:", [[round(c, values['literal_L222_C47']) for c in (M @ Vector(me.corner_normals[li].vector)).normalized()] for li in dbg.loop_indices],
+              "face normal", [round(c, values['literal_L223_C35']) for c in (M @ dbg.normal).normalized()])
+        return len(band), nsharp, nend
 
     # ---- latch slot vs battery-door outline (owner issue: the latch mark sat apart from the door outline) ----
     # v10b tilts the cover plane ~10.4 deg but keeps every vertex's y, so the texture is stretched ~1.7 % along the plane.

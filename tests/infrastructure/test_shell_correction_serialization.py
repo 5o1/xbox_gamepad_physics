@@ -1,4 +1,8 @@
-"""Historical d7 byte-reproduction gate; run only on the compute node."""
+"""Historical serialization evidence and exact post-normal byte protection.
+
+Run only on the compute node. Historical source/hash comparisons are evidence,
+not build-time gates and not the C3-final-2 geometry reference.
+"""
 from __future__ import annotations
 
 import argparse
@@ -6,6 +10,139 @@ import hashlib
 import json
 from pathlib import Path
 import struct
+import unittest
+
+
+def accessor_component_spans(document, index):
+    """Exact component bytes, excluding byteStride padding and interleaved peers."""
+    accessor = document["accessors"][index]
+    view = document["bufferViews"][accessor["bufferView"]]
+    sizes = {5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4}
+    widths = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
+    width = widths[accessor["type"]] * sizes[accessor["componentType"]]
+    stride = view.get("byteStride", width)
+    offset = view.get("byteOffset", 0) + accessor.get("byteOffset", 0)
+    if stride == width:
+        return [(offset, offset + width * accessor["count"])]
+    return [(offset + row * stride, offset + row * stride + width) for row in range(accessor["count"])]
+
+
+def _body_index(document):
+    return next(index for index, mesh in enumerate(document["meshes"])
+                if mesh["name"].startswith("Controller Body"))
+
+
+def protected_binary_bytes(before_document, before, after):
+    """Protect all old bytes except body NORMAL/TANGENT/INDEX component ranges.
+
+    Existing POSITION/UV components and any components shared with another
+    consumer stay protected even when a malformed accessor aliases a permitted
+    range. Appended bytes are outside the old-prefix protection domain.
+    """
+    import numpy as np
+    body_index = _body_index(before_document)
+    primitive = before_document["meshes"][body_index]["primitives"][0]
+    permitted = {name: primitive["attributes"][name] for name in ("NORMAL", "TANGENT")
+                 if name in primitive["attributes"]}
+    permitted["INDEX"] = primitive["indices"]
+    mask = np.zeros(len(before), dtype=bool)
+    ranges = {}
+    for name, accessor in permitted.items():
+        ranges[name] = accessor_component_spans(before_document, accessor)
+        for start, end in ranges[name]:
+            mask[start:end] = True
+    protected_accessors = set()
+    for mesh_index, mesh in enumerate(before_document["meshes"]):
+        for member in mesh["primitives"]:
+            if mesh_index != body_index:
+                protected_accessors.update(member["attributes"].values())
+                protected_accessors.add(member["indices"])
+            else:
+                protected_accessors.update(value for name, value in member["attributes"].items()
+                                           if name not in ("NORMAL", "TANGENT"))
+    for animation in before_document.get("animations", []):
+        for sampler in animation.get("samplers", []):
+            protected_accessors.update((sampler["input"], sampler["output"]))
+    for skin in before_document.get("skins", []):
+        if "inverseBindMatrices" in skin:
+            protected_accessors.add(skin["inverseBindMatrices"])
+    for index in protected_accessors:
+        for start, end in accessor_component_spans(before_document, index):
+            mask[start:end] = False
+    for image in before_document.get("images", []):
+        if "bufferView" in image:
+            view = before_document["bufferViews"][image["bufferView"]]
+            start = view.get("byteOffset", 0)
+            mask[start:start + view["byteLength"]] = False
+    if len(after) < len(before):
+        return {"passed": False, "reason": "Output removed old BIN bytes", "baseline_BIN_bytes": len(before),
+                "output_BIN_bytes": len(after), "whole_existing_BIN_prefix_identical": False}
+    changes = np.frombuffer(before, dtype=np.uint8) != np.frombuffer(after, dtype=np.uint8, count=len(before))
+    violations = np.flatnonzero(changes & ~mask)
+    return {"passed": not len(violations), "baseline_BIN_bytes": len(before), "output_BIN_bytes": len(after),
+            "allowed_body_component_ranges_half_open": {key: [list(span) for span in spans] for key, spans in ranges.items()},
+            "allowed_existing_bytes_after_shared_consumer_protection": int(mask.sum()),
+            "protected_existing_bytes": int((~mask).sum()), "changed_existing_bytes": int(changes.sum()),
+            "changed_allowed_existing_bytes": int((changes & mask).sum()),
+            "changed_protected_existing_bytes": len(violations),
+            "first_protected_difference_BIN_offset": int(violations[0]) if len(violations) else None,
+            "whole_existing_BIN_prefix_identical": bool(not changes.any()),
+            "definition": "Existing bytes protected except current body NORMAL/TANGENT/INDEX components; POSITION/UV and all shared non-body consumers override permission; stride padding is protected"}
+
+
+def postprocess_serialization_identity(baseline, output):
+    """Normal postprocess permits body refs/appended layouts, not other JSON/data."""
+    import copy
+    from xbox_gamepad_physics.builders.shell_correction.glb import read
+    before, source = read(baseline)
+    after, target = read(output)
+    a, b = copy.deepcopy(before), copy.deepcopy(after)
+    for document in (a, b):
+        primitive = document["meshes"][_body_index(document)]["primitives"][0]
+        primitive["attributes"] = {key: "*" for key in primitive["attributes"] if key not in ("NORMAL", "TANGENT")}
+        primitive["indices"] = "*"
+        document["buffers"][0]["byteLength"] = "*"
+    b["accessors"] = b["accessors"][:len(a["accessors"])]
+    b["bufferViews"] = b["bufferViews"][:len(a["bufferViews"])]
+    binary = protected_binary_bytes(before, source, target)
+    return {"passed": a == b and binary["passed"],
+            "JSON_identical_except_body_refs_appended_layouts_and_buffer_length": a == b,
+            "first_disallowed_JSON_difference": first_json_difference(a, b),
+            "existing_accessor_records_identical": before["accessors"] == after["accessors"][:len(before["accessors"])],
+            "existing_buffer_view_records_identical": before["bufferViews"] == after["bufferViews"][:len(before["bufferViews"])],
+            "BIN_protection": binary,
+            "header_policy": "GLB total/chunk lengths and JSON serialization bytes may change with appended records; other decoded JSON remains identical"}
+
+
+class ProtectedBinaryPolicyTests(unittest.TestCase):
+    def test_interleaved_normal_is_allowed_but_position_uv_and_padding_are_protected(self):
+        document = {"meshes": [{"name": "Controller Body_fixture", "primitives": [{
+            "attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2}, "indices": 3}]}],
+            "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": 96, "byteStride": 32},
+                            {"buffer": 0, "byteOffset": 96, "byteLength": 6}],
+            "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3", "byteOffset": 0},
+                          {"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3", "byteOffset": 12},
+                          {"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC2", "byteOffset": 24},
+                          {"bufferView": 1, "componentType": 5123, "count": 3, "type": "SCALAR"}]}
+        source = bytes(104)
+        for offset, allowed in ((0, False), (12, True), (24, False), (44, True), (96, True), (102, False)):
+            with self.subTest(offset=offset):
+                target = bytearray(source)
+                target[offset] = 1
+                result = protected_binary_bytes(document, source, target)
+                self.assertEqual(result["passed"], allowed)
+                self.assertFalse(result["whole_existing_BIN_prefix_identical"])
+
+    def test_a_shared_other_mesh_normal_is_not_mutable(self):
+        document = {"meshes": [
+            {"name": "Controller Body_fixture", "primitives": [{"attributes": {"NORMAL": 0}, "indices": 1}]},
+            {"name": "Other part", "primitives": [{"attributes": {"NORMAL": 0}, "indices": 1}]}],
+            "bufferViews": [{"buffer": 0, "byteLength": 12}, {"buffer": 0, "byteOffset": 12, "byteLength": 2}],
+            "accessors": [{"bufferView": 0, "componentType": 5126, "count": 1, "type": "VEC3"},
+                          {"bufferView": 1, "componentType": 5123, "count": 1, "type": "SCALAR"}]}
+        source, target = bytes(16), bytearray(16)
+        target[0] = 1
+        self.assertFalse(protected_binary_bytes(document, source, target)["passed"])
 
 
 def _git_blob(path):

@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "resource": "corrected_source",
+  "version": "2026-11-29-97efd4b6",
+  "created": "2026-11-29",
+  "generator": {
+    "path": "scripts/build_shell_correction.py",
+    "git_commit": null
+  },
+  "tools": {
+    "blender": "4.5.9 LTS",
+    "gltf_addon": "4.5.51",
+    "numpy": "2.2.6"
+  },
+  "upstream": {
+    "source": "upstream",
+    "shell_correction_data": "2026-11-29-49bb9ab4"
+  },
+  "files": {
+    "build.log": "bcf3aa9ddf4b7ccc299790cd8bbd2d9792532822587505b17c5f848e02b00ff8",
+    "stats.json": "4b904d3c19c932e07845958cbac9166c08c5e41c0d09927643c18ef4f3c0f222",
+    "verify.log": "51a47f25af0adc7f51b93a900683cade711496531c25aa93549f9f26e733995c",
+    "xbox_one_s_controllergamepad_animated.corrected.glb": "63b6731322621a4e5e9f0e9a6b3b4c731d84cbd0faead8691ae323917ae3258b"
+  },
+  "notes": "Only the Controller Body primitive is replaced. Deterministic NumPy N2w normals follow the historical geometry export. Tangents are transported to the new normal plane with author-convention handedness. UV patches are temporary, independently switchable defaults. Geometry export is not contact validation."
+}
