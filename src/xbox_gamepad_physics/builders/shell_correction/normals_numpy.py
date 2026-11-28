@@ -152,13 +152,13 @@ def derive_smoothing_angle(positions, normals, triangles, continuity_tolerance_d
 
 def compute_corner_normals(upstream_positions, upstream_normals, upstream_triangles,
                            positions, triangles, *, polygon_provenance=None,
-                           continuity_tolerance_degrees=0.01, method="N2w"):
+                           continuity_tolerance_degrees=0.01, method="N2t"):
     """Return normals in exported triangle/corner order, without changing inputs.
 
     Optional provenance keys: polygon_corner_positions (K,3), polygon_offsets
     (F+1,), triangle_corner_to_polygon_corner (T,3), all in exported local basis.
-    N2t explicitly ignores polygon provenance and uses exact float64 triangle
-    geometry/angles. N2w retains its polygon arithmetic and triangle fallback.
+    The N2t default explicitly ignores polygon provenance and uses exact float64
+    triangle geometry/angles. N2w is retained as an explicit comparison method.
     """
     if method not in ("N2w", "N2t"):
         raise ValueError("Normal method must be N2w or N2t")
@@ -322,12 +322,13 @@ def transport_tangents(normals, tangents):
 
 
 def export_normals(source_glb, upstream_glb, output_glb, *, polygon_provenance=None,
-                   continuity_tolerance_degrees=0.01, method="N2w"):
+                   continuity_tolerance_degrees=0.01, method="N2t"):
     """Append only normal/split records, preserving the source BIN byte prefix.
 
     Other body attributes are duplicated losslessly when a corner needs a new
     normal/tangent record. Existing distinct records are never merged. Tangent
     XYZ follows the normal plane; source handedness remains unchanged.
+    N2t is the default; N2w requires an explicit comparison-method selection.
     """
     from .glb import primitive_arrays, read
 

@@ -1,7 +1,7 @@
 """Coordinate Blender correction, lossless transplant and provenance export.
 
-The optional top-level parameters.json normal_method is N2w by default;
-N2t selects the experimental triangle-based NumPy normal field.
+Production normals use N2t. Polygon-based N2w remains available only through
+the NumPy comparison API, outside this production pipeline.
 """
 import argparse
 import json
@@ -34,9 +34,9 @@ def build(source, data, output, blender, source_version="upstream", created=None
         raise FileNotFoundError(f"Missing author GLB: {source}")
     root = Path(__file__).resolve().parents[4]
     parameters = json.loads((data / "parameters.json").read_text(encoding="utf-8"))
-    normal_method = parameters.get("normal_method", "N2w")
-    if normal_method not in ("N2w", "N2t"):
-        raise ValueError(f"Unknown normal_method {normal_method!r}; expected N2w or N2t")
+    normal_method = parameters.get("normal_method", "N2t")
+    if normal_method != "N2t":
+        raise ValueError("Production normal_method must be N2t; use the NumPy comparison API for N2w")
     data_manifest = json.loads((data / "version.json").read_text(encoding="utf-8"))
     source_manifest = source.parent / "version.json"
     if source_manifest.is_file():
@@ -66,13 +66,12 @@ def build(source, data, output, blender, source_version="upstream", created=None
         tolerance = parameters["parameters"]["AUTHORED_NORMAL_CONTINUITY_DEGREES"]["value"]
         stats["shading_normals"] = export_normals(
             pre_normal, source, corrected, method=normal_method,
-            polygon_provenance=scratch / "body_polygons.npz" if normal_method == "N2w" else None,
             continuity_tolerance_degrees=tolerance)
         stats["pre_normal_sha256"] = sha256(pre_normal)
         if evidence_dir is not None:
             evidence = Path(evidence_dir)
             evidence.mkdir(parents=True, exist_ok=False)
-            for name in ("pre_normal.glb", "body_polygons.npz", "body_corrected.glb", "stage.json"):
+            for name in ("pre_normal.glb", "body_corrected.glb", "stage.json"):
                 shutil.copyfile(scratch / name, evidence / name)
         run_blender(blender, module / "verify_blender.py", [source, corrected, scratch / "verify.json"],
                     scratch / "verify.log")
@@ -103,6 +102,6 @@ def main(argv=None):
     parser.add_argument("--blender", required=True, type=Path)
     parser.add_argument("--source-version", default="upstream")
     parser.add_argument("--created", help="Reproducible creation date (YYYY-MM-DD); default local date")
-    parser.add_argument("--evidence-dir", type=Path, help="New node-only directory for pre-normal geometry and polygon provenance")
+    parser.add_argument("--evidence-dir", type=Path, help="New node-only directory for pre-normal geometry exports")
     args = parser.parse_args(argv)
     print(build(args.source, args.data, args.output, args.blender, args.source_version, args.created, args.evidence_dir))

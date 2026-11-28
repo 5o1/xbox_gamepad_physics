@@ -44,7 +44,10 @@ class ShellStageAcceptance(unittest.TestCase):
         if "shading_normals" in stats:
             evidence = stats["shading_normals"]
             self.assertEqual(evidence["method"], "numpy_exact_position_proxy_angle_weighted_normals")
-            self.assertEqual(evidence["polygon_domain"], "producer_original_polygons")
+            if evidence.get("normal_method", "N2w") == "N2t":
+                self.assertEqual(evidence["polygon_domain"], "exported_triangles")
+            else:
+                self.assertEqual(evidence["polygon_domain"], "producer_original_polygons")
             self.assertEqual(evidence["output_triangle_count"], stats["transplant"]["corrected_triangles"])
             self.assertEqual(evidence["exact_position_proxy_vertices"], 2509)
             self.assertEqual(evidence["open_edges"], 160)

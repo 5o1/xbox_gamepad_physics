@@ -64,6 +64,10 @@ class ShellCorrectionN2tTests(unittest.TestCase):
         plain, _ = self.builder.compute_corner_normals(*upstream, points, triangles, method="N2t")
         self.assertEqual(ignored.tobytes(), plain.tobytes())
         self.assertEqual(report["polygon_provenance_policy"], "ignored by N2t")
+        default, default_report = self.builder.compute_corner_normals(
+            *upstream, points, triangles, polygon_provenance={"invalid": None})
+        self.assertEqual(default_report["normal_method"], "N2t")
+        self.assertEqual(default.tobytes(), plain.tobytes())
 
     def test_writer_ignores_nonexistent_sidecar_and_preserves_geometry(self):
         with tempfile.TemporaryDirectory() as directory:

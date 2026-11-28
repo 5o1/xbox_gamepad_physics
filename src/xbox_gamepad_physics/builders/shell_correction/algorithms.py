@@ -150,7 +150,7 @@ def algorithms(values, logger):
     # vertical end face, so the openings region follows the start of the bend too), R, A, B, Q
     _BEND = {}
     def band_normals(me, mw, s_mm, tol=values['literal_L156_C35'], ang=values['literal_L156_C44'], x_max=values['literal_L156_C56']):
-        """Compatibility-only N0 field; final NumPy N2w overwrites these values.
+        """Compatibility-only N0 field; final NumPy N2t overwrites these values.
 
         Historical description follows. Shading of the bent band: the band is an x-extrusion of the design curve, so the loops of its faces get the
         analytic surface normal (0, -cos t, -sin t) at each vertex's curve parameter t (low-poly rows then shade like the
