@@ -1,0 +1,885 @@
+{
+  "source_sha256": "b3a2c8a35c215438b4d70e2a4bc08bee051706959e1d98a94796c318db7c7fd3",
+  "source": "assets/xbox_one_s/shell_textures/2026-11-29-0af89466/xbox_one_s_controllergamepad_animated.retextured.glb",
+  "source_frame": 0,
+  "source_record": "references/xbox_one_s_material_validation.json",
+  "author": "BatonyRobson",
+  "license": "CC-BY-4.0",
+  "source_url": "https://sketchfab.com/3d-models/xbox-one-s-controllergamepad-animated-a62cf7475b7d4ead9fbf1a86e5a2b6a4",
+  "status": "static_visual_parts_only_not_physics",
+  "geometry_operation": "Evaluated source frame 0 baked to world coordinates, no decimation or scale fit",
+  "materials": "Preserved in assembled GLB; OBJ files contain geometry only",
+  "meters_per_native_unit": null,
+  "objects": [
+    {
+      "name": "A Button",
+      "source_object": "A Button_XBox Gamepad by Batony Robson_0",
+      "file": "00_A_Button_VISUAL_UNCALIBRATED.obj",
+      "sha256": "808c46eee7df1e5cb2ce2a956c10bd88e6aa465d8b64da3fd8b3a8a3db6dce77",
+      "vertices": 144,
+      "triangles": 146,
+      "source_matrix_world": [
+        [
+          1.0000001192092896,
+          -1.7969149723739974e-07,
+          -1.1764470286834694e-07,
+          0.7141162753105164
+        ],
+        [
+          -1.564581353363792e-09,
+          1.0226514746136672e-08,
+          1.0000001192092896,
+          0.23420479893684387
+        ],
+        [
+          -4.181101189715264e-07,
+          -1.0000001192092896,
+          -2.624206274504104e-07,
+          0.3649822473526001
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "bounds_native": [
+        [
+          0.6213616728782654,
+          0.1414501965045929,
+          0.2401578426361084
+        ],
+        [
+          0.8068708777427673,
+          0.32695943117141724,
+          0.3649822473526001
+        ]
+      ],
+      "materials": [
+        "XBox_Gamepad_by_Batony_Robson"
+      ],
+      "mechanical_pivot": null,
+      "meters_per_native_unit": null,
+      "collision_geometry": null,
+      "mass_kg": null,
+      "joint_limits": null
+    },
+    {
+      "name": "B Button",
+      "source_object": "B Button_XBox Gamepad by Batony Robson_0",
+      "file": "01_B_Button_VISUAL_UNCALIBRATED.obj",
+      "sha256": "2148eb116827ba63e8d545eeeff2a52210d02e1041a281a98d0f4ae1e46521a0",
+      "vertices": 190,
+      "triangles": 190,
+      "source_matrix_world": [
+        [
+          0.9999998807907104,
+          -1.7969142618312617e-07,
+          6.116916750897872e-08,
+          0.9058640003204346
+        ],
+        [
+          5.8040058092956315e-08,
+          -2.8779669491996174e-07,
+          0.9999998807907104,
+          0.409784734249115
+        ],
+        [
+          -1.7969142618312617e-07,
+          -0.9999998807907104,
+          -3.2202521538238216e-07,
+          0.33962154388427734
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "bounds_native": [
+        [
+          0.8066993951797485,
+          0.3198447525501251,
+          0.1452864557504654
+        ],
+        [
+          0.9958726763725281,
+          0.5053538680076599,
+          0.3477862477302551
+        ]
+      ],
+      "materials": [
+        "XBox_Gamepad_by_Batony_Robson"
+      ],
+      "mechanical_pivot": null,
+      "meters_per_native_unit": null,
+      "collision_geometry": null,
+      "mass_kg": null,
+      "joint_limits": null
+    },
+    {
+      "name": "Bumper_L",
+      "source_object": "Bumper_L_XBox Gamepad by Batony Robson_0",
+      "file": "02_Bumper_L_VISUAL_UNCALIBRATED.obj",
+      "sha256": "848515b9fb0a7f3ba7a6583b4c04325bd261578a15948f1dfffc638e258e5513",
+      "vertices": 74,
+      "triangles": 62,
+      "source_matrix_world": [
+        [
+          0.9999998211860657,
+          1.8604512774800241e-07,
+          1.745777389317027e-08,
+          5.960464477539063e-08
+        ],
+        [
+          4.21468548950088e-08,
+          -7.475416907709587e-08,
+          0.9999998807907104,
+          -1.1920928955078125e-07
+        ],
+        [
+          1.264404971834665e-07,
+          -0.9999997615814209,
+          -1.6858739115832577e-07,
+          1.4192664821166545e-09
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "bounds_native": [
+        [
+          -0.9503303170204163,
+          0.6859275698661804,
+          0.01582537405192852
+        ],
+        [
+          -0.41160938143730164,
+          0.9200237989425659,
+          0.308851957321167
+        ]
+      ],
+      "materials": [
+        "XBox_Gamepad_by_Batony_Robson"
+      ],
+      "mechanical_pivot": null,
+      "meters_per_native_unit": null,
+      "collision_geometry": null,
+      "mass_kg": null,
+      "joint_limits": null
+    },
+    {
+      "name": "Bumper_R",
+      "source_object": "Bumper_R_XBox Gamepad by Batony Robson_0",
+      "file": "03_Bumper_R_VISUAL_UNCALIBRATED.obj",
+      "sha256": "cf0601176e4f938035fd72bbaa3e2a2a45977156ce98e97db5adfda0aeae9d55",
+      "vertices": 74,
+      "triangles": 62,
+      "source_matrix_world": [
+        [
+          0.9999998211860657,
+          1.8604512774800241e-07,
+          1.745777389317027e-08,
+          -1.7881393432617188e-07
+        ],
+        [
+          4.21468548950088e-08,
+          -7.475416907709587e-08,
+          0.9999998807907104,
+          -1.1920928955078125e-07
+        ],
+        [
+          1.264404971834665e-07,
+          -0.9999997615814209,
+          -1.6858739115832577e-07,
+          -1.4747035947948461e-07
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "bounds_native": [
+        [
+          0.4116091728210449,
+          0.68592768907547,
+          0.015825381502509117
+        ],
+        [
+          0.9503301978111267,
+          0.9200238585472107,
+          0.3088519275188446
+        ]
+      ],
+      "materials": [
+        "XBox_Gamepad_by_Batony_Robson"
+      ],
+      "mechanical_pivot": null,
+      "meters_per_native_unit": null,
+      "collision_geometry": null,
+      "mass_kg": null,
+      "joint_limits": null
+    },
+    {
+      "name": "Connect Button",
+      "source_object": "Connect Button_XBox Gamepad by Batony Robson_0",
+      "file": "04_Connect_Button_VISUAL_UNCALIBRATED.obj",
+      "sha256": "c59fbd6540c88cbd3ae76c059dbfdf9165adb4d361b86755b93279504b242aa4",
+      "vertices": 66,
+      "triangles": 78,
+      "source_matrix_world": [
+        [
+          0.9999998211860657,
+          1.8604518459142128e-07,
+          1.7457820078448094e-08,
+          -0.24002379179000854
+        ],
+        [
+          4.214686200043616e-08,
+          -2.4334158865713107e-07,
+          1.0,
+          0.8719444870948792
+        ],
+        [
+          1.2644052560517594e-07,
+          -0.9999999403953552,
+          -3.3717478231665154e-07,
+          0.22451364994049072
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "bounds_native": [
+        [
+          -0.2842789590358734,
+          0.7647305727005005,
+          0.18025848269462585
+        ],
+        [
+          -0.19576860964298248,
+          0.8719446063041687,
+          0.26876890659332275
+        ]
+      ],
+      "materials": [
+        "XBox_Gamepad_by_Batony_Robson"
+      ],
+      "mechanical_pivot": null,
+      "meters_per_native_unit": null,
+      "collision_geometry": null,
+      "mass_kg": null,
+      "joint_limits": null
+    },
+    {
+      "name": "Controller Body",
+      "source_object": "Controller Body_XBox Gamepad by Batony Robson_0",
+      "file": "05_Controller_Body_VISUAL_UNCALIBRATED.obj",
+      "sha256": "de4e58d1b7a86b0f9f1fa87b186453f2255b8b39dd527b38752015f572f1a2c8",
+      "vertices": 4313,
+      "triangles": 4858,
+      "source_matrix_world": [
+        [
+          0.9999998807907104,
+          4.283388932435628e-08,
+          -4.2146844236867764e-08,
+          0.0
+        ],
+        [
+          4.214685134229512e-08,
+          -4.9378098054830843e-08,
+          0.9999998807907104,
+          0.0
+        ],
+        [
+          4.283388221892892e-08,
+          -0.9999998807907104,
+          -2.028159116207462e-07,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "bounds_native": [
+        [
+          -1.3673431873321533,
+          -0.9909386038780212,
+          -0.5327467322349548
+        ],
+        [
+          1.3624976873397827,
+          0.8751451969146729,
+          0.3632439076900482
+        ]
+      ],
+      "materials": [
+        "Xbox_One_S_rebaked_shell"
+      ],
+      "mechanical_pivot": null,
+      "meters_per_native_unit": null,
+      "collision_geometry": null,
+      "mass_kg": null,
+      "joint_limits": null
+    },
+    {
+      "name": "D-Pad",
+      "source_object": "D-Pad_XBox Gamepad by Batony Robson_0",
+      "file": "06_D-Pad_VISUAL_UNCALIBRATED.obj",
+      "sha256": "ba38666f422a1624cca39af3930289ab3b28a7c6590d07805a4984475e48eec3",
+      "vertices": 144,
+      "triangles": 162,
+      "source_matrix_world": [
+        [
+          0.9999999403953552,
+          6.158303644809848e-09,
+          -5.4712501196263474e-09,
+          -0.3624108135700226
+        ],
+        [
+          6.507588778958961e-08,
+          -2.281920359337164e-07,
+          0.9999999403953552,
+          -0.03226311504840851
+        ],
+        [
+          -5.344635312098944e-08,
+          -0.9999999403953552,
+          -3.2202521538238216e-07,
+          0.19999998807907104
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "bounds_native": [
+        [
+          -0.5609718561172485,
+          -0.23724807798862457,
+          0.14523693919181824
+        ],
+        [
+          -0.16346479952335358,
+          0.17277060449123383,
+          0.33727729320526123
+        ]
+      ],
+      "materials": [
+        "XBox_Gamepad_by_Batony_Robson"
+      ],
+      "mechanical_pivot": null,
+      "meters_per_native_unit": null,
+      "collision_geometry": null,
+      "mass_kg": null,
+      "joint_limits": null
+    },
+    {
+      "name": "Menu_L",
+      "source_object": "Menu_L_XBox Gamepad by Batony Robson_0",
+      "file": "07_Menu_L_VISUAL_UNCALIBRATED.obj",
+      "sha256": "015c45fcb7e9508a772b4ce770ba50c7644f96143994684080e579434992c948",
+      "vertices": 66,
+      "triangles": 60,
+      "source_matrix_world": [
+        [
+          1.0,
+          -1.577862285273568e-08,
+          -1.027436056233455e-07,
+          -0.20236794650554657
+        ],
+        [
+          4.3138939531672804e-08,
+          1.0226543167846103e-08,
+          1.0,
+          0.4251628816127777
+        ],
+        [
+          -1.9459258737697382e-07,
+          -1.0,
+          -2.0281595425331034e-07,
+          0.3663395643234253
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "bounds_native": [
+        [
+          -0.25776779651641846,
+          0.36976301670074463,
+          0.2948133945465088
+        ],
+        [
+          -0.14696809649467468,
+          0.4805627465248108,
+          0.3663395941257477
+        ]
+      ],
+      "materials": [
+        "XBox_Gamepad_by_Batony_Robson"
+      ],
+      "mechanical_pivot": null,
+      "meters_per_native_unit": null,
+      "collision_geometry": null,
+      "mass_kg": null,
+      "joint_limits": null
+    },
+    {
+      "name": "Menu_R",
+      "source_object": "Menu_R_XBox Gamepad by Batony Robson_0",
+      "file": "08_Menu_R_VISUAL_UNCALIBRATED.obj",
+      "sha256": "c543a6d638836639ab2ebe193cf9f0d183c193d5adc53a1f84a7526d7dd65f2d",
+      "vertices": 66,
+      "triangles": 60,
+      "source_matrix_world": [
+        [
+          1.0,
+          -1.5778644169017753e-08,
+          -1.0274358430706343e-07,
+          0.2008119523525238
+        ],
+        [
+          4.313891821539073e-08,
+          1.0226543167846103e-08,
+          1.0,
+          0.4249628782272339
+        ],
+        [
+          -1.9459261579868325e-07,
+          -1.0,
+          -2.0281595425331034e-07,
+          0.3663395643234253
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "bounds_native": [
+        [
+          0.14541210234165192,
+          0.36956295371055603,
+          0.2948133945465088
+        ],
+        [
+          0.2562118172645569,
+          0.4803626835346222,
+          0.3663395941257477
+        ]
+      ],
+      "materials": [
+        "XBox_Gamepad_by_Batony_Robson"
+      ],
+      "mechanical_pivot": null,
+      "meters_per_native_unit": null,
+      "collision_geometry": null,
+      "mass_kg": null,
+      "joint_limits": null
+    },
+    {
+      "name": "Stick_L",
+      "source_object": "Stick_L_XBox Gamepad by Batony Robson_0",
+      "file": "09_Stick_L_VISUAL_UNCALIBRATED.obj",
+      "sha256": "bfabe2b3b4dc97f07a6fa3db60953775d0cef1af7e2829aa33cae032e96c83a2",
+      "vertices": 404,
+      "triangles": 606,
+      "source_matrix_world": [
+        [
+          0.9999998807907104,
+          2.7193852503160088e-08,
+          9.270246437154128e-08,
+          -0.6786306500434875
+        ],
+        [
+          2.650681629745577e-08,
+          -2.877966664982523e-07,
+          0.9999998807907104,
+          0.4305945634841919
+        ],
+        [
+          2.7193857832230606e-08,
+          -0.9999998807907104,
+          -3.2202521538238216e-07,
+          0.2163151502609253
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "bounds_native": [
+        [
+          -0.9262208938598633,
+          0.18300408124923706,
+          0.2098766714334488
+        ],
+        [
+          -0.4310398995876312,
+          0.678184986114502,
+          0.5359518527984619
+        ]
+      ],
+      "materials": [
+        "XBox_Gamepad_by_Batony_Robson"
+      ],
+      "mechanical_pivot": null,
+      "meters_per_native_unit": null,
+      "collision_geometry": null,
+      "mass_kg": null,
+      "joint_limits": null
+    },
+    {
+      "name": "Stick_R",
+      "source_object": "Stick_R_XBox Gamepad by Batony Robson_0",
+      "file": "10_Stick_R_VISUAL_UNCALIBRATED.obj",
+      "sha256": "90c86d4be2363fcc7bd820d7bb02fb2438904e0b9aa51090afeeffc3cedd1b7d",
+      "vertices": 404,
+      "triangles": 606,
+      "source_matrix_world": [
+        [
+          0.9999999403953552,
+          1.3241745477898803e-08,
+          -1.2554686179555574e-08,
+          0.3667924702167511
+        ],
+        [
+          7.215932384951884e-08,
+          -2.281920359337164e-07,
+          0.9999999403953552,
+          0.008727204985916615
+        ],
+        [
+          -4.6362917061060216e-08,
+          -0.9999999403953552,
+          -3.2202521538238216e-07,
+          0.2081812024116516
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "bounds_native": [
+        [
+          0.15063577890396118,
+          -0.20742933452129364,
+          0.20256011188030243
+        ],
+        [
+          0.5829488635063171,
+          0.22488369047641754,
+          0.5278178453445435
+        ]
+      ],
+      "materials": [
+        "XBox_Gamepad_by_Batony_Robson"
+      ],
+      "mechanical_pivot": null,
+      "meters_per_native_unit": null,
+      "collision_geometry": null,
+      "mass_kg": null,
+      "joint_limits": null
+    },
+    {
+      "name": "Trigger_L",
+      "source_object": "Trigger_L_XBox Gamepad by Batony Robson_0",
+      "file": "11_Trigger_L_VISUAL_UNCALIBRATED.obj",
+      "sha256": "6e5529a87087a9e7fa0a746e30e6e5d7906b17b708940c785b563cd0577834c5",
+      "vertices": 67,
+      "triangles": 65,
+      "source_matrix_world": [
+        [
+          1.0,
+          2.71274501528751e-07,
+          -1.1715522418853652e-07,
+          -0.8149911761283875
+        ],
+        [
+          2.4465339265589137e-07,
+          -5.364418029785156e-07,
+          1.0,
+          0.6426563262939453
+        ],
+        [
+          1.7234057736459363e-07,
+          -0.9999999403953552,
+          -5.066394805908203e-07,
+          0.037394702434539795
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "bounds_native": [
+        [
+          -0.9558680057525635,
+          0.6154531836509705,
+          -0.44749748706817627
+        ],
+        [
+          -0.6404439210891724,
+          0.9402437210083008,
+          0.08209958672523499
+        ]
+      ],
+      "materials": [
+        "XBox_Gamepad_by_Batony_Robson"
+      ],
+      "mechanical_pivot": null,
+      "meters_per_native_unit": null,
+      "collision_geometry": null,
+      "mass_kg": null,
+      "joint_limits": null
+    },
+    {
+      "name": "Trigger_R",
+      "source_object": "Trigger_R_XBox Gamepad by Batony Robson_0",
+      "file": "12_Trigger_R_VISUAL_UNCALIBRATED.obj",
+      "sha256": "cdb50d66e8c93f3cee20fda51c7189b91917a6bae3019cf1f3e053e4651e27b2",
+      "vertices": 67,
+      "triangles": 65,
+      "source_matrix_world": [
+        [
+          1.0,
+          1.575174906065513e-07,
+          -3.791019054233402e-08,
+          0.8149913549423218
+        ],
+        [
+          2.0663173927459866e-07,
+          -2.682209014892578e-07,
+          1.0,
+          0.6426563262939453
+        ],
+        [
+          3.470273668426671e-08,
+          -1.0,
+          -2.086162567138672e-07,
+          0.037394702434539795
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "bounds_native": [
+        [
+          0.6404441595077515,
+          0.6154531240463257,
+          -0.4474974572658539
+        ],
+        [
+          0.9558682441711426,
+          0.9402438402175903,
+          0.08209960907697678
+        ]
+      ],
+      "materials": [
+        "XBox_Gamepad_by_Batony_Robson"
+      ],
+      "mechanical_pivot": null,
+      "meters_per_native_unit": null,
+      "collision_geometry": null,
+      "mass_kg": null,
+      "joint_limits": null
+    },
+    {
+      "name": "X Button",
+      "source_object": "X Button_XBox Gamepad by Batony Robson_0",
+      "file": "13_X_Button_VISUAL_UNCALIBRATED.obj",
+      "sha256": "a22fb24fc5d398689997e19b1a37a164a459c9b1f410856d045baba5c9e92789",
+      "vertices": 113,
+      "triangles": 112,
+      "source_matrix_world": [
+        [
+          0.9999998807907104,
+          -1.7969142618312617e-07,
+          6.116916750897872e-08,
+          0.5231809020042419
+        ],
+        [
+          5.8040058092956315e-08,
+          -2.8779669491996174e-07,
+          0.9999998807907104,
+          0.4251338541507721
+        ],
+        [
+          -1.7969142618312617e-07,
+          -0.9999998807907104,
+          -3.2202521538238216e-07,
+          0.3789823055267334
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "bounds_native": [
+        [
+          0.4304315447807312,
+          0.3323802649974823,
+          0.22442598640918732
+        ],
+        [
+          0.6159406900405884,
+          0.5178893804550171,
+          0.3789823055267334
+        ]
+      ],
+      "materials": [
+        "XBox_Gamepad_by_Batony_Robson"
+      ],
+      "mechanical_pivot": null,
+      "meters_per_native_unit": null,
+      "collision_geometry": null,
+      "mass_kg": null,
+      "joint_limits": null
+    },
+    {
+      "name": "XboxButton",
+      "source_object": "XboxButton_XBox Gamepad by Batony Robson_0",
+      "file": "14_XboxButton_VISUAL_UNCALIBRATED.obj",
+      "sha256": "902cfb29db4b8c0aab8e20423b8ac1e7743b1449e606ca198ff7ca1a6314304f",
+      "vertices": 98,
+      "triangles": 118,
+      "source_matrix_world": [
+        [
+          1.0,
+          -1.6770696831258647e-08,
+          -1.0175153164482253e-07,
+          -2.2025571411177225e-07
+        ],
+        [
+          4.214686555314984e-08,
+          1.0226543167846103e-08,
+          1.0,
+          0.7263537645339966
+        ],
+        [
+          -1.955846613554968e-07,
+          -1.0,
+          -2.0281595425331034e-07,
+          0.3268951177597046
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "bounds_native": [
+        [
+          -0.08911238610744476,
+          0.6373589038848877,
+          0.3064202070236206
+        ],
+        [
+          0.08911193907260895,
+          0.8153484463691711,
+          0.3314668536186218
+        ]
+      ],
+      "materials": [
+        "XBox_Gamepad_by_Batony_Robson"
+      ],
+      "mechanical_pivot": null,
+      "meters_per_native_unit": null,
+      "collision_geometry": null,
+      "mass_kg": null,
+      "joint_limits": null
+    },
+    {
+      "name": "Y Button",
+      "source_object": "Y Button_XBox Gamepad by Batony Robson_0",
+      "file": "15_Y_Button_VISUAL_UNCALIBRATED.obj",
+      "sha256": "b7d7e001d0b300d3f284ce45cf6d6db76dadc3f0b97af5b9d77b362741961990",
+      "vertices": 107,
+      "triangles": 106,
+      "source_matrix_world": [
+        [
+          1.0000001192092896,
+          -1.7969149723739974e-07,
+          -1.1764470286834694e-07,
+          0.7159602642059326
+        ],
+        [
+          -1.564581353363792e-09,
+          1.0226514746136672e-08,
+          1.0000001192092896,
+          0.6026138067245483
+        ],
+        [
+          -4.181101189715264e-07,
+          -1.0000001192092896,
+          -2.624206274504104e-07,
+          0.361763596534729
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "bounds_native": [
+        [
+          0.6232903003692627,
+          0.5098105072975159,
+          0.22732916474342346
+        ],
+        [
+          0.8087995052337646,
+          0.6953197121620178,
+          0.36328810453414917
+        ]
+      ],
+      "materials": [
+        "XBox_Gamepad_by_Batony_Robson"
+      ],
+      "mechanical_pivot": null,
+      "meters_per_native_unit": null,
+      "collision_geometry": null,
+      "mass_kg": null,
+      "joint_limits": null
+    }
+  ],
+  "assembled_glb": "Xbox_One_S_BatonyRobson_STATIC_VISUAL_UNCALIBRATED.glb",
+  "assembled_glb_sha256": "ba777297805d1f2e873fe4198134feec8d715e07c76c7e12a4c9d425c409872a",
+  "checks": {
+    "sixteen_unique_parts": true,
+    "finite_vertices": true
+  }
+}
