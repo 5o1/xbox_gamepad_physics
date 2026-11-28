@@ -58,7 +58,8 @@ def _shell_attributes(source, work):
     return attrs, inverse.astype(np.uint32)
 
 
-def build(output, *, corrected_glb, correction_data, blender, parameters, work_dir=None):
+def build(output, *, corrected_glb, correction_data, blender, parameters, work_dir=None,
+          diagnostics_dir=None):
     """Generate unversioned stage files; caller owns finish/version publication."""
     from . import layout, normal
     from .compose import compose
@@ -84,7 +85,18 @@ def build(output, *, corrected_glb, correction_data, blender, parameters, work_d
     times = {}
     times['prepare'] = _run_blender(blender, 'prepare', config, work, parameters['cpu_threads'])
     started = time.monotonic()
-    layout.run_pack(work / 'layout', parameters['layout'])
+    # The chain recipe supplies a location outside its disposable output tree.
+    # Direct CLI callers retain the receipt in their --work-dir.
+    diagnostics = Path(diagnostics_dir).resolve() if diagnostics_dir is not None else work
+    failure_path = diagnostics / 'layout_failure.json'
+    try:
+        layout.run_pack(work / 'layout',
+                        {**parameters['layout'], 'residual_placement_resolution': parameters['resolution']},
+                        failure_path=failure_path)
+    except ValueError as error:
+        if failure_path.is_file():
+            raise ValueError(f'{error}; persistent layout diagnostics: {failure_path}') from error
+        raise
     times['layout'] = time.monotonic() - started
     started = time.monotonic()
     normal.filter_normal(work / 'bake', source_images['normal'], parameters)
