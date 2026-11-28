@@ -88,7 +88,7 @@ class ShellCorrectionNumpyTests(unittest.TestCase):
         upstream = _fold(60)
         p, _, i = _fold(30)
         original_points, original_indices = p.copy(), i.copy()
-        field, report = self.builder.compute_corner_normals(*upstream, p, i)
+        field, report = self.builder.compute_corner_normals(*upstream, p, i, method="N2w")
         np.testing.assert_array_equal(field[0, 0], field[1, 1])
         np.testing.assert_array_equal(field[0, 1], field[1, 0])
         np.testing.assert_allclose(field[0, 0], [0, np.sin(np.radians(15)), np.cos(np.radians(15))], atol=2e-6)
@@ -97,7 +97,7 @@ class ShellCorrectionNumpyTests(unittest.TestCase):
         self.assertEqual(report["interior_edges"], 1)
         shifted = p.copy()
         shifted[3:5, 0] += np.float32(1e-6)
-        distinct, report = self.builder.compute_corner_normals(*upstream, shifted, i)
+        distinct, report = self.builder.compute_corner_normals(*upstream, shifted, i, method="N2w")
         self.assertEqual(report["interior_edges"], 0)
         self.assertGreater(float(np.linalg.norm(distinct[0, 0]-distinct[1, 1])), 0.1)
 
@@ -107,14 +107,14 @@ class ShellCorrectionNumpyTests(unittest.TestCase):
         i = np.array([[0, 1, 2], [0, 2, 3]], dtype=np.uint32)
         provenance = {"polygon_corner_positions": p.copy(), "polygon_offsets": np.array([0, 4]),
                       "triangle_corner_to_polygon_corner": i.copy()}
-        polygon, _ = self.builder.compute_corner_normals(*upstream, p, i, polygon_provenance=provenance)
+        polygon, _ = self.builder.compute_corner_normals(*upstream, p, i, polygon_provenance=provenance, method="N2w")
         np.testing.assert_allclose(polygon.reshape(-1, 3), np.tile(polygon[0, 0], (6, 1)), atol=1e-7)
-        triangle, _ = self.builder.compute_corner_normals(*upstream, p, i)
+        triangle, _ = self.builder.compute_corner_normals(*upstream, p, i, method="N2w")
         self.assertGreater(float(np.max(np.linalg.norm(polygon-triangle, axis=2))), .01)
         bad = {key: value.copy() for key, value in provenance.items()}
         bad["polygon_corner_positions"][0, 0] = np.float32(1e-8)
         with self.assertRaisesRegex(ValueError, "positions exactly"):
-            self.builder.compute_corner_normals(*upstream, p, i, polygon_provenance=bad)
+            self.builder.compute_corner_normals(*upstream, p, i, polygon_provenance=bad, method="N2w")
 
     def test_writer_splits_records_and_preserves_protected_source_bytes(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -124,8 +124,8 @@ class ShellCorrectionNumpyTests(unittest.TestCase):
             _write_glb(upstream, *_fold(60))
             _write_glb(source, *_fold(80, duplicate=False), marker=True)
             before_file = source.read_bytes()
-            report = self.builder.export_normals(source, upstream, first)
-            self.builder.export_normals(source, upstream, second)
+            report = self.builder.export_normals(source, upstream, first, method="N2w")
+            self.builder.export_normals(source, upstream, second, method="N2w")
             self.assertEqual(first.read_bytes(), second.read_bytes())
             self.assertEqual(source.read_bytes(), before_file)
             self.assertGreater(report["added_vertex_records"], 0)

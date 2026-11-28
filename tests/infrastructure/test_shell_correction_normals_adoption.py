@@ -16,9 +16,18 @@ import unittest
 
 import numpy as np
 
-import test_shell_correction_normals as normal_checks
-from test_shell_correction_normals import body, unique_position_topology
-from test_shell_correction_topology import boundary_measurement
+try:
+    from . import test_shell_correction_normals as normal_checks
+except ImportError:
+    import test_shell_correction_normals as normal_checks
+try:
+    from .test_shell_correction_normals import body, unique_position_topology
+except ImportError:
+    from test_shell_correction_normals import body, unique_position_topology
+try:
+    from .test_shell_correction_topology import boundary_measurement
+except ImportError:
+    from test_shell_correction_topology import boundary_measurement
 from xbox_gamepad_physics.builders.shell_correction.verification import transplant_invariants
 
 
@@ -88,7 +97,10 @@ def normal_angle_measurement(reference_normals, output_normals, tolerance_degree
 
 def adoption_invariants(author, baseline, validated_n2w, output, scale_mm, historical_d7):
     """C3-final-2: exact pre/post geometry; angle-bound review; d7 shape budget."""
-    from test_shell_correction_serialization import postprocess_serialization_identity
+    try:
+        from .test_shell_correction_serialization import postprocess_serialization_identity
+    except ImportError:
+        from test_shell_correction_serialization import postprocess_serialization_identity
     baseline_doc, _, baseline_body, before, before_indices = body(baseline)
     _, _, _, reviewed, reviewed_indices = body(validated_n2w)
     output_doc, _, output_body, after, after_indices = body(output)

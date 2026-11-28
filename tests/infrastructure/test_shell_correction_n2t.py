@@ -8,7 +8,10 @@ try:
 except ImportError:
     np = None
 
-from tests.infrastructure.test_shell_correction_numpy import _fold, _write_glb
+try:
+    from .test_shell_correction_numpy import _fold, _write_glb
+except ImportError:
+    from test_shell_correction_numpy import _fold, _write_glb
 
 
 @unittest.skipUnless(np is not None, "NumPy is required for N2t")
@@ -50,13 +53,12 @@ class ShellCorrectionN2tTests(unittest.TestCase):
         self.assertEqual(report["orientation_conflicting_interior_edges"], 1)
         self.assertEqual(report["sharp_edges"], 0)
 
-    def test_n2t_ignores_sidecar_and_default_stays_n2w(self):
+    def test_n2t_ignores_sidecar_and_explicit_n2w_comparison_is_available(self):
         upstream = _fold(60)
         points, _, triangles = _fold(30)
-        default, report = self.builder.compute_corner_normals(*upstream, points, triangles)
-        explicit, _ = self.builder.compute_corner_normals(*upstream, points, triangles, method="N2w")
+        explicit, report = self.builder.compute_corner_normals(*upstream, points, triangles, method="N2w")
         self.assertEqual(report["normal_method"], "N2w")
-        self.assertEqual(default.tobytes(), explicit.tobytes())
+        np.testing.assert_allclose(explicit[0, 0], [0, np.sin(np.radians(15)), np.cos(np.radians(15))], atol=2e-6)
         ignored, report = self.builder.compute_corner_normals(*upstream, points, triangles,
                                                              polygon_provenance={"invalid": None}, method="N2t")
         plain, _ = self.builder.compute_corner_normals(*upstream, points, triangles, method="N2t")

@@ -20,10 +20,20 @@ import unittest
 
 import numpy as np
 
-from test_shell_correction_normals import (body, lossless_record_split_invariants,
-                                          edge_normal_metrics, _angle, _distribution)
-from test_shell_correction_normals_adoption import production_repeat_identity
-from test_shell_correction_topology import boundary_measurement
+try:
+    from .test_shell_correction_normals import (body, lossless_record_split_invariants,
+                                              edge_normal_metrics, _angle, _distribution)
+except ImportError:
+    from test_shell_correction_normals import (body, lossless_record_split_invariants,
+                                              edge_normal_metrics, _angle, _distribution)
+try:
+    from .test_shell_correction_normals_adoption import production_repeat_identity
+except ImportError:
+    from test_shell_correction_normals_adoption import production_repeat_identity
+try:
+    from .test_shell_correction_topology import boundary_measurement
+except ImportError:
+    from test_shell_correction_topology import boundary_measurement
 
 
 def normal_unit_report(path):
