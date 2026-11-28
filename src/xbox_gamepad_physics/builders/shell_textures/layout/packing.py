@@ -204,7 +204,181 @@ def _isolate(data, metadata, pairs, settings):
     return result, meta
 
 
-def run_pack(work_dir, settings):
+class ResidualPlacementError(ValueError):
+    """A bounded placement failure with source chart/triangle handles."""
+
+    def __init__(self, message, diagnostic):
+        super().__init__(message)
+        self.diagnostic = diagnostic
+
+
+def _gltf_uv(uv):
+    """The actual float32 texcoord conversion used by the GLB transplant."""
+    result = np.asarray(uv, np.float32).copy()
+    result[:, 1] = 1-result[:, 1]
+    return result
+
+
+def _signed_uv_area(uv, triangles):
+    points = np.asarray(uv, float)[triangles]
+    return np.cross(points[:, 1]-points[:, 0], points[:, 2]-points[:, 0])
+
+
+def _closed_xy(uv, triangles, resolution, footprint):
+    points = [footprint(np.asarray(uv[triangle], float), resolution, resolution)
+              for triangle in triangles]
+    if not points:
+        return np.empty((0, 2), int)
+    xy = np.concatenate([np.column_stack((x, y)) for x, y in points])
+    return np.unique(xy, axis=0)
+
+
+def _place_residual_charts(data, metadata, pairs, settings):
+    """Reinsert every chart incident to an exact cross-chart intersection.
+
+    Fixed charts are unchanged. Moving charts retain scale/orientation and use
+    only integer bake-pixel translations. The first valid free padded bounding
+    box is scanned in y-then-x order; it may equal that chart's old placement.
+    """
+    if not pairs:
+        return data, metadata
+    from scipy.ndimage import maximum_filter
+    from ..coverage import chain_footprint
+
+    chart = data['chart']
+    if any(chart[a] == chart[b] for a, b in pairs):
+        raise ValueError('Residual chart placement requires cross-chart overlaps only')
+    output_size = settings.get('image_size', 2048)
+    resolution = settings.get('residual_placement_resolution', 2*output_size)
+    numerator = settings.get('padding_pixels', 16)*resolution
+    if not isinstance(resolution, int) or resolution <= 0 or numerator % output_size:
+        raise ValueError('Residual placement requires an integral bake-pixel gutter')
+    gutter = numerator//output_size
+    footprint = chain_footprint()
+    original = data['uv_new']
+    uv = original.copy()
+    triangles = data['tri']
+    involved = {int(chart[k]) for pair in pairs for k in pair}
+    keys = triangle_keys(data)
+    moving_rows = {ci: np.array(sorted(np.flatnonzero(chart == ci), key=keys.__getitem__), int)
+                   for ci in involved}
+    order = sorted(involved, key=lambda ci: _chart_key(moving_rows[ci], keys))
+    fixed_rows = np.array(sorted(np.flatnonzero(~np.isin(chart, list(involved))),
+                                 key=keys.__getitem__), int)
+    blocked = np.zeros((resolution, resolution), bool)
+    for row in fixed_rows:
+        x, y = footprint(np.asarray(uv[triangles[row]], np.float32).astype(float),
+                         resolution, resolution)
+        inside = (x >= 0) & (x < resolution) & (y >= 0) & (y < resolution)
+        blocked[y[inside], x[inside]] = True
+    blocked = maximum_filter(blocked, size=2*gutter+1, mode='constant')
+    placements = []
+    corners = canonical_corner_orders(data)
+    for ci in order:
+        rows = moving_rows[ci]
+        loops = _loop_order(data, rows, uv)
+        source = np.asarray(original[loops], np.float32).astype(float)
+        source_uv = np.asarray(original, np.float32).astype(float)
+        xy = _closed_xy(source_uv, triangles[rows], resolution, footprint)
+        if not len(xy):
+            raise ResidualPlacementError('Residual chart has no closed footprint',
+                                         {'chart': ci, 'triangles': rows.tolist()})
+        low, high = xy.min(0), xy.max(0)
+        width, height = (high-low+1+2*gutter).tolist()
+        ordered_triangles = np.array([triangles[row][corners[row]] for row in rows])
+        before_points = source_uv[ordered_triangles]
+        before_area = np.cross(before_points[:, 1]-before_points[:, 0],
+                               before_points[:, 2]-before_points[:, 0])
+        before_gltf_area = _signed_uv_area(_gltf_uv(source_uv), ordered_triangles)
+        diagnostic = {'chart': ci, 'triangles': rows.tolist(),
+                      'bounding_box_bake_pixels': [width, height],
+                      'resolution': resolution, 'gutter_bake_pixels': gutter,
+                      'involved_charts': order, 'placements_completed': placements}
+        if width > resolution or height > resolution:
+            raise ResidualPlacementError(f'No space for residual UV chart {ci}: padded box exceeds atlas',
+                                         diagnostic)
+        # Integral counts permit an exact row-major rectangle scan without FFT
+        # thresholds or a list of millions of candidate placements.
+        integral = np.pad(blocked.astype(np.int32), ((1, 0), (1, 0)))
+        integral = integral.cumsum(0, dtype=np.int32).cumsum(1, dtype=np.int32)
+        found = None
+        for y in range(resolution-height+1):
+            counts = (integral[y+height, width:]-integral[y, width:]
+                      -integral[y+height, :-width]+integral[y, :-width])
+            for x in np.flatnonzero(counts == 0):
+                x = int(x)
+                delta_pixels = np.array([x+gutter, y+gutter])-low
+                candidate = (source+delta_pixels/resolution).astype(np.float32).astype(float)
+                proposed = uv.copy()
+                proposed[loops] = candidate
+                values = proposed[ordered_triangles]
+                after_area = np.cross(values[:, 1]-values[:, 0], values[:, 2]-values[:, 0])
+                if np.any(np.sign(after_area) != np.sign(before_area)):
+                    continue
+                after_gltf_area = _signed_uv_area(_gltf_uv(proposed), ordered_triangles)
+                if (np.any(after_gltf_area == 0)
+                        or np.any(np.sign(after_gltf_area) != np.sign(before_gltf_area))):
+                    continue
+                actual_xy = _closed_xy(proposed, triangles[rows], resolution, footprint)
+                actual_low, actual_high = actual_xy.min(0), actual_xy.max(0)
+                if (np.any(actual_low < [x+gutter, y+gutter])
+                        or np.any(actual_high >= [x+width-gutter, y+height-gutter])):
+                    continue
+                if overlap_pairs(proposed, triangles[rows], output_size):
+                    continue
+                if overlap_pairs(_gltf_uv(proposed), triangles[rows], output_size):
+                    continue
+                found = x, y, proposed, delta_pixels
+                break
+            if found is not None:
+                break
+        if found is None:
+            diagnostic['occupied_bake_cells'] = int(blocked.sum())
+            raise ResidualPlacementError(f'No row-major free padded box for residual UV chart {ci}',
+                                         diagnostic)
+        x, y, uv, delta_pixels = found
+        # The entire padded box is reserved, not merely center samples of its
+        # triangles. Thin tips cannot remain invisible to the next chart.
+        blocked[y:y+height, x:x+width] = True
+        placements.append({'chart': ci, 'triangles': rows.tolist(),
+                           'x': x, 'y': y, 'width': width, 'height': height,
+                           'translation_bake_pixels': delta_pixels.tolist(),
+                           'translation_uv': (delta_pixels/resolution).tolist(),
+                           'area_scale': 1.0, 'rotation_change_degrees': 0.0})
+    residual = overlap_pairs(uv, triangles, output_size)
+    gltf_residual = overlap_pairs(_gltf_uv(uv), triangles, output_size)
+    gltf_degenerate = np.flatnonzero(_signed_uv_area(_gltf_uv(uv), triangles) == 0)
+    if residual or gltf_residual or len(gltf_degenerate):
+        raise ResidualPlacementError('Residual chart placement left exact positive-area intersections',
+                                     {'remaining_pairs': [list(pair) for pair in residual],
+                                      'gltf_pairs': [list(pair) for pair in gltf_residual],
+                                      'gltf_degenerate_triangles': gltf_degenerate.tolist(),
+                                      'involved_charts': order, 'placements_completed': placements})
+    result, meta = dict(data), copy.deepcopy(metadata)
+    result['uv_new'] = uv
+    meta['residual_chart_placement'] = {
+        'resolution': resolution, 'gutter_bake_pixels': gutter,
+        'classifier': 'shared chain exact closed triangle/texel footprint, including subtexels',
+        'scan': 'row-major first free padded bounding box; translation only',
+        'involved_charts': order, 'placements': placements,
+        'positive_cross_pairs_before': len(pairs), 'positive_pairs_after_float32': 0,
+        'positive_pairs_after_gltf_float32': 0, 'gltf_degenerate_uv_triangles': 0,
+        'other_chart_UVs_unchanged': True}
+    return result, meta
+
+
+def _write_failure(output, failure_path, diagnostic):
+    text = json.dumps(diagnostic, indent=2)+'\n'
+    local = output/'layout_failure.json'
+    local.write_text(text)
+    if failure_path is not None:
+        persistent = Path(failure_path)
+        persistent.parent.mkdir(parents=True, exist_ok=True)
+        if persistent != local:
+            persistent.write_text(text)
+
+
+def run_pack(work_dir, settings, *, failure_path=None):
     """Pack and audit, allowing at most eight exact-graph isolation passes.
 
     Each pass re-evaluates the *stored float32* UVs. It never accepts a residual
@@ -225,7 +399,7 @@ def run_pack(work_dir, settings):
             diagnostic = {'phase': 'packing', 'isolation_pass': number,
                           'maximum_isolation_passes': maximum, 'history': history,
                           'error': str(error)}
-            (output/'layout_failure.json').write_text(json.dumps(diagnostic, indent=2)+'\n')
+            _write_failure(output, failure_path, diagnostic)
             raise
         pairs = overlap_pairs(data['uv_new'], data['tri'], settings.get('image_size', 2048))
         history.append({'isolation_pass': number, 'chart_count': len(metadata['new_charts']),
@@ -233,12 +407,25 @@ def run_pack(work_dir, settings):
                         'overlap_examples': [list(pair) for pair in pairs[:8]]})
         if not pairs:
             break
+        if number >= 1 and all(data['chart'][a] != data['chart'][b] for a, b in pairs):
+            try:
+                data, metadata = _place_residual_charts(data, metadata, pairs, settings)
+            except ResidualPlacementError as error:
+                diagnostic = {'phase': 'residual_chart_placement',
+                              'isolation_pass': number, 'history': history,
+                              'remaining_pairs': [list(pair) for pair in pairs],
+                              'error': str(error), 'placement': error.diagnostic}
+                _write_failure(output, failure_path, diagnostic)
+                raise
+            history[-1]['positive_area_overlap_pairs_after_placement'] = 0
+            history[-1]['reinserted_charts'] = metadata['residual_chart_placement']['involved_charts']
+            break
         if number == maximum:
             diagnostic = {'phase': 'exact_overlap_isolation', 'isolation_pass': number,
                           'maximum_isolation_passes': maximum, 'history': history,
                           'error': f'{len(pairs)} positive-area intersections remain',
                           'remaining_pairs': [list(pair) for pair in pairs]}
-            (output/'layout_failure.json').write_text(json.dumps(diagnostic, indent=2)+'\n')
+            _write_failure(output, failure_path, diagnostic)
             raise ValueError(f'UV chart isolation exhausted {maximum} passes with '
                              f'{len(pairs)} positive-area intersections; '
                              f'see {output / "layout_failure.json"}')
@@ -249,5 +436,24 @@ def run_pack(work_dir, settings):
     metadata['isolation_passes_used'] = len(history)-1
     metadata['canonical_order'] = 'native physical positions and UV_src; winding-preserving cyclic corner keys'
     np.savez_compressed(output/'packed.npz', **data)
+    # Audit the persisted payload, not merely a pre-serialization float64 view.
+    with np.load(output/'packed.npz') as serialized:
+        residual = overlap_pairs(serialized['uv_new'], serialized['tri'],
+                                 settings.get('image_size', 2048))
+        gltf_uv = _gltf_uv(serialized['uv_new'])
+        gltf_residual = overlap_pairs(gltf_uv, serialized['tri'], settings.get('image_size', 2048))
+        gltf_degenerate = np.flatnonzero(_signed_uv_area(gltf_uv, serialized['tri']) == 0)
+    if residual or gltf_residual or len(gltf_degenerate):
+        diagnostic = {'phase': 'serialized_uv_overlap', 'history': history,
+                      'remaining_pairs': [list(pair) for pair in residual],
+                      'gltf_pairs': [list(pair) for pair in gltf_residual],
+                      'gltf_degenerate_triangles': gltf_degenerate.tolist(),
+                      'error': f'{len(residual)} Blender / {len(gltf_residual)} glTF positive-area '
+                               f'intersections and {len(gltf_degenerate)} degenerate glTF UV triangles '
+                               'after serialization'}
+        _write_failure(output, failure_path, diagnostic)
+        raise ValueError(diagnostic['error'])
+    if 'residual_chart_placement' in metadata:
+        metadata['residual_chart_placement']['positive_pairs_after_serialization'] = 0
     (output/'layout.json').write_text(json.dumps(metadata, indent=2)+'\n')
     return metadata

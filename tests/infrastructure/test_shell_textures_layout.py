@@ -144,7 +144,9 @@ class BoundedCanonicalPacking(unittest.TestCase):
     def test_a_second_isolation_pass_can_converge(self):
         data, metadata = synthetic_layout(count=2)
         real_pack = packing._pack
+        real_isolate = packing._isolate
         calls = []
+        isolation_calls = []
 
         def delayed_pack(values, record, settings):
             calls.append(1)
@@ -152,10 +154,19 @@ class BoundedCanonicalPacking(unittest.TestCase):
                 return dict(values), copy.deepcopy(record)
             return real_pack(values, record, settings)
 
+        def delayed_isolate(values, record, pairs, settings):
+            isolation_calls.append(1)
+            if len(isolation_calls) == 1:
+                record = copy.deepcopy(record)
+                record['overlap_isolation'] = {'isolated_triangles': []}
+                return dict(values), record
+            return real_isolate(values, record, pairs, settings)
+
         with tempfile.TemporaryDirectory(prefix='isolation-converges-') as directory:
             path = Path(directory)
             self.write_case(path, data, metadata)
-            with mock.patch.object(packing, '_pack', side_effect=delayed_pack):
+            with mock.patch.object(packing, '_pack', side_effect=delayed_pack), \
+                    mock.patch.object(packing, '_isolate', side_effect=delayed_isolate):
                 result = packing.run_pack(path, {'image_size': 64, 'padding_pixels': 2})
             self.assertEqual(result['isolation_passes_used'], 2)
             self.assertEqual([x['positive_area_overlap_pairs'] for x in result['overlap_isolation_history']],
@@ -195,14 +206,117 @@ class BoundedCanonicalPacking(unittest.TestCase):
             path = Path(directory)
             self.write_case(path, data, metadata)
             with mock.patch.object(packing, '_pack', side_effect=lambda d, m, s: (dict(d), copy.deepcopy(m))):
-                with self.assertRaisesRegex(ValueError, 'exhausted 8 passes'):
-                    packing.run_pack(path, {'image_size': 64, 'padding_pixels': 2,
-                                           'overlap_isolation_max_passes': 8})
+                def no_isolation(d, m, pairs, settings):
+                    m = copy.deepcopy(m)
+                    m['overlap_isolation'] = {'isolated_triangles': []}
+                    return dict(d), m
+                with mock.patch.object(packing, '_isolate', side_effect=no_isolation):
+                    with self.assertRaisesRegex(ValueError, 'exhausted 8 passes'):
+                        packing.run_pack(path, {'image_size': 64, 'padding_pixels': 2,
+                                               'overlap_isolation_max_passes': 8})
             diagnostic = json.loads((path/'layout_failure.json').read_text())
             self.assertEqual(diagnostic['isolation_pass'], 8)
             self.assertEqual(len(diagnostic['history']), 9)
             self.assertEqual(diagnostic['remaining_pairs'], [[0, 1]])
             self.assertFalse((path/'packed.npz').exists())
+
+
+class ConservativeResidualPlacement(unittest.TestCase):
+    settings = {'image_size': 32, 'padding_pixels': 1, 'residual_placement_resolution': 64}
+
+    def case(self):
+        data, metadata = synthetic_layout(count=3)
+        data['chart'] = np.arange(3)
+        data['uv_new'] = np.array([
+            [20.125, 20.125], [35.875, 20.25], [20.125, 20.375],
+            [28.125, 20.1875], [29.125, 20.1875], [28.125, 20.25],
+            [45, 45], [49, 45], [45, 49]], float)/64
+        metadata['new_charts'] = [{'id': k} for k in range(3)]
+        return data, metadata
+
+    def test_subpixel_center_miss_moves_every_involved_chart_and_no_other(self):
+        from xbox_gamepad_physics.builders.shell_textures.coverage import chain_footprint
+        data, metadata = self.case()
+        before = {key: value.copy() for key, value in data.items()}
+        self.assertFalse(packing.raster(data['uv_new'][data['tri'][:2]]*32, (32, 32)).any())
+        self.assertGreater(len(packing._closed_xy(data['uv_new'], data['tri'][:1], 64,
+                                                chain_footprint())), 0)
+        self.assertEqual(overlap_pairs(data['uv_new'], data['tri'], 32), [(0, 1)])
+        result, report = packing._place_residual_charts(data, metadata, [(0, 1)], self.settings)
+        placements = report['residual_chart_placement']['placements']
+        self.assertEqual({x['chart'] for x in placements}, {0, 1})
+        self.assertEqual(overlap_pairs(result['uv_new'], result['tri'], 32), [])
+        np.testing.assert_array_equal(result['uv_new'][6:], before['uv_new'][6:])
+        for row in placements:
+            loops = result['tri'][result['chart'] == row['chart']].ravel()
+            delta = np.array(row['translation_bake_pixels'])/64
+            expected = (before['uv_new'][loops].astype(np.float32).astype(float)+delta).astype(np.float32)
+            np.testing.assert_array_equal(result['uv_new'][loops].astype(np.float32), expected)
+            old_edges = before['uv_new'][loops][1:]-before['uv_new'][loops][0]
+            new_edges = result['uv_new'][loops][1:]-result['uv_new'][loops][0]
+            np.testing.assert_array_equal(old_edges, new_edges)
+            self.assertEqual(row['area_scale'], 1)
+            self.assertEqual(row['rotation_change_degrees'], 0)
+        for key in data:
+            np.testing.assert_array_equal(data[key], before[key])
+
+    def test_first_free_padded_boxes_are_row_major(self):
+        data, metadata = self.case()
+        _, report = packing._place_residual_charts(data, metadata, [(0, 1)], self.settings)
+        a, b = report['residual_chart_placement']['placements']
+        self.assertEqual((a['x'], a['y']), (0, 0))
+        self.assertEqual((b['x'], b['y']), (a['width'], 0))
+
+    def test_first_free_box_can_reinsert_a_chart_at_its_old_position(self):
+        data, metadata = self.case()
+        data['uv_new'][:6] -= 18/64
+        result, report = packing._place_residual_charts(data, metadata, [(0, 1)], self.settings)
+        first = report['residual_chart_placement']['placements'][0]
+        self.assertEqual(first['chart'], 0)
+        self.assertEqual(first['translation_bake_pixels'], [0, 0])
+        np.testing.assert_array_equal(result['uv_new'][:3], data['uv_new'][:3])
+        self.assertEqual({x['chart'] for x in report['residual_chart_placement']['placements']}, {0, 1})
+        self.assertFalse(np.array_equal(result['uv_new'][3:6], data['uv_new'][3:6]))
+
+    def test_clean_input_is_byte_preserving_noop_including_metadata(self):
+        data, metadata = self.case()
+        before = data['uv_new'].tobytes()
+        result, record = packing._place_residual_charts(data, metadata, [], self.settings)
+        self.assertIs(result, data)
+        self.assertIs(record, metadata)
+        self.assertEqual(result['uv_new'].tobytes(), before)
+        self.assertNotIn('residual_chart_placement', record)
+
+    def test_fixed_seed_permutations_and_chart_labels_match_mapped_placement(self):
+        data, metadata = self.case()
+        baseline, _ = packing._place_residual_charts(data, metadata, [(0, 1)], self.settings)
+        for seed in [20261129, 20261130]:
+            changed = permuted_layout(data, seed)
+            pairs = overlap_pairs(changed['uv_new'], changed['tri'], 32)
+            labels = {0: 91, 1: 17, 2: 33}
+            changed['chart'] = np.array([labels[int(k)] for k in changed['chart']])
+            result, _ = packing._place_residual_charts(changed, metadata, pairs, self.settings)
+            self.assertEqual(mapped_uv(result), mapped_uv(baseline))
+
+    def test_no_space_is_a_hard_error_and_persistent_diagnostic(self):
+        data, metadata = synthetic_layout(count=2, density=100)
+        data['uv_new'] = np.tile([[0., 0.], [1., 0.], [0., 1.]], (2, 1))
+        with tempfile.TemporaryDirectory(prefix='residual-no-space-') as directory:
+            path = Path(directory)
+            work = path/'work'
+            work.mkdir()
+            np.savez_compressed(work/'unpacked.npz', **data)
+            (work/'layout.json').write_text(json.dumps(metadata))
+            persistent = path/'persistent'/'failure.json'
+            with mock.patch.object(packing, '_pack', side_effect=lambda d, m, s: (dict(d), copy.deepcopy(m))):
+                with self.assertRaisesRegex(packing.ResidualPlacementError, 'exceeds atlas'):
+                    packing.run_pack(work, {'image_size': 64, 'padding_pixels': 2},
+                                     failure_path=persistent)
+            self.assertEqual((work/'layout_failure.json').read_bytes(), persistent.read_bytes())
+            diagnostic = json.loads(persistent.read_text())
+            self.assertEqual(diagnostic['phase'], 'residual_chart_placement')
+            self.assertEqual(diagnostic['remaining_pairs'], [[0, 1]])
+            self.assertFalse((work/'packed.npz').exists())
 
 
 @unittest.skipUnless(os.environ.get('XGP_BLENDER'), 'set XGP_BLENDER for the pinned native-mesh boundary test')

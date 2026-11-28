@@ -86,14 +86,25 @@ def tools(blender):
             **package_versions(('numpy', 'scipy', 'Pillow'))}
 
 
-def generate(output, *, versions, blender, **_):
+def generate(output, *, versions, blender, inputs=None, work_dir=None,
+             diagnostics_dir=None, **_):
     corrected = versions.resolve('corrected_source')
     if corrected is None:
         raise ValueError('shell_textures is disabled because corrected_source is none')
     correction = versions.resolve('shell_correction_data')
     if correction is None:
         raise ValueError('shell_textures requires shell_correction_data')
+    options = {}
+    if work_dir is not None:
+        options['work_dir'] = Path(work_dir)
+    if diagnostics_dir is not None:
+        options['diagnostics_dir'] = Path(diagnostics_dir)
+    elif inputs is not None:
+        # regenerate_assets places inputs at <caller work>/chain-*/inputs,
+        # while the stage output and default work are in another temp tree.
+        # Keep failure evidence beside those trees, where cleanup retains it.
+        options['diagnostics_dir'] = Path(inputs).resolve().parent.parent / 'shell_textures_diagnostics'
     return builders()[0](
         Path(output), corrected_glb=Path(corrected) / CORRECTED_GLB,
         correction_data=Path(correction), blender=blender,
-        parameters=parameters())
+        parameters=parameters(), **options)

@@ -11,6 +11,6 @@ def apply_blender(ob, work_dir, settings):
     return apply(ob, work_dir, settings)
 
 
-def run_pack(work_dir, settings):
+def run_pack(work_dir, settings, *, failure_path=None):
     from .packing import run_pack as pack
-    return pack(work_dir, settings)
+    return pack(work_dir, settings, failure_path=failure_path)
