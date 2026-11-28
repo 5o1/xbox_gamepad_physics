@@ -28,6 +28,7 @@ from xbox_gamepad_physics.robotwin.errors import (
 )
 from xbox_gamepad_physics.robotwin.install import install_native_assets
 from xbox_gamepad_physics.robotwin import loader as loader_module
+from xbox_gamepad_physics.robotwin.scene_flags import SceneFlags, SceneFlagWarning
 
 
 class FakeJoint:
@@ -144,6 +145,18 @@ class FakeLoader:
         return self.articulation
 
 
+class ReadOnlyPhysxSystem:
+    """Exposes only the a4 readback; any other attribute access fails."""
+
+    def __init__(self, value):
+        self.value = value
+        self.calls = 0
+
+    def get_enable_external_forces_every_iteration(self):
+        self.calls += 1
+        return self.value
+
+
 class FakeScene:
     def __init__(self, loader):
         self.loader = loader
@@ -247,7 +260,7 @@ def ready_urdf():
 
 class RoboTwinRuntimeTest(unittest.TestCase):
     def _load(self, *, use_multiple=True, task_wrapper=False, collision="coacd", version="3.0.3",
-              backend_options=None, timestep=None, iterations=None):
+              backend_options=None, timestep=None, iterations=None, physx_system=None):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         urdf = Path(temporary.name).resolve() / "mobility.urdf"
@@ -256,6 +269,8 @@ class RoboTwinRuntimeTest(unittest.TestCase):
         fake_loader = FakeLoader(articulation, use_multiple=use_multiple)
         scene = FakeScene(fake_loader)
         scene.timestep = timestep
+        if physx_system is not None:
+            scene.physx_system = physx_system
         passed_scene = SimpleNamespace(scene=scene) if task_wrapper else scene
         link_builder = SimpleNamespace(name="shell", collision_records=["original"])
         link_builder.add_nonconvex_collision_from_file = lambda path: link_builder.collision_records.append(path)
@@ -325,6 +340,64 @@ class RoboTwinRuntimeTest(unittest.TestCase):
         self.assertIsNone(pad.solver_policy.validated_timestep_s)
         with self.assertRaisesRegex(SceneCompatibilityError,'scene.timestep'):
             self._load(backend_options=options)
+
+    def _load_recording_scene_flag_warnings(self, physx_system):
+        import warnings
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            pad, *_ = self._load(physx_system=physx_system)
+        return pad, [w for w in caught if issubclass(w.category, SceneFlagWarning)]
+
+    def test_external_forces_option_true_loads_silently_with_readback(self):
+        system = ReadOnlyPhysxSystem(True)
+        pad, caught = self._load_recording_scene_flag_warnings(system)
+        self.assertEqual(caught, [])
+        self.assertEqual(pad.scene_flags, SceneFlags(True, "physx_scene_readback", "3.0.3"))
+        self.assertEqual(system.calls, 1)
+
+    def test_external_forces_option_false_warns_but_loads_unchanged(self):
+        system = ReadOnlyPhysxSystem(False)
+        pad, caught = self._load_recording_scene_flag_warnings(system)
+        self.assertEqual(len(caught), 1)
+        message = str(caught[0].message)
+        self.assertIn("enable_external_forces_every_iteration is False in this scene", message)
+        self.assertIn("set_scene_config(enable_tgs=True, enable_external_forces_every_iteration=True)", message)
+        self.assertIn("Loading continues unchanged", message)
+        self.assertEqual(caught[0].filename, __file__)
+        self.assertEqual(pad.scene_flags, SceneFlags(False, "physx_scene_readback", "3.0.3"))
+        self.assertEqual(system.calls, 1)
+        self.assertEqual(pad.joint_names, ("button_a", "left_stick_x"))
+
+    def test_missing_external_forces_readback_warns_cannot_confirm(self):
+        for system in (None, SimpleNamespace()):
+            with self.subTest(system=system):
+                pad, caught = self._load_recording_scene_flag_warnings(system)
+                self.assertEqual(len(caught), 1)
+                message = str(caught[0].message)
+                self.assertIn("cannot be confirmed: scene.physx_system has no "
+                              "get_enable_external_forces_every_iteration() readback", message)
+                self.assertIn("installed SAPIEN: 3.0.3;", message)
+                self.assertIn("exist from 3.0.3+concon.physx5.6.1.a4", message)
+                self.assertIn("Loading continues unchanged", message)
+                self.assertEqual(pad.scene_flags, SceneFlags(None, "unavailable", "3.0.3"))
+
+    def test_recommended_scene_config_returns_values_only(self):
+        import json
+        options = json.loads((ROOT/'references/full_controls.json').read_text())['backend_options']['robotwin']
+        description = SimpleNamespace(backend_options={'solver_iterations': options['solver_iterations']})
+        with (
+            mock.patch.object(loader_module, "_validated_description", return_value=description) as validated,
+            mock.patch.object(loader_module, "_import_sapien", side_effect=AssertionError("no SAPIEN")),
+        ):
+            for dt, expected in ((.001, (10, 1)), (.004, (64, 16))):
+                with self.subTest(dt=dt):
+                    self.assertEqual(loader_module.recommended_scene_config(dt), {
+                        "enable_tgs": True, "enable_external_forces_every_iteration": True,
+                        "timestep_s": dt, "solver_iterations": expected,
+                        "solver_policy_source": "timestep_policy"})
+            validated.assert_called_with("full_controls")
+            with self.assertRaisesRegex(ValueError, "timestep_s is required"):
+                loader_module.recommended_scene_config(None)
 
     def test_direct_scene_loads_absolute_resource_and_configures_by_name(self):
         wrapper, articulation, fake_loader, pose, urdf = self._load()

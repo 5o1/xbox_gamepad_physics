@@ -129,6 +129,16 @@ class XboxOneSArticulation(SignalHandleMixin):
         return self._solver_policy
 
     @property
+    def scene_flags(self):
+        """Immutable load-time readback of scene creation options.
+
+        ``scene_flags.enable_external_forces_every_iteration`` is True/False as
+        read from the created PhysX scene, or None when the installed SAPIEN has
+        no readback. Loading warns, but does not block, unless it is True.
+        """
+        return getattr(self, "_scene_flags", None)
+
+    @property
     def root_fixed(self) -> bool:
         """Whether the existing articulation root is fixed (read-only)."""
         kind = self._articulation.root.joint.type
