@@ -80,7 +80,7 @@ def shading_normals(api, mesh, world, scale_mm, values):
     return api["band_normals"](mesh, world, scale_mm)
 
 
-def apply(data):
+def apply(data, *, capture_correspondence=False):
     """Copy evaluated frame-zero parts, correcting the body in object-local space."""
     import bpy
     import numpy as np
@@ -128,6 +128,9 @@ def apply(data):
         world = evaluated.matrix_world.copy()
         results["vertices"] += len(mesh.vertices)
         if "Controller Body" in obj.name:
+            if capture_correspondence:
+                from .normals_correspondence import capture_source_coordinates
+                capture_source_coordinates(mesh)
             matched, moved = displacement(mesh, world, table, inverse_table_rotation, tree, offsets, scale_mm, values)
             results.update(matched=matched, moved=moved)
             if moved:
