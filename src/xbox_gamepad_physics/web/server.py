@@ -246,6 +246,8 @@ class Handler(SimpleHTTPRequestHandler):
         route = next((prefix for prefix in sorted(self.roots, key=len, reverse=True)
                       if prefix != "/" and path.startswith(prefix)), "/")
         root = self.roots[route].resolve()
+        if root.is_file():
+            return str(root) if path == route else str(root.parent / "__denied__")
         target = (root / path[len(route):]).resolve()
         if not target.is_relative_to(root):
             return str(root / "__denied__")
@@ -267,17 +269,24 @@ def create_viewer_server(*, resources=None, archive=None, offline=False, blender
     worker_env = gpu_environment(gpu) if blender else None
     root, inputs = prepare_inputs(resources=resources, archive=archive, offline=offline,
                                   optional_files=(REFERENCE_INPUT,))
-    from xbox_gamepad_physics.builders.build_resources import build, nodes
+    from xbox_gamepad_physics.builders.build_resources import build
     # Reuse the same kinematics DAG node; no separate viewer generation tree.
-    build(root, inputs=inputs, graph=(nodes(inputs)[0],))
-    assets = inputs / "assets/xbox_one_s/visual"
+    build(root, inputs=inputs, targets=("kinematics",))
+    from xbox_gamepad_physics.asset_versions import resolve_asset, selected_source
+    asset_root = inputs / "assets/xbox_one_s"
+    assets = resolve_asset(asset_root, "static_visual")
+    source = selected_source(asset_root)
+    source_files = list(source.glob("*.glb"))
+    if len(source_files) != 1:
+        raise ResourceError(f"{source}: expected exactly one source GLB")
     _, variant = validate_asset_variant(root, assets, "xbox_one_s",
         registry_path=DATA_ROOT / "assets/asset_index.json", generated_root=root,
         viewer_root=UI_ROOT)
     vendor = WEB_DATA / "vendor/three"
     validate_vendor(root, vendor, record_path=WEB_DATA / "viewer_design.json")
     roots = {"/": UI_ROOT, "/viewer/": UI_ROOT, "/assets/": assets,
-        "/source/": inputs / "assets/xbox_one_s/source",
+        "/source/": source,
+        "/source/xbox_one_s_controllergamepad_animated.glb": source_files[0],
         "/approved/": inputs / "assets/xbox_one_s",
         "/accepted-reference/": inputs / "assets/xbox_one_s/render", "/generated/": root,
         "/vendor/": vendor, "/registry/": DATA_ROOT / "assets",

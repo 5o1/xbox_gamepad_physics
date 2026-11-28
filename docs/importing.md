@@ -8,7 +8,7 @@ wheel 包含包内 DAG、生成器与版本化的小证据（references、specs 
 输入 zip 只含审定输入：作者原 GLB、已批准静态 visual 快照及实际读取文件、冻结 visual_meshbase、collision meshbase、
 v0.2.0 冻结 CoACD 凸包、批准的 Cycles 场景及所需文件，以及这些输入的来源、署名和许可。
 静态 visual 和 meshbase 一样不在用户机器上重新导出，基础构建不需要 Blender。
-外观节点消费冻结的 visual_meshbase，保留 6,590 个不透明面与仅在 ABXY 的 256 个半透明面；
+外观节点消费配置选择的 visual_meshbase，不透明面数为对应 inventory 的三角形总数减去仅在 ABXY 的 256 个半透明面；
 SAPIEN 材质按 `materials.json` 用常数 64/255 选择透明 pass，源贴图 alpha 保持原样。
 运动学、运动契约、sim_visual、URDF/manifest 和 SDF 网格均在本地生成；用户端不运行 CoACD。
 

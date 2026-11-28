@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "resource": "visual_meshbase",
+  "version": "2026-11-29-ea4822b0",
+  "created": "2026-11-29",
+  "fingerprint": "ea4822b0",
+  "generator": {
+    "path": "scripts/build_visual_meshbase.py",
+    "git_commit": null
+  },
+  "tools": {
+    "python": "3.10.12",
+    "numpy": "2.2.6",
+    "Pillow": "12.3.0"
+  },
+  "upstream": {
+    "static_visual": "2026-11-29-eacb24fb"
+  },
+  "files": {
+    "README.md": "43adb621fbd10a6ba5ff4f625a658cb7ba547fc56d04ff14c036c496b5bc83ed",
+    "generation_recipe.json": "7d88da93c33129cfd498d95466a321418ee70ec48b9d08b87150c91398346521",
+    "manifest.json": "cbb6e2b97710607bae4a20656d788f031d70bdda3822a6adae626dc137dd7308",
+    "materials.json": "c846043c3992a3771437d63d9686e9ff505f2a8f18f82f2fc2efaaf38f67c88c",
+    "visual_meshbase.glb": "9e99d9dddb57673d9de55d109262e2b2f3291f77a974c002d5a6c1845fe98397"
+  },
+  "notes": "Automatically regenerated; no new visual/contact approval implied. git_commit is null because source-only copies need not include Git metadata; generation_recipe.json records the generator Git blob identities."
+}

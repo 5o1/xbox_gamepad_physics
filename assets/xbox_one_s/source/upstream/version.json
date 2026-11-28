@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "fingerprint": null,
+  "fingerprint_reason": "Migrated snapshot; not produced by the versioned generator.",
+  "resource": "source",
+  "version": "upstream",
+  "created": null,
+  "generator": {
+    "path": null,
+    "git_commit": null
+  },
+  "tools": {},
+  "upstream": {},
+  "files": {
+    "xbox_one_s_controllergamepad_animated.glb": "5c5671c83a9cf15db4b8399e7010aa7d5cde915687ceb348b583eb00b0ed24e2"
+  },
+  "notes": "Migration only: original snapshot files are unchanged. Metadata comes from the existing inventory, manifest and README. Null generator commit/tool versions/creation date mean not recorded in surviving evidence; no simulator defaults were inferred. Original upstream author GLB by BatonyRobson, CC BY 4.0; no local generator or creation date is recorded."
+}

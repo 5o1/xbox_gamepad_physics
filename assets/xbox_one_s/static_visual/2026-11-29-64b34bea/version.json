@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "resource": "static_visual",
+  "version": "2026-11-29-64b34bea",
+  "created": "2026-11-29",
+  "fingerprint": "64b34bea",
+  "generator": {
+    "path": "scripts/export_xbox_one_s_visual_parts.py",
+    "git_commit": null
+  },
+  "tools": {
+    "python": "3.10.12",
+    "blender": "4.5.9",
+    "gltf_addon": "4.5.51"
+  },
+  "upstream": {
+    "corrected_source": "2026-11-29-cc244bab"
+  },
+  "files": {
+    "00_A_Button_VISUAL_UNCALIBRATED.obj": "808c46eee7df1e5cb2ce2a956c10bd88e6aa465d8b64da3fd8b3a8a3db6dce77",
+    "01_B_Button_VISUAL_UNCALIBRATED.obj": "2148eb116827ba63e8d545eeeff2a52210d02e1041a281a98d0f4ae1e46521a0",
+    "02_Bumper_L_VISUAL_UNCALIBRATED.obj": "848515b9fb0a7f3ba7a6583b4c04325bd261578a15948f1dfffc638e258e5513",
+    "03_Bumper_R_VISUAL_UNCALIBRATED.obj": "cf0601176e4f938035fd72bbaa3e2a2a45977156ce98e97db5adfda0aeae9d55",
+    "04_Connect_Button_VISUAL_UNCALIBRATED.obj": "c59fbd6540c88cbd3ae76c059dbfdf9165adb4d361b86755b93279504b242aa4",
+    "05_Controller_Body_VISUAL_UNCALIBRATED.obj": "3fd63403dfbac10f66a7238db19a2f94d76928134981e1768d551f2c3a6b7212",
+    "06_D-Pad_VISUAL_UNCALIBRATED.obj": "ba38666f422a1624cca39af3930289ab3b28a7c6590d07805a4984475e48eec3",
+    "07_Menu_L_VISUAL_UNCALIBRATED.obj": "015c45fcb7e9508a772b4ce770ba50c7644f96143994684080e579434992c948",
+    "08_Menu_R_VISUAL_UNCALIBRATED.obj": "c543a6d638836639ab2ebe193cf9f0d183c193d5adc53a1f84a7526d7dd65f2d",
+    "09_Stick_L_VISUAL_UNCALIBRATED.obj": "bfabe2b3b4dc97f07a6fa3db60953775d0cef1af7e2829aa33cae032e96c83a2",
+    "10_Stick_R_VISUAL_UNCALIBRATED.obj": "90c86d4be2363fcc7bd820d7bb02fb2438904e0b9aa51090afeeffc3cedd1b7d",
+    "11_Trigger_L_VISUAL_UNCALIBRATED.obj": "6e5529a87087a9e7fa0a746e30e6e5d7906b17b708940c785b563cd0577834c5",
+    "12_Trigger_R_VISUAL_UNCALIBRATED.obj": "cdb50d66e8c93f3cee20fda51c7189b91917a6bae3019cf1f3e053e4651e27b2",
+    "13_X_Button_VISUAL_UNCALIBRATED.obj": "a22fb24fc5d398689997e19b1a37a164a459c9b1f410856d045baba5c9e92789",
+    "14_XboxButton_VISUAL_UNCALIBRATED.obj": "902cfb29db4b8c0aab8e20423b8ac1e7743b1449e606ca198ff7ca1a6314304f",
+    "15_Y_Button_VISUAL_UNCALIBRATED.obj": "b7d7e001d0b300d3f284ce45cf6d6db76dadc3f0b97af5b9d77b362741961990",
+    "README.md": "a5339b62841acf09c978bec547a2354c3353a2fc82146b5e90eb87cee1941814",
+    "Xbox_One_S_BatonyRobson_STATIC_VISUAL_UNCALIBRATED.glb": "43e021ebb5549fb92bc20175a626659f4580484f69734d829802b9734ff57f1d",
+    "generation_recipe.json": "c88e9ac1616194d1fb2e0a0b05677901251dd5820c8a67be964c2b138334e696",
+    "inventory.json": "b86d002495b1b4fafe7596112b171a26d92e4c028205bec657941a408d333fe3"
+  },
+  "notes": "Automatically regenerated; no new visual/contact approval implied. git_commit is null because source-only copies need not include Git metadata; generation_recipe.json records the generator Git blob identities."
+}

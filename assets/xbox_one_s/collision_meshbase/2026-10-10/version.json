@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "fingerprint": null,
+  "fingerprint_reason": "Migrated snapshot; not produced by the versioned generator.",
+  "resource": "collision_meshbase",
+  "version": "2026-10-10",
+  "created": "2026-10-10",
+  "generator": {
+    "path": "scripts/build_collision_meshbase.py",
+    "git_commit": "9bf91a3"
+  },
+  "tools": {
+    "python": null,
+    "trimesh": null
+  },
+  "upstream": {
+    "visual_meshbase": "2026-10-16"
+  },
+  "files": {
+    "README.md": "237b87feafa2e22f1c6e001504009bdad556086a597ee0b3bfc3257e12d05f23",
+    "manifest.json": "8514d41c7d3ccf4d0f832b4e630681a74a4528cd2edfae38781fe2452bf41648",
+    "meshes/a.obj": "9c682071b5ac459e85fb9987df43cbb6266467531b9cf0ba33f0013eb6385f11",
+    "meshes/b.obj": "12e4b326617c8ab9bf56ae6de30d8e369464d971483c48e20c96233ee54d577d",
+    "meshes/dpad.obj": "153383d59dfd41dc559be1bec226167aac6133fe22a1878e2316a62981c2ed22",
+    "meshes/guide.obj": "130b4b2308e449ee1e7d3a24033a5d8affe4034483c2153643564d066ad0bb04",
+    "meshes/left_shoulder.obj": "9a545511771554b595e753c53d82812905daa07821a219b018df0cb770d73627",
+    "meshes/left_stick.obj": "99599a043ef18439ec105340abbf72f9b6c1fb20c86c15edbe8c89721c8dd677",
+    "meshes/left_trigger.obj": "4ca621bd446ad9a2cdf511a10f158dac332de1de65c475cb444e1758967adb24",
+    "meshes/menu.obj": "d75890bc69b1a43333c79539e4aa8f2adec45c84b89544c2e9eea575ee3e1337",
+    "meshes/pair.obj": "646d1561e254983908169fa658a550002f4463fe266dcf8d21029287a6cae216",
+    "meshes/right_shoulder.obj": "73a2d72a4d96efc5dcc97980180227194501934004cc0c6c081d35865cb5714c",
+    "meshes/right_stick.obj": "c7ad00c987393c884d18116690d7e0fe04b0aea842153f873580178bebc167b3",
+    "meshes/right_trigger.obj": "890b1f91bac2fe25669cb46b465df3f5c9e895f5adde473339d72fb4aa46c5df",
+    "meshes/shell.obj": "7c3f92e09c6f6a7f07f050065d3f67842d6dcc1cd08d1f1cbbc264f242c20a14",
+    "meshes/shell_front_plate.obj": "094a383c0f6005eb16af64f1b988fb23f50b26fefd3a19ddde40f51f3d6a589d",
+    "meshes/view.obj": "ff30232634b3becf5e05e992ceb10dc017d26cba1eeddfa067bb9ec9f63c8a93",
+    "meshes/x.obj": "c159d19c3c44515662c46785b4b5c36ef1144b4314f5d106a27ff7d51b79795e",
+    "meshes/y.obj": "543688e35b427a5b9a584dd9ce7c72d7eaff7aa86ee45ae4e9e541f963bb3a81"
+  },
+  "notes": "Migration only: original snapshot files are unchanged. Metadata comes from the existing inventory, manifest and README. Null generator commit/tool versions/creation date mean not recorded in surviving evidence; no simulator defaults were inferred. The visual_meshbase link is a retrospective dependency registration to the unchanged STATIC_VISUAL ancestor, not a claim that the later 2026-10-16 face-group split existed on the collision creation date. Historical generator commit is 9bf91a3 for 2026-10-10 per the archive README; full SHA is not recorded there."
+}

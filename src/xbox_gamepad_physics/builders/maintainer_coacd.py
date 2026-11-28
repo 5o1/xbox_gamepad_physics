@@ -1,4 +1,8 @@
-"""Build backend-neutral CoACD and unchanged per-shell SDF geometry in metres."""
+"""Generate versionable CoACD inputs in the layout consumed by common_collision.
+
+This maintainer-only module never runs during user resource builds. Geometry
+helpers are shared with the consumer so there is only one OBJ/shell convention.
+"""
 from __future__ import annotations
 
 import argparse
@@ -7,149 +11,131 @@ import inspect
 import json
 import os
 from pathlib import Path
-import shutil
+import tempfile
 
 import numpy as np
-import trimesh
 
 from .paths import ROOT, DATA_ROOT
-MESHBASE = ROOT / "assets/xbox_one_s/collision_meshbase"
+from .common_collision import read_obj, face_shells, write_hulls
+from .coacd_containment import repair_obj
+from xbox_gamepad_physics.asset_versions import publish_version, resolve_asset
+
+ASSETS = ROOT / "assets/xbox_one_s"
 POLICY = DATA_ROOT / "references/full_controls.json"
-DEFAULT_OUTPUT = ROOT / "build/standalone/common/xbox_one_s/collision"
 
 
-def read_obj(path):
-    vertices, faces = [], []
-    for line in Path(path).read_text().splitlines():
-        fields = line.split()
-        if fields and fields[0] == "v":
-            vertices.append([float(x) for x in fields[1:4]])
-        elif fields and fields[0] == "f":
-            if len(fields) != 4:
-                raise ValueError(f"expected triangular mesh: {path}")
-            faces.append([int(x) - 1 for x in fields[1:]])
-    return np.asarray(vertices, dtype=np.float64), np.asarray(faces, dtype=np.int32)
-
-
-def face_shells(faces):
-    """Edge-connected shells, ordered by their first face in the source file."""
-    edges, neighbours = {}, [set() for _ in faces]
-    for index, face in enumerate(faces):
-        for a, b in zip(face, np.roll(face, -1)):
-            edges.setdefault(tuple(sorted((int(a), int(b)))), []).append(index)
-    for uses in edges.values():
-        if len(uses) != 2:
-            raise ValueError("meshbase must have exactly two faces per edge")
-        a, b = uses
-        neighbours[a].add(b)
-        neighbours[b].add(a)
-    pending, shells = set(range(len(faces))), []
-    while pending:
-        stack, shell = [min(pending)], []
-        while stack:
-            index = stack.pop()
-            if index in pending:
-                pending.remove(index)
-                shell.append(index)
-                stack.extend(neighbours[index])
-        shells.append(np.asarray(sorted(shell), dtype=np.int32))
-    return shells
-
-
-def shell_meshes(path):
-    vertices, faces = read_obj(path)
-    result = []
-    for indices in face_shells(faces):
-        selected = faces[indices]
-        used, inverse = np.unique(selected, return_inverse=True)
-        result.append(trimesh.Trimesh(vertices[used], inverse.reshape(-1, 3), process=False))
-    return result
-
-
-def shell_obj_bytes(path, indices):
-    """Retain source vertex text and face order; reindex only the split shell."""
-    lines = Path(path).read_text().splitlines(keepends=True)
-    vertex_lines = [line for line in lines if line.startswith("v ")]
-    _, faces = read_obj(path)
-    selected = faces[indices]
-    used = np.unique(selected)
-    remap = {int(old): new + 1 for new, old in enumerate(used)}
-    return ("".join(vertex_lines[i] for i in used) + "".join(
-        "f " + " ".join(str(remap[int(i)]) for i in face) + "\n" for face in selected
-    )).encode()
-
-
-def write_hulls(path, hulls):
-    lines, offset = [], 0
-    for index, (vertices, faces) in enumerate(hulls):
-        lines.append(f"o hull_{index}")
-        lines.extend("v " + " ".join(format(float(x), ".17g") for x in row) for row in vertices)
-        lines.extend("f " + " ".join(str(int(x) + offset + 1) for x in row) for row in faces)
-        offset += len(vertices)
-    Path(path).write_text("\n".join(lines) + "\n")
-
-
-def build(output=DEFAULT_OUTPUT, *, meshbase=MESHBASE, policy=POLICY):
+def _build(output: Path, *, meshbase: Path, policy: Path):
     os.environ["OMP_NUM_THREADS"] = "1"
     import coacd
 
     version = importlib.metadata.version("coacd")
-    source = json.loads(Path(policy).read_text())["collision_policy"]
+    source = json.loads(policy.read_text())["collision_policy"]
     if version != source["coacd"]["version"]:
         raise ValueError(f"requires coacd {source['coacd']['version']}; found {version}")
-    output, meshbase = Path(output), Path(meshbase)
-    for folder in ("coacd", "sdf"):
-        (output / folder).mkdir(parents=True, exist_ok=True)
-    defaults = {name: p.default for name, p in inspect.signature(coacd.run_coacd).parameters.items() if name != "mesh"}
+    (output / "meshes").mkdir(parents=True)
+    defaults = {name: p.default for name, p in inspect.signature(coacd.run_coacd).parameters.items()
+                if name != "mesh"}
     parameters = {**defaults, **source["coacd"]["parameters"]}
-    manifest = {"schema_version": 1, "units": "m", "coordinate_frame": "simulation",
-                "method": source["method"], "coacd": {"version": version, "parameters": parameters, "threads": 1},
-                "sdf": source["sdf"], "components": {}, "required_files": []}
+    manifest = {
+        "schema_version": 1, "units": "m", "coordinate_frame": "simulation",
+        "method": source["method"], "collision_policy": source,
+        "coacd": {"version": version, "parameters": parameters, "threads": 1},
+        "components": {}, "required_files": [],
+        "containment": {
+            "method": "H1 deterministic source-vertex hull growth",
+            "tolerance_m": 1e-5,
+            "assignment": "smallest true Euclidean outside distance; lowest hull ordinal on exact ties",
+            "serialization": "unchanged OBJ bytes on no-op; canonical outward faces and .17g coordinates after growth",
+            "continuous_surface_certificate": None,
+            "limitation": "The vertex/halfspace gate does not certify continuous triangle surfaces or solid interiors.",
+            "changed_components": [],
+        },
+        "notes": "Regenerated geometry; no contact-physics or visual approval is implied.",
+    }
+    # Historical approximation errors apply to the old hulls, not this output.
+    manifest["collision_policy"] = {
+        **source, "uncertainty_by_component": None,
+        "uncertainty_reason": "Approximation error has not been measured for these regenerated hulls.",
+    }
     meshes = json.loads((meshbase / "manifest.json").read_text())["meshes"]
     for component, relative in meshes.items():
-        path = meshbase / relative
-        vertices, faces = read_obj(path)
-        shells, hulls, settings, sdf_files = face_shells(faces), [], [], []
-        if component in {"left_stick", "right_stick"} and [len(s) for s in shells] != [350, 336]:
-            raise ValueError(f"{component}: expected main/ring shells with 350/336 faces")
+        vertices, faces = read_obj(meshbase / relative)
+        shells, hulls, settings = face_shells(faces), [], []
+        thresholds = source["coacd"]["thresholds"].get(component)
+        if thresholds is not None and len(thresholds) != len(shells):
+            raise ValueError(f"{component}: policy has {len(thresholds)} per-shell thresholds "
+                             f"but meshbase has {len(shells)} shells")
         for k, indices in enumerate(shells):
             selected = faces[indices]
             used, inverse = np.unique(selected, return_inverse=True)
-            threshold = source["coacd"]["thresholds"].get(component, [0.05] * len(shells))[k]
+            threshold = (thresholds[k] if thresholds is not None
+                         else source["coacd"]["default_threshold"])
             config = {**parameters, "threshold": threshold}
-            parts = coacd.run_coacd(coacd.Mesh(vertices[used], inverse.reshape(-1, 3).astype(np.int32)), **config)
+            parts = coacd.run_coacd(
+                coacd.Mesh(vertices[used], inverse.reshape(-1, 3).astype(np.int32)), **config)
+            if not parts:
+                raise ValueError(f"{component}, shell {k}: CoACD returned no hulls")
             hulls.extend(parts)
-            settings.append({"shell": k, "face_count": len(indices), "threshold": threshold, "hull_count": len(parts)})
-            sdf_file = f"sdf/{component}_{k}.obj"
-            if len(shells) == 1:
-                shutil.copyfile(path, output / sdf_file)
-            else:
-                (output / sdf_file).write_bytes(shell_obj_bytes(path, indices))
-            sdf_files.append(sdf_file)
-        coacd_file = f"coacd/{component}.obj"
-        write_hulls(output / coacd_file, hulls)
+            settings.append({"shell": k, "face_count": len(indices),
+                             "threshold": threshold, "hull_count": len(parts)})
+        relative = f"meshes/{component}.obj"
+        write_hulls(output / relative, hulls)
+        original_payload = (output / relative).read_bytes()
+        payload, containment = repair_obj(vertices, original_payload)
+        if payload != original_payload:
+            (output / relative).write_bytes(payload)
+            manifest["containment"]["changed_components"].append(component)
         manifest["components"][component] = {
-            "coacd": [coacd_file], "sdf": sdf_files, "shell_count": len(shells),
-            "hull_count": len(hulls), "max_hull_vertices": max(len(v) for v, _ in hulls), "shells": settings,
+            "file": relative, "coacd": [f"coacd/{component}.obj"],
+            "shell_count": len(shells), "hull_count": len(hulls),
+            "max_hull_vertices": max(row["new_vertices"] for row in containment["per_hull"]),
+            "shells": settings, "containment": containment,
         }
-        manifest["required_files"].extend([coacd_file, *sdf_files])
+        manifest["required_files"].append(relative)
         print(f"{component}: {len(shells)} shells, {len(hulls)} hulls", flush=True)
     (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    (output / "README.md").write_text(
+        "# Xbox One S CoACD resource\n\n"
+        "Generated automatically from the selected collision_meshbase. Model by "
+        "BatonyRobson, licensed under [CC BY 4.0]"
+        "(https://creativecommons.org/licenses/by/4.0/legalcode).\n\n"
+        "`manifest.json` records the policy, actual CoACD defaults, thresholds and "
+        "per-shell hull counts. `components.*.file` points to the source hull OBJ; "
+        "`coacd` names its runtime destination. User builds copy these hulls and "
+        "derive SDF shells from meshbase; they never run CoACD.\n\n"
+        "H1 checks every source meshbase vertex against the hull union at the unchanged "
+        "10 um normalized-halfspace tolerance. Missed vertices are assigned in batches "
+        "to the hull with the smallest true Euclidean outside distance, with lowest "
+        "ordinal on exact ties, then those hulls are grown by a convex hull and rechecked. "
+        "The manifest records changed components/hulls and growth. A no-op retains "
+        "the original CoACD OBJ bytes. This vertex gate is not a continuous-triangle "
+        "surface or solid-interior containment certificate.\n\n"
+        "Regenerate with `python3 scripts/regenerate_assets.py --through collision_coacd`. "
+        "A new version does not imply appearance, contact or hardware validation. "
+        "Previous versions remain available through resource_versions.json.\n")
+    return manifest
+
+
+def build(output, *, meshbase=None, policy=POLICY, asset_root=ASSETS):
+    """Write one immutable candidate; an identical existing output is reused."""
+    meshbase = Path(meshbase) if meshbase is not None else resolve_asset(asset_root, "collision_meshbase")
+    output = Path(output).resolve()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".coacd-", dir=output.parent) as directory:
+        staged = Path(directory) / "resource"
+        manifest = _build(staged, meshbase=meshbase, policy=Path(policy))
+        publish_version(staged, output)
     return manifest
 
 
 def main():
-    import datetime
-    parser=argparse.ArgumentParser(description="Maintainer-only CoACD regeneration; archives the previous snapshot first")
-    parser.add_argument("--output",type=Path,required=True,help="separate review output, never replaces the frozen snapshot")
-    parser.add_argument("--snapshot",type=Path,default=ROOT/"assets/xbox_one_s/collision_coacd")
-    parser.add_argument("--archive",type=Path,required=True,help="new directory for the intact previous snapshot")
-    parser.add_argument("--meshbase",type=Path,default=MESHBASE)
-    parser.add_argument("--policy",type=Path,default=POLICY)
-    args=parser.parse_args()
-    if args.archive.exists():parser.error("archive destination must not exist")
-    if args.output.resolve()==args.snapshot.resolve():parser.error("generate to separate review output; adoption requires review")
-    shutil.copytree(args.snapshot,args.archive)
-    build(output=args.output,meshbase=args.meshbase,policy=args.policy)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, required=True, help="new immutable candidate directory")
+    parser.add_argument("--asset-root", type=Path, default=ASSETS)
+    parser.add_argument("--meshbase", type=Path)
+    parser.add_argument("--policy", type=Path, default=POLICY)
+    build(**vars(parser.parse_args()))
 
-if __name__=="__main__":main()
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,416 @@
+{
+  "schema_version": 1,
+  "units": "m",
+  "coordinate_frame": "simulation",
+  "method": "Repair the meshbase into closed shells, then apply CoACD per component and per shell; CoACD replaces primitives by default, with SDF available as a loading option",
+  "collision_policy": {
+    "method": "Repair the meshbase into closed shells, then apply CoACD per component and per shell; CoACD replaces primitives by default, with SDF available as a loading option",
+    "coordinate_frame": "simulation (x,-z,y), Z up; metres; meshbase already converted",
+    "coacd": {
+      "version": "1.0.14",
+      "threads": 1,
+      "parameters": {
+        "seed": 0,
+        "max_ch_vertex": 255
+      },
+      "thresholds": {
+        "shell": [
+          0.03
+        ],
+        "dpad": [
+          0.03
+        ],
+        "left_stick": [
+          0.03,
+          0.05
+        ],
+        "right_stick": [
+          0.03,
+          0.05
+        ]
+      },
+      "default_threshold": 0.05,
+      "defaults": "All other parameters use coacd 1.0.14 defaults, including preprocess_mode=auto, decimate=False, max_convex_hull=-1.",
+      "max_ch_vertex_note": "Explicit 255 matches all Phase A runs; CoACD uses it only when decimate=True, so it is inactive here."
+    },
+    "sdf": {
+      "spacing_m": 0.001,
+      "min_sapien": "3.0.3",
+      "limitations": [
+        "Cannot collide with an add_ground plane",
+        "Cannot collide with another SDF object"
+      ]
+    },
+    "sources": [
+      {
+        "authors": "Wei et al.",
+        "venue": "SIGGRAPH 2022",
+        "title": "Approximate Convex Decomposition for 3D Meshes with Collision-Aware Concavity and Tree Search",
+        "url": "https://arxiv.org/abs/2205.02961"
+      },
+      "build/experiments/collision_sweep_20261011/REPORT.md",
+      "build/experiments/meshbase_selfx_fix_20261011/"
+    ],
+    "uncertainty_by_component": null,
+    "uncertainty_applicability": "Stage A sampled distances relative to meshbase, not a mechanical replica or hardware clearance measurement; repaired shell uses its rerun.",
+    "accepted_known_error": {
+      "decision_date": "2026-10-11",
+      "decision_by": "owner",
+      "description": "Approximately 1\u20131.5 mm of outward expansion in the touchable D-pad and stick-opening regions is provisionally accepted; revise after simulation experiments establish its effect on results"
+    },
+    "internal_filter": {
+      "g0_g1": "preserve existing",
+      "g2_or": 2147483648,
+      "g3": 22594,
+      "source": "build/experiments/collision_v2_review/REPORT.md"
+    },
+    "contact_material": "reuse references/left_stick.json contact estimate",
+    "uncertainty_reason": "Approximation error has not been measured for these regenerated hulls."
+  },
+  "coacd": {
+    "version": "1.0.14",
+    "parameters": {
+      "threshold": 0.05,
+      "max_convex_hull": -1,
+      "preprocess_mode": "auto",
+      "preprocess_resolution": 50,
+      "resolution": 2000,
+      "mcts_nodes": 20,
+      "mcts_iterations": 150,
+      "mcts_max_depth": 3,
+      "pca": false,
+      "merge": true,
+      "decimate": false,
+      "max_ch_vertex": 255,
+      "extrude": false,
+      "extrude_margin": 0.01,
+      "apx_mode": "ch",
+      "seed": 0,
+      "real_metric": false
+    },
+    "threads": 1
+  },
+  "components": {
+    "a": {
+      "file": "meshes/a.obj",
+      "coacd": [
+        "coacd/a.obj"
+      ],
+      "shell_count": 1,
+      "hull_count": 1,
+      "max_hull_vertices": 41,
+      "shells": [
+        {
+          "shell": 0,
+          "face_count": 78,
+          "threshold": 0.05,
+          "hull_count": 1
+        }
+      ]
+    },
+    "b": {
+      "file": "meshes/b.obj",
+      "coacd": [
+        "coacd/b.obj"
+      ],
+      "shell_count": 1,
+      "hull_count": 7,
+      "max_hull_vertices": 39,
+      "shells": [
+        {
+          "shell": 0,
+          "face_count": 78,
+          "threshold": 0.05,
+          "hull_count": 7
+        }
+      ]
+    },
+    "left_shoulder": {
+      "file": "meshes/left_shoulder.obj",
+      "coacd": [
+        "coacd/left_shoulder.obj"
+      ],
+      "shell_count": 1,
+      "hull_count": 3,
+      "max_hull_vertices": 28,
+      "shells": [
+        {
+          "shell": 0,
+          "face_count": 78,
+          "threshold": 0.05,
+          "hull_count": 3
+        }
+      ]
+    },
+    "right_shoulder": {
+      "file": "meshes/right_shoulder.obj",
+      "coacd": [
+        "coacd/right_shoulder.obj"
+      ],
+      "shell_count": 1,
+      "hull_count": 4,
+      "max_hull_vertices": 22,
+      "shells": [
+        {
+          "shell": 0,
+          "face_count": 78,
+          "threshold": 0.05,
+          "hull_count": 4
+        }
+      ]
+    },
+    "pair": {
+      "file": "meshes/pair.obj",
+      "coacd": [
+        "coacd/pair.obj"
+      ],
+      "shell_count": 1,
+      "hull_count": 1,
+      "max_hull_vertices": 48,
+      "shells": [
+        {
+          "shell": 0,
+          "face_count": 92,
+          "threshold": 0.05,
+          "hull_count": 1
+        }
+      ]
+    },
+    "shell": {
+      "file": "meshes/shell.obj",
+      "coacd": [
+        "coacd/shell.obj"
+      ],
+      "shell_count": 1,
+      "hull_count": 100,
+      "max_hull_vertices": 106,
+      "shells": [
+        {
+          "shell": 0,
+          "face_count": 4642,
+          "threshold": 0.03,
+          "hull_count": 100
+        }
+      ]
+    },
+    "shell_front_plate": {
+      "file": "meshes/shell_front_plate.obj",
+      "coacd": [
+        "coacd/shell_front_plate.obj"
+      ],
+      "shell_count": 1,
+      "hull_count": 14,
+      "max_hull_vertices": 24,
+      "shells": [
+        {
+          "shell": 0,
+          "face_count": 166,
+          "threshold": 0.05,
+          "hull_count": 14
+        }
+      ]
+    },
+    "dpad": {
+      "file": "meshes/dpad.obj",
+      "coacd": [
+        "coacd/dpad.obj"
+      ],
+      "shell_count": 1,
+      "hull_count": 5,
+      "max_hull_vertices": 21,
+      "shells": [
+        {
+          "shell": 0,
+          "face_count": 196,
+          "threshold": 0.03,
+          "hull_count": 5
+        }
+      ]
+    },
+    "view": {
+      "file": "meshes/view.obj",
+      "coacd": [
+        "coacd/view.obj"
+      ],
+      "shell_count": 1,
+      "hull_count": 1,
+      "max_hull_vertices": 32,
+      "shells": [
+        {
+          "shell": 0,
+          "face_count": 60,
+          "threshold": 0.05,
+          "hull_count": 1
+        }
+      ]
+    },
+    "menu": {
+      "file": "meshes/menu.obj",
+      "coacd": [
+        "coacd/menu.obj"
+      ],
+      "shell_count": 1,
+      "hull_count": 1,
+      "max_hull_vertices": 32,
+      "shells": [
+        {
+          "shell": 0,
+          "face_count": 60,
+          "threshold": 0.05,
+          "hull_count": 1
+        }
+      ]
+    },
+    "left_stick": {
+      "file": "meshes/left_stick.obj",
+      "coacd": [
+        "coacd/left_stick.obj"
+      ],
+      "shell_count": 2,
+      "hull_count": 34,
+      "max_hull_vertices": 63,
+      "shells": [
+        {
+          "shell": 0,
+          "face_count": 348,
+          "threshold": 0.03,
+          "hull_count": 14
+        },
+        {
+          "shell": 1,
+          "face_count": 332,
+          "threshold": 0.05,
+          "hull_count": 20
+        }
+      ]
+    },
+    "right_stick": {
+      "file": "meshes/right_stick.obj",
+      "coacd": [
+        "coacd/right_stick.obj"
+      ],
+      "shell_count": 2,
+      "hull_count": 39,
+      "max_hull_vertices": 58,
+      "shells": [
+        {
+          "shell": 0,
+          "face_count": 348,
+          "threshold": 0.03,
+          "hull_count": 21
+        },
+        {
+          "shell": 1,
+          "face_count": 332,
+          "threshold": 0.05,
+          "hull_count": 18
+        }
+      ]
+    },
+    "left_trigger": {
+      "file": "meshes/left_trigger.obj",
+      "coacd": [
+        "coacd/left_trigger.obj"
+      ],
+      "shell_count": 1,
+      "hull_count": 3,
+      "max_hull_vertices": 31,
+      "shells": [
+        {
+          "shell": 0,
+          "face_count": 74,
+          "threshold": 0.05,
+          "hull_count": 3
+        }
+      ]
+    },
+    "right_trigger": {
+      "file": "meshes/right_trigger.obj",
+      "coacd": [
+        "coacd/right_trigger.obj"
+      ],
+      "shell_count": 1,
+      "hull_count": 3,
+      "max_hull_vertices": 30,
+      "shells": [
+        {
+          "shell": 0,
+          "face_count": 74,
+          "threshold": 0.05,
+          "hull_count": 3
+        }
+      ]
+    },
+    "x": {
+      "file": "meshes/x.obj",
+      "coacd": [
+        "coacd/x.obj"
+      ],
+      "shell_count": 1,
+      "hull_count": 1,
+      "max_hull_vertices": 41,
+      "shells": [
+        {
+          "shell": 0,
+          "face_count": 78,
+          "threshold": 0.05,
+          "hull_count": 1
+        }
+      ]
+    },
+    "guide": {
+      "file": "meshes/guide.obj",
+      "coacd": [
+        "coacd/guide.obj"
+      ],
+      "shell_count": 1,
+      "hull_count": 1,
+      "max_hull_vertices": 49,
+      "shells": [
+        {
+          "shell": 0,
+          "face_count": 140,
+          "threshold": 0.05,
+          "hull_count": 1
+        }
+      ]
+    },
+    "y": {
+      "file": "meshes/y.obj",
+      "coacd": [
+        "coacd/y.obj"
+      ],
+      "shell_count": 1,
+      "hull_count": 2,
+      "max_hull_vertices": 33,
+      "shells": [
+        {
+          "shell": 0,
+          "face_count": 78,
+          "threshold": 0.05,
+          "hull_count": 2
+        }
+      ]
+    }
+  },
+  "required_files": [
+    "meshes/a.obj",
+    "meshes/b.obj",
+    "meshes/left_shoulder.obj",
+    "meshes/right_shoulder.obj",
+    "meshes/pair.obj",
+    "meshes/shell.obj",
+    "meshes/shell_front_plate.obj",
+    "meshes/dpad.obj",
+    "meshes/view.obj",
+    "meshes/menu.obj",
+    "meshes/left_stick.obj",
+    "meshes/right_stick.obj",
+    "meshes/left_trigger.obj",
+    "meshes/right_trigger.obj",
+    "meshes/x.obj",
+    "meshes/guide.obj",
+    "meshes/y.obj"
+  ],
+  "notes": "Regenerated geometry; no contact-physics or visual approval is implied."
+}

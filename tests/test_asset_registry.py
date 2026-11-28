@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 import unittest
+from xbox_gamepad_physics.asset_versions import resolve_asset
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,7 +54,17 @@ class AssetRegistryTest(unittest.TestCase):
         for variant_id, variant in self.index["derived_variants"].items():
             with self.subTest(variant=variant_id):
                 if "inventory" in variant:
-                    inventory = resolve_from_assets(variant["inventory"])
+                    resource = {
+                        "xbox_one_s": ("static_visual", "inventory.json"),
+                        "xbox_one_s_collision_meshbase": ("collision_meshbase", "manifest.json"),
+                    }.get(variant_id)
+                    if (resource is not None and variant["source_candidate_id"] ==
+                            self.index["approved_target_appearance_candidate_id"]):
+                        # The index retains historical provenance paths; active
+                        # admitted One S resources use the configured versions.
+                        inventory = resolve_asset(ROOT / "assets/xbox_one_s", resource[0]) / resource[1]
+                    else:
+                        inventory = resolve_from_assets(variant["inventory"])
                     self.assertTrue(inventory.is_file())
                 profile_binding = variant.get("viewer_profile")
                 if profile_binding is not None:

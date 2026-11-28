@@ -53,6 +53,30 @@ def _render_material(render, root, manifest, *, opacity=1, textures=None):
 
 
 def _render_materials(render, root, manifest):
+    if 'material_sets' in manifest:
+        result = {}
+        texture_cache = {}
+        for part in manifest['parts']:
+            for group in part['groups']:
+                key = group['material']
+                if key in result:
+                    continue
+                material_set = manifest['material_sets'][group['material_set']]
+                record = material_set['sapien_material']
+                textures = {}
+                for name, relative in record['textures'].items():
+                    srgb = name in ('base_color_texture', 'emission_texture')
+                    cache_key = (relative, srgb)
+                    if cache_key not in texture_cache:
+                        texture_cache[cache_key] = render.RenderTexture2D(
+                            str(root / relative), mipmap_levels=12, srgb=srgb)
+                    textures[name] = texture_cache[cache_key]
+                opacity = group['constant_opacity']
+                if opacity is None:
+                    raise ValueError(f'{key}: native pass routing requires identified constant coverage')
+                result[key] = _render_material(render, root, {'sapien_material': record},
+                                               opacity=opacity, textures=textures)
+        return result
     opaque=_render_material(render,root,manifest)
     # In SAPIEN 3.0.3 constant alpha selects the transparent pass; texture RGBA
     # supplies coverage unchanged. Do not multiply the texture alpha again.
@@ -64,7 +88,7 @@ def _render_materials(render, root, manifest):
 def _part_shapes(render, root, part, scale, materials):
     groups=part.get('groups',[{'file':part['file'],'alpha_mode':'OPAQUE'}])
     return [render.RenderShapeTriangleMesh(str(root/group['file']),scale=[scale]*3,
-            material=materials[group['alpha_mode']]) for group in groups]
+            material=materials[group.get('material',group['alpha_mode'])]) for group in groups]
 
 
 def _part_records(manifest):

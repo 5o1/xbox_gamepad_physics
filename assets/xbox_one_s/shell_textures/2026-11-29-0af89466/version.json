@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "resource": "shell_textures",
+  "version": "2026-11-29-0af89466",
+  "created": "2026-11-29",
+  "fingerprint": "0af89466",
+  "generator": {
+    "path": "scripts/build_shell_textures.py",
+    "git_commit": null
+  },
+  "tools": {
+    "python": "3.10.12",
+    "blender": "4.5.9",
+    "gltf_addon": "4.5.51",
+    "numpy": "2.2.6",
+    "scipy": "1.15.3",
+    "Pillow": "12.3.0"
+  },
+  "upstream": {
+    "corrected_source": "2026-11-29-cc244bab",
+    "shell_correction_data": "2026-11-29-c1098134"
+  },
+  "files": {
+    "README.md": "61cdf9b90fff23bb51ff44c04d2a387e97374cf5b26d9083ae27c3da199a901c",
+    "generation_recipe.json": "1e2ab671cfd5f922bb52b4052a0a860895c4dbc61e3f29191a5b26b22716857b",
+    "manifest.json": "a0555b3082e3818f8b82b365bc4d3c612acb04d6f4a3d5aed6b11e2abf8d1290",
+    "textures/base_color.png": "5faec39ec3b26320f64b95fd7b35becd308f4fb303a79226244b49adef86d7bf",
+    "textures/emissive.png": "c51ef06ba72c2b4f8aeac304ba58719a37d67cfedaca390cac82af1e31f95d00",
+    "textures/metallic_roughness.png": "5d01a2c3fa39755340de173dee140318e865031d627230e691b92f82a4a6071c",
+    "textures/normal.png": "1005f3c507ca0240083b16fbbc71279c8c6b586151496addaae11e4230b51968",
+    "textures/specular_intensity.png": "9ec1f0ba40f33b80557a03cc1a7431db17014671281ef37642da522652ac6e75",
+    "xbox_one_s_controllergamepad_animated.retextured.glb": "b3a2c8a35c215438b4d70e2a4bc08bee051706959e1d98a94796c318db7c7fd3"
+  },
+  "notes": "Automatically regenerated; no new visual/contact approval implied. git_commit is null because source-only copies need not include Git metadata; generation_recipe.json records the generator Git blob identities."
+}

@@ -10,24 +10,25 @@ import zipfile
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'src'))
 from xbox_gamepad_physics.resources import package_version,release_url
+from xbox_gamepad_physics.asset_versions import AssetVersions
 
 
 def input_files(root: Path = ROOT) -> list[tuple[Path,str]]:
     asset='assets/xbox_one_s/'
-    names=[asset+'README.md',asset+'approved_render.json',
-           asset+'source/xbox_one_s_controllergamepad_animated.glb',
-           asset+'visual/Xbox_One_S_BatonyRobson_STATIC_VISUAL_UNCALIBRATED.glb',
-           asset+'visual/inventory.json',asset+'collision_meshbase/README.md',
-           asset+'visual_meshbase/visual_meshbase.glb',asset+'visual_meshbase/materials.json',
-           asset+'visual_meshbase/manifest.json',asset+'visual_meshbase/README.md',
-           asset+'collision_meshbase/manifest.json',asset+'collision_coacd/README.md',
-           asset+'collision_coacd/manifest.json',asset+'render/README.md',
+    names=[asset+'README.md',asset+'approved_render.json',asset+'resource_versions.json',
+           asset+'render/README.md',
            asset+'render/Xbox_One_S_approved_cycles.blend',
            asset+'render/boiler_room_vertical_fov35_strength_1p0.png','LICENSE']
-    base=json.loads((root/asset/'collision_meshbase/manifest.json').read_text())
-    names += [asset+'collision_meshbase/'+name for name in base['meshes'].values()]
-    hulls=json.loads((root/asset/'collision_coacd/manifest.json').read_text())
-    names += [asset+'collision_coacd/'+item['file'] for item in hulls['components'].values()]
+    versions=AssetVersions(root/asset)
+    resources=['source','static_visual','visual_meshbase','collision_meshbase','collision_coacd']
+    if versions.resolve('corrected_source') is not None:
+        resources += ['corrected_source','shell_correction_data']
+    # Ship only the selected versions. Old versions remain available in the
+    # checkout for rollback, but are not copied into a release input archive.
+    for resource in resources:
+        directory=versions.resolve(resource)
+        names.extend(path.relative_to(root).as_posix()
+                     for path in sorted(directory.rglob('*')) if path.is_file())
     files=[(root/name,name) for name in names]
     files.append((root/asset/'THIRD_PARTY_NOTICES.md','THIRD_PARTY_NOTICES.md'))
     for path,name in files:

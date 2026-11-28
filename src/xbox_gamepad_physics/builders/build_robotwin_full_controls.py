@@ -18,6 +18,7 @@ from .usage import document_outputs
 
 
 from .paths import DATA_ROOT, ROOT
+from ..asset_versions import resolve_asset
 SOURCE = DATA_ROOT / "references" / "full_controls.json"
 VISUAL_ROOT = (
     ROOT
@@ -149,9 +150,10 @@ def _transform_obj(source, destination, transform):
 
 def build(output: Path, *, kinematics: Path | None = None,
           visual_root: Path = VISUAL_ROOT, common_motion: Path = COMMON_MOTION,
-          collision_root: Path = COLLISION_ROOT, meshbase: Path = ROOT / "assets/xbox_one_s/collision_meshbase",
+          collision_root: Path = COLLISION_ROOT, meshbase: Path | None = None,
           source: Path = SOURCE, left_stick_source: Path = LEFT_STICK_SOURCE, calibration=None) -> None:
     source = _json(source)
+    meshbase = meshbase if meshbase is not None else resolve_asset(ROOT / "assets/xbox_one_s", "collision_meshbase")
     profile = _json(kinematics) if kinematics is not None else build_kinematics()[1]
     motion = _json(common_motion)
     visual = _json(visual_root / "manifest.json")

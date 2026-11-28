@@ -1,0 +1,49 @@
+{
+  "generator path": "scripts/build_collision_meshbase.py",
+  "generator git blob ids": {
+    "scripts/build_collision_meshbase.py": "8b80d091f722390543f6cea1b1de9dea40b7d819",
+    "src/xbox_gamepad_physics/builders/__init__.py": "eafcb8388dc176fe7b98da6bb680c6facd56bae1",
+    "src/xbox_gamepad_physics/builders/asset_spec.py": "c87c87b1c4e815d543b3374e88e7de77a71cb445",
+    "src/xbox_gamepad_physics/builders/build_common_motion.py": "73b7f8fbf90a62b42856c3e45a237c081a2c7cc6",
+    "src/xbox_gamepad_physics/builders/build_kinematics.py": "2e414c126aacea3bd7321ec5154c1d44e4d1c115",
+    "src/xbox_gamepad_physics/builders/build_resources.py": "3588c06a938a755f92246aa2bdd95788342df860",
+    "src/xbox_gamepad_physics/builders/build_robotwin_full_controls.py": "458d3178d68ccbb33fd1d5f5fe0e1f29fe5ff7c2",
+    "src/xbox_gamepad_physics/builders/build_robotwin_left_stick.py": "d494d3135530f9a90227c2042566a302a855bd2d",
+    "src/xbox_gamepad_physics/builders/collision_meshbase_auto/__init__.py": "6fd411ca8899c2f4f30f3a1bc64e99266aae5661",
+    "src/xbox_gamepad_physics/builders/collision_meshbase_auto/boundary.py": "401b15ebdfac0e5ea42e75342bc41eda6a7a9ddf",
+    "src/xbox_gamepad_physics/builders/collision_meshbase_auto/geometry.py": "227cdd7b8202610c83c5a2e49baa69d617d7da3b",
+    "src/xbox_gamepad_physics/builders/collision_meshbase_auto/openings.py": "a1339c69f90e98da58632a99725240a782aeb104",
+    "src/xbox_gamepad_physics/builders/collision_meshbase_auto/repair.py": "9e9ce9d5ec9473704e457886eb42431c1604a138",
+    "src/xbox_gamepad_physics/builders/collision_meshbase_auto/validity.py": "99ebafee79936ffe7cf0d17076aa140daf4f14e0",
+    "src/xbox_gamepad_physics/builders/common_collision.py": "755c6b2734224def1b92e407d0036e0fca3d92d2",
+    "src/xbox_gamepad_physics/builders/export_sim_visual_assets.py": "343a054805913630d8c311854b7c969c4370ebb4",
+    "src/xbox_gamepad_physics/builders/fixture_stl.py": "d7e49830e63fcb943e5c3e67a909707a9781ec9a",
+    "src/xbox_gamepad_physics/builders/maintainer_coacd.py": "bc86138870804e26f935b39737c4ba8d0ac47465",
+    "src/xbox_gamepad_physics/builders/paths.py": "31675edee4e359cf5c34d72d0183f9221486d10b",
+    "src/xbox_gamepad_physics/builders/recipes/collision_meshbase.py": "76ad95ec5b3fc05d6b0d196b7b9eb33fdef33efc",
+    "src/xbox_gamepad_physics/builders/recipes/common.py": "189e8babecfcb21edf37b38c1b0820801c368918",
+    "src/xbox_gamepad_physics/builders/shell_correction/__init__.py": "0b77c3b1c5d8f7064d52b0c52ff3270cfa635e0e",
+    "src/xbox_gamepad_physics/builders/shell_correction/algorithms.py": "eb8687e7f582b86980bd84aee57f196b44bb67d5",
+    "src/xbox_gamepad_physics/builders/shell_correction/blender_stage.py": "63416814810d28fa4bbdede3b70919258dad6050",
+    "src/xbox_gamepad_physics/builders/shell_correction/build.py": "0ec2c4f0c6c5a24336abc0e266359a49f33c4963",
+    "src/xbox_gamepad_physics/builders/shell_correction/glb.py": "d5ce02bf4b24409d652d1a2757bd8da3dee60a57",
+    "src/xbox_gamepad_physics/builders/shell_correction/stage.py": "ddaae7d7142834f9eec15ca7b1e9dbd67e75fe83",
+    "src/xbox_gamepad_physics/builders/shell_correction/topology_cleanup.py": "2996ad06093db06448daf46e4b64a925c329dad8",
+    "src/xbox_gamepad_physics/builders/shell_correction/transplant.py": "c8806917a93579503bdea151e77aa3d89ab45c32",
+    "src/xbox_gamepad_physics/builders/shell_correction/verification.py": "8c2d8988295719234c2e49861fa798fdc11fce1a",
+    "src/xbox_gamepad_physics/builders/shell_correction/verify_blender.py": "2d82549218cfbf24edf3ed5600c2a1f96ac01921",
+    "src/xbox_gamepad_physics/builders/shell_correction/versioning.py": "2dbbea2a74be9650f24544fb520ee9a1a234110c",
+    "src/xbox_gamepad_physics/builders/stick_envelope.py": "84bd5a9971b026bb0880e5bb45bae649d41ced56",
+    "src/xbox_gamepad_physics/builders/usage.py": "262c759e48d17966fbf303d068d844aa35af7459"
+  },
+  "tool versions": {
+    "python": "3.10.12",
+    "numpy": "2.2.6",
+    "trimesh": "4.5.3",
+    "scipy": "1.15.3"
+  },
+  "parameters": {},
+  "upstream versions": {
+    "visual_meshbase": "2026-11-29-042d31ea"
+  }
+}

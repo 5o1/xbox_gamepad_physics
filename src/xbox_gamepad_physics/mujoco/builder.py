@@ -254,16 +254,28 @@ def build(output: Path, *, resource_root: Path, kinematics: Path | None = None):
             collision_records.append({"geom": name, "mesh": relative, "link": instance.link,
                                       "hull_id": hull.hull_id, "source": asdict(hull.source)})
     visual_records = []
+    texture_names = {}
     for material in appearance.materials:
         texture = next(t for t in material.textures if t.role == "baseColor")
-        relative = "textures/base_rgb.png"
-        if assets.find("texture[@name='base_rgb']") is None:
+        # Alpha variants can share an image. Preserve the historical name/bytes
+        # for the first image, while distinct material images get distinct assets.
+        key = texture.resource
+        if key not in texture_names:
+            number = len(texture_names)
+            texture_names[key] = 'base_rgb' if number == 0 else f'base_rgb_{number:03d}'
+        texture_name = texture_names[key]
+        relative = f"textures/{texture_name}.png"
+        if assets.find(f"texture[@name='{texture_name}']") is None:
             derive_texture_channels(texture, "RGB", output=output / relative, directory=common / "visual")
-            ET.SubElement(assets, "texture", name="base_rgb", type="2d", file=relative, nchannel="3", colorspace="sRGB", vflip="true")
+            ET.SubElement(assets, "texture", name=texture_name, type="2d", file=relative, nchannel="3", colorspace="sRGB", vflip="true")
         # Classic Phong has no exact glTF PBR mapping. These explicit coefficients
         # retain the base color and make no claim of material equivalence.
-        ET.SubElement(assets, "material", name=material.name, texture="base_rgb",
-            rgba=_vec([1, 1, 1, material.constant_coverage.value]),
+        factor = material.factors.get('baseColor')
+        color = factor.value if factor is not None else [1, 1, 1, 1]
+        if color is None:
+            raise ValueError(f'{material.name}: base-color factor is unknown')
+        ET.SubElement(assets, "material", name=material.name, texture=texture_name,
+            rgba=_vec([*color[:3], material.constant_coverage.value]),
             specular="0.5", shininess="0.2", reflectance="0", emission="0")
     for part in appearance.parts:
         if part.link not in bodies:

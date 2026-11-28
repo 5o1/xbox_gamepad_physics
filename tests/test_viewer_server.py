@@ -15,6 +15,53 @@ from serve_viewer import Handler, validate_asset_variant, validate_vendor
 
 
 class ViewerServerTest(unittest.TestCase):
+    def test_versioned_static_mount_and_corrected_source_filename_alias(self):
+        from unittest import mock
+        from xbox_gamepad_physics.web import server as module
+        from xbox_gamepad_physics.builders import build_resources as builder
+        with tempfile.TemporaryDirectory() as directory:
+            inputs = Path(directory) / 'inputs'
+            assets = inputs / 'assets/xbox_one_s'
+            def resource(name, version, upstream, filename, payload):
+                folder = assets / name / version
+                folder.mkdir(parents=True)
+                (folder / filename).write_bytes(payload)
+                (folder / 'version.json').write_text(json.dumps({
+                    'schema_version': 1, 'resource': name, 'version': version,
+                    'created': '2026-11-28', 'upstream': upstream,
+                }))
+            resource('source', 'upstream', {}, 'original.glb', b'upstream fixture')
+            resource('shell_correction_data', 'data', {}, 'parameters.json', b'{}')
+            resource('corrected_source', 'corrected', {'source': 'upstream', 'shell_correction_data': 'data'},
+                     'different_basename.corrected.glb', b'corrected source fixture')
+            resource('static_visual', 'static', {'corrected_source': 'corrected'},
+                     'inventory.json', b'{"objects": []}')
+            (assets / 'resource_versions.json').write_text(json.dumps({
+                'schema_version': 1, 'resources': {name: {'version': version} for name, version in
+                    [('source', 'upstream'), ('shell_correction_data', 'data'),
+                     ('corrected_source', 'corrected'), ('shell_textures', 'none'),
+                     ('static_visual', 'static')]},
+            }))
+            # This test exercises resource selection and real HTTP routing;
+            # synthetic GLB bytes do not exercise the visual/build subsystems.
+            with mock.patch.object(module, 'prepare_inputs', return_value=(Path(directory) / 'resources', inputs)), \
+                 mock.patch.object(builder, 'build'), mock.patch.object(builder, 'nodes', return_value=(object(),)), \
+                 mock.patch.object(module, 'validate_asset_variant', return_value=({}, {'_validated_viewer_url': '/'})), \
+                 mock.patch.object(module, 'validate_vendor'):
+                server = module.create_viewer_server(port=0)
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                url = f'http://127.0.0.1:{server.server_port}'
+                with urllib.request.urlopen(url + '/assets/inventory.json') as response:
+                    self.assertEqual(response.read(), b'{"objects": []}')
+                with urllib.request.urlopen(url + '/source/xbox_one_s_controllergamepad_animated.glb') as response:
+                    self.assertEqual(response.read(), b'corrected source fixture')
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join()
+
     def test_overlay_review_video_supports_partial_reads_for_seeking(self):
         from xbox_gamepad_physics.web.server import create_overlay_server
         with tempfile.TemporaryDirectory() as directory:

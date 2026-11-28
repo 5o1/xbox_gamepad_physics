@@ -376,6 +376,17 @@ report skips. Existing setuptools 59 environments can use `--no-build-isolation`
 maintainer resource and evidence workflows are documented in
 [project background](docs/project_background.md).
 
+Maintainer asset versions are selected in
+[`assets/xbox_one_s/resource_versions.json`](assets/xbox_one_s/resource_versions.json).
+Pin a version for reproducibility or rollback; a missing or empty entry selects
+the newest version compatible with its selected upstream resources.
+`corrected_source: {"version": "none"}` keeps the original author geometry.
+`python3 scripts/regenerate_assets.py` regenerates stale assets in dependency
+order using Blender 4.5.9 and CoACD 1.0.14. Each output is a new version; an
+existing version can only be reused with identical files. Normal user builds
+consume selected versions without invoking these maintainer tools. See the
+[asset README](assets/xbox_one_s/README.md) for provenance and acceptance limits.
+
 ## License and attribution
 
 Project code is [MIT licensed](LICENSE). The Xbox One S model is

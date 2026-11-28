@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "resource": "collision_coacd",
+  "version": "2026-11-29-32c1b537",
+  "created": "2026-11-29",
+  "fingerprint": "32c1b537",
+  "generator": {
+    "path": "src/xbox_gamepad_physics/builders/maintainer_coacd.py",
+    "git_commit": null
+  },
+  "tools": {
+    "python": "3.10.12",
+    "numpy": "2.2.6",
+    "coacd": "1.0.14"
+  },
+  "upstream": {
+    "collision_meshbase": "2026-11-29-f3f72e47"
+  },
+  "files": {
+    "README.md": "35c1b8e7ff0030dc71b880a6479c2c31fcdf122eef6d468a3777990e101ea22b",
+    "generation_recipe.json": "6d67c879ee2a28b5ac894e10694bc1bff53ec5e24033a22179fae66228e0d84b",
+    "manifest.json": "89fc7561d5649e93b9332ede1813d601cbf544322c04b96e38f6e27455834d0a",
+    "meshes/a.obj": "b197b6ef65dd3dbfd3754c7f50c18e5b5cde8edae399721e817fe2b2e2136da5",
+    "meshes/b.obj": "bec2081a065c84235975d19098e58e32fbfea68a5501b681e068c6cb84821f82",
+    "meshes/dpad.obj": "6d02a2979c0a61770370d1fe1491aac8a3dbde94bfcc9521b302ba107d3f428e",
+    "meshes/guide.obj": "0cc5dddb67719bf23cd6547013a2668f05c26ac099afceadfde4de9b81a86b8a",
+    "meshes/left_shoulder.obj": "bbc42b4001af0ed893ae2ef7549f38be1d371b69c0cf93ee6bd315ea51d8ac55",
+    "meshes/left_stick.obj": "4f1eb791c219782b647c07fc72b6fec89b5b5a27cddf277cfefc9e44c8ced315",
+    "meshes/left_trigger.obj": "acd90f1a296192201cdf39979dbe8dd0969324a86d92e37e0ecfd0b8f7c1ca39",
+    "meshes/menu.obj": "4108568f9fd2ebf1c09fc5d7367ad80ce1c848bfa514637afe25b9b1526e4079",
+    "meshes/pair.obj": "6e999aae5b81819a87a3d1b9d22dc52c976b0fb7d98a70c68793290edff0b22f",
+    "meshes/right_shoulder.obj": "25dbc6fddd2e61ee722ddcc0c4eb80e1640d45b0f2559e65a0ab3b8d0c34cf5d",
+    "meshes/right_stick.obj": "cce1eb9ff02b456616622ed7527403f8ceb4b06c417ed1f707b6a4206ab545a1",
+    "meshes/right_trigger.obj": "78c164f0388c47683c330c49983a9917cd20e7a56831014db52e884514966e2d",
+    "meshes/shell.obj": "a2498695eacd4a38ae79039248dd50dd47dd983b757eb231b423a4568f7bd24c",
+    "meshes/shell_front_plate.obj": "76b6794552f10120069bb202dc7db273d908da3350f3cf09f4068bbbd8a944e2",
+    "meshes/view.obj": "5d96d79ca52b9e04ed35837ae326858fc2c8373b5b302b56d7d2707626655b7b",
+    "meshes/x.obj": "dc2daa8e6e4ab5f2fa2b148553c73a04b1e0cf180fec79eeb051387600df8179",
+    "meshes/y.obj": "e8abb2ad0b3f7bddf9e33c42b4725b9a11354cb1d8ba4207ee91e36cdcd25c5f"
+  },
+  "notes": "Automatically regenerated; no new visual/contact approval implied. git_commit is null because source-only copies need not include Git metadata; generation_recipe.json records the generator Git blob identities."
+}

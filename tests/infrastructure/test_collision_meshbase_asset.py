@@ -6,10 +6,11 @@ import importlib.util
 import json
 from pathlib import Path
 import unittest
+from xbox_gamepad_physics.asset_versions import resolve_asset
 
 
 ROOT = Path(__file__).resolve().parents[2]
-ASSET = ROOT / "assets/xbox_one_s/collision_meshbase"
+ASSET = resolve_asset(ROOT / "assets/xbox_one_s", "collision_meshbase")
 CONTROLS = {
     "a", "b", "x", "y", "guide", "view", "menu", "pair", "dpad",
     "left_stick", "right_stick", "left_shoulder", "right_shoulder",
@@ -108,7 +109,12 @@ class CollisionMeshbaseAssetTest(unittest.TestCase):
         for previous in manifest["previous_versions"]:
             with self.subTest(previous=previous["path"]):
                 self.assertTrue(previous["superseded_because"].strip())
-                self.assertTrue((ROOT / previous["path"] / "manifest.json").is_file())
+                # The manifest keeps its historical provenance path unchanged;
+                # the archived snapshot now lives in the version store.
+                previous_version = previous["path"].removeprefix(
+                    "assets/xbox_one_s/archive/collision_meshbase_")
+                self.assertTrue((ROOT / "assets/xbox_one_s/collision_meshbase" /
+                                 previous_version / "manifest.json").is_file())
 
         on_disk = {path.relative_to(ASSET).as_posix() for path in (ASSET / "meshes").glob("*.obj")}
         self.assertEqual(on_disk, {f"meshes/{name}.obj" for name in COMPONENTS})

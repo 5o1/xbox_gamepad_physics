@@ -16,6 +16,7 @@ import time
 from typing import Callable
 
 from .paths import DATA_ROOT, ROOT
+from xbox_gamepad_physics.asset_versions import AssetVersions, selected_source
 
 BUILDER_ROOT = Path(__file__).resolve().parent
 from xbox_gamepad_physics._resource_cache import cache_lock, publish_directory
@@ -52,7 +53,7 @@ def _generator(module: str, output: Path, **kwargs):
         importlib.import_module("." + module, __package__).build(output=output, **kwargs)
 
 
-def nodes(inputs: Path, *, evidence: Path = DATA_ROOT, calibration=None) -> tuple[Node, ...]:
+def nodes(inputs: Path, *, evidence: Path = DATA_ROOT, calibration=None, asset_targets=None) -> tuple[Node, ...]:
     """Build only from the imported input snapshot and wheel evidence."""
     from xbox_gamepad_physics.backends.common.calibration import load_calibration, resolve_calibration, ResolvedCalibration
     if not isinstance(calibration, ResolvedCalibration):
@@ -82,7 +83,16 @@ def nodes(inputs: Path, *, evidence: Path = DATA_ROOT, calibration=None) -> tupl
         return root / "kinematics/xbox_one_s.json"
     def visual(root):
         return root / "common/xbox_one_s/visual"
-    meshbase = inputs / "assets/xbox_one_s/collision_meshbase"
+    assets = AssetVersions(inputs / "assets/xbox_one_s")
+    static = assets.resolve("static_visual")
+    visual_base = assets.resolve("visual_meshbase")
+    source = selected_source(inputs / "assets/xbox_one_s")
+    # The maintainer's appearance stage runs before replacement collisions exist.
+    appearance_only = asset_targets is not None and set(asset_targets) <= {"kinematics", "sim_visual", "common_motion"}
+    meshbase = (inputs / "assets/xbox_one_s/collision_meshbase" if appearance_only
+                else assets.resolve("collision_meshbase"))
+    frozen = (inputs / "assets/xbox_one_s/collision_coacd" if appearance_only
+              else assets.resolve("collision_coacd"))
     policy = evidence / "references/full_controls.json"
     from xbox_gamepad_physics.mujoco.builder import resource_node
     from xbox_gamepad_physics.backends.registry import MUJOCO_RELEASE_GUIDANCE
@@ -95,7 +105,7 @@ def nodes(inputs: Path, *, evidence: Path = DATA_ROOT, calibration=None) -> tupl
     return (
         replace(mujoco_node, generate=generate_mujoco),
         Node("kinematics", (
-            asset("assets/xbox_one_s/visual/inventory.json"),
+            str(static / "inventory.json"),
             proof("references/xbox_one_s_artist_animation_summary.json"),
             proof("references/1708_dimensions.json"), proof("references/stick_envelope.json"),
             proof("references/catalog.json"), proof("assets/asset_index.json"),
@@ -108,19 +118,19 @@ def nodes(inputs: Path, *, evidence: Path = DATA_ROOT, calibration=None) -> tupl
              lambda out, root: _generator("build_common_motion", out / "full_controls.json", kinematics=kin(root), source=policy),
              (*code("build_common_motion"), str(BUILDER_ROOT.parent / "state.py"))),
         Node("sim_visual", (
-            asset("assets/xbox_one_s/source/xbox_one_s_controllergamepad_animated.glb"),
-            asset("assets/xbox_one_s/visual/Xbox_One_S_BatonyRobson_STATIC_VISUAL_UNCALIBRATED.glb"),
-            asset("assets/xbox_one_s/visual/inventory.json"),
-            asset("assets/xbox_one_s/visual_meshbase/visual_meshbase.glb"),
-            asset("assets/xbox_one_s/visual_meshbase/materials.json"),
-            asset("assets/xbox_one_s/visual_meshbase/manifest.json"),
+            str(source),
+            str(static / "Xbox_One_S_BatonyRobson_STATIC_VISUAL_UNCALIBRATED.glb"),
+            str(static / "inventory.json"),
+            str(visual_base / "visual_meshbase.glb"),
+            str(visual_base / "materials.json"),
+            str(visual_base / "manifest.json"),
         ), ("kinematics",), RESOURCE_OUTPUTS["sim_visual"],
              lambda out, root: _generator("export_sim_visual_assets", out, kinematics=kin(root), inputs=inputs),
              (*code("export_sim_visual_assets"), *(str(BUILDER_ROOT.parent / "backends/common" / name) for name in ("appearance.py", "model.py")))),
-        Node("collision", (str(meshbase), asset("assets/xbox_one_s/collision_coacd"), str(policy)),
+        Node("collision", (str(meshbase), str(frozen), str(policy)),
              (), RESOURCE_OUTPUTS["collision"],
              lambda out, root: _generator("common_collision", out, meshbase=meshbase,
-                                          frozen=inputs / "assets/xbox_one_s/collision_coacd", policy=policy),
+                                          frozen=frozen, policy=policy),
              code("common_collision")),
         Node("common_physical", (str(policy), proof("references/left_stick.json"), str(meshbase)),
              ("kinematics", "common_motion", "collision"), RESOURCE_OUTPUTS["common_physical"],
@@ -143,7 +153,7 @@ def _selected_graph(inputs, evidence, *, backends=("robotwin",), targets=None, r
         declaration = backend_spec(name)
         declaration.require_builder_runtime(runtime)
         selected.extend(declaration.node_names)
-    return selected_nodes(nodes(inputs, evidence=evidence, calibration=calibration),
+    return selected_nodes(nodes(inputs, evidence=evidence, calibration=calibration, asset_targets=targets),
                           tuple(selected) if targets is None else tuple(targets))
 
 

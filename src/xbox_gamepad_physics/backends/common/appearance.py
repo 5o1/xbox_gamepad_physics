@@ -84,6 +84,8 @@ def visual_assignments(binding, parts):
 
 def appearance_from_manifest(manifest, *, materials=None, binding=None):
     """Describe both authored and reviewed sources, preserving their discrepancy."""
+    if 'material_sets' in manifest:
+        return _appearance_from_material_sets(manifest, binding=binding)
     source = manifest.get("source_material",{})
     frozen = materials or {}
     pbr = source.get("pbrMetallicRoughness",{})
@@ -118,9 +120,12 @@ def appearance_from_manifest(manifest, *, materials=None, binding=None):
     notes = (frozen.get("specular_note", "Reviewed STATIC_VISUAL uses RGB specularColorTexture; author GLB uses A specularTexture. Reconciliation is deferred."),)
     described = []
     for mode in ("OPAQUE","BLEND"):
+        coverage = group_opacity(manifest, mode)
         described.append(MaterialDescription(mode,mode,
             Parameter(None,"1",missing_reason="MASK alpha cutoff is not applicable to these groups."),
-            Parameter(group_opacity(manifest,mode),"1",(_evidence("constant_opacity"),)),
+            Parameter(coverage,"1",(_evidence("constant_opacity"),),
+                      missing_reason=manifest.get('constant_opacity', {}).get('missing_reason',
+                          'No constant coverage was identified.') if coverage is None else None),
             source.get("doubleSided",False),
             {name:Parameter(value,"1",(_evidence("authored_material."+name),)) for name,value in factor_values.items()},
             tuple(textures),{"author":extensions,"reviewed_static":frozen.get("authored_material",{}).get("extensions",{}),
@@ -138,6 +143,71 @@ def appearance_from_manifest(manifest, *, materials=None, binding=None):
         groups = item.get("groups",[{"file":item["file"],"alpha_mode":"OPAQUE","triangles":item.get("triangles",0)}])
         parts.append(VisualPart(item["name"],link,tuple(VisualGroup(g["file"],g["alpha_mode"],g.get("triangles",0)) for g in groups),pose,scale))
     return AppearanceDescription(tuple(parts),tuple(described))
+
+
+def _appearance_from_material_sets(manifest, *, binding=None):
+    """Describe explicit group/material identities without a material-0 fallback."""
+    def evidence(locator):
+        return Evidence('common/xbox_one_s/visual/manifest.json', locator,
+                        'This explicit source material/group; appearance only.',
+                        'Preserve source factors, image roles and documented glTF defaults.',
+                        category='fixture_definition')
+
+    described = []
+    used = {}
+    for part_index, part in enumerate(manifest['parts']):
+        for group_index, group in enumerate(part['groups']):
+            used.setdefault(group['material'], (group, f'parts[{part_index}].groups[{group_index}]'))
+    for key, (group, group_locator) in used.items():
+        record = manifest['material_sets'][group['material_set']]
+        source = record['source_material']
+        reviewed = record['reviewed_material']
+        # Reuse the established factor/evidence mapping for this one source,
+        # then replace its role resources with the explicit per-material ones.
+        local = {'source_material': source, 'source_textures': [],
+                 'constant_opacity': record['constant_opacity'], 'parts': [],
+                 'meters_per_native_unit': manifest['meters_per_native_unit']}
+        template = appearance_from_manifest(local, materials=reviewed).materials[
+            1 if group['alpha_mode'] == 'BLEND' else 0]
+        roles = dict(record['texture_roles'])
+        # Keep the published single-material role set: a packed ORM image is one
+        # metallicRoughness role whose R channel is occlusion, not a sixth role.
+        packed = roles.get('metallicRoughness')
+        occlusion = roles.get('occlusion')
+        if packed is not None and occlusion is not None and occlusion['resource'] == packed['resource']:
+            roles['metallicRoughness'] = dict(packed, channels='G=roughness,B=metallic,R=occlusion')
+            del roles['occlusion']
+        textures = tuple(TextureDescription(
+            role['resource'], name, role['channels'], role['color_space'], role['uv_set'],
+            role['sampler'], role['transform'],
+            evidence('material_sets.' + group['material_set'] + '.texture_roles.' + name))
+            for name, role in roles.items())
+        coverage = group['constant_opacity']
+        if coverage is None:
+            raise ValueError(f'{key}: native appearance requires identified constant coverage')
+        described.append(MaterialDescription(
+            key, group['alpha_mode'], template.alpha_cutoff,
+            Parameter(coverage, '1', (evidence(group_locator + '.constant_opacity'),)),
+            template.double_sided,
+            {name: Parameter(value.value, value.unit,
+                             (evidence('material_sets.' + group['material_set'] + '.source_material'),),
+                             missing_reason=value.missing_reason)
+             for name, value in template.factors.items()},
+            textures, template.source_extensions,
+            template.unresolved_differences))
+    assignments = visual_assignments(binding, part_records(manifest)) if binding is not None else {}
+    scale = manifest['meters_per_native_unit']
+    if scale is None or not isinstance(scale, (int, float)) or not math.isfinite(scale) or scale <= 0:
+        raise ValueError('appearance requires the approved kinematics-derived metres-per-native-unit scale')
+    conversion = (math.sqrt(.5), math.sqrt(.5), 0, 0)
+    parts = []
+    for item in manifest['parts']:
+        link, pivot = assignments.get(item['name'], ('unbound', None))
+        pose = Pose(tuple(-float(v) for v in pivot) if pivot is not None else (0, 0, 0), conversion)
+        groups = tuple(VisualGroup(group['file'], group['material'], group.get('triangles', 0))
+                       for group in item['groups'])
+        parts.append(VisualPart(item['name'], link, groups, pose, scale))
+    return AppearanceDescription(tuple(parts), tuple(described))
 
 
 def write_appearance(directory, *, materials=None):

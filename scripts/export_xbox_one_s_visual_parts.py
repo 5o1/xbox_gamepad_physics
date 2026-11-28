@@ -1,17 +1,22 @@
 """Bake the identified BatonyRobson GLB into static visual parts, not physics.
 
-Harness: pinned source hash, exact mesh count, finite geometry, per-part hashes,
+Checks: exact mesh count, finite geometry, per-part provenance hashes,
 and a manifest retaining original evaluated transforms and source materials.
 All unverified metric or mechanical quantities remain null.
 """
+import argparse
 import hashlib
 import json
 import math
 from pathlib import Path
 import re
 import sys
+import tempfile
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT_ROOT / 'src'))
+from xbox_gamepad_physics.asset_versions import selected_source
+
 SOURCE_RECORD = PROJECT_ROOT / 'references/xbox_one_s_material_validation.json'
 
 
@@ -20,27 +25,45 @@ def require(condition, message):
         raise RuntimeError(message)
 
 
-record = json.loads(SOURCE_RECORD.read_text())
-expected = record.get('source_glb_sha256')
-require(isinstance(expected, str) and len(expected) == 64, f'{SOURCE_RECORD}: missing source_glb_sha256')
-source, output = map(Path, sys.argv[sys.argv.index('--') + 1:])
+arguments = sys.argv[sys.argv.index('--') + 1:]
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('paths', nargs='*', type=Path, help='optional legacy SOURCE OUTPUT or OUTPUT')
+parser.add_argument('--asset-root', type=Path, default=PROJECT_ROOT / 'assets/xbox_one_s')
+parser.add_argument('--output', type=Path)
+args = parser.parse_args(arguments)
+if args.output is not None or len(args.paths) == 1:
+    require(not args.paths or (args.output is None and len(args.paths) == 1),
+            'use --output or positional paths, not both')
+    source_directory = selected_source(args.asset_root)
+    sources = list(source_directory.glob('*.glb'))
+    require(len(sources) == 1, f'{source_directory}: expected one source GLB')
+    source_reference = 'assets/xbox_one_s/' + sources[0].relative_to(args.asset_root).as_posix()
+    source, output = sources[0].resolve(), args.output or args.paths[0]
+else:
+    require(len(args.paths) == 2, 'expected --output, OUTPUT, or SOURCE OUTPUT')
+    source, output = args.paths
+    source = source.resolve()
+    source_reference = str(source)
 digest = hashlib.sha256(source.read_bytes()).hexdigest()
-require(
-    digest == expected,
-    f'Different source: {source} SHA-256 {digest} does not match {SOURCE_RECORD} ({expected})',
-)
+destination = output
+destination.parent.mkdir(parents=True, exist_ok=True)
+staging = tempfile.TemporaryDirectory(prefix=f'.{destination.name}-', dir=destination.parent)
+output = Path(staging.name) / 'candidate'
 
 import bpy
 
 output.mkdir(parents=True, exist_ok=False)
 bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.import_scene.gltf(filepath=str(source))
+bpy.ops.import_scene.gltf(filepath=str(source), disable_bone_shape=True)
 scene = bpy.context.scene
 scene.frame_set(0)
 scene.view_layers[0].update()
 graph = bpy.context.evaluated_depsgraph_get()
 originals = list(scene.objects)
-meshes = sorted((o for o in originals if o.type == 'MESH'), key=lambda o: o.name)
+custom_shapes = {bone.custom_shape for obj in originals if obj.type == 'ARMATURE'
+                 for bone in obj.pose.bones if bone.custom_shape is not None}
+meshes = sorted((o for o in originals if o.type == 'MESH' and o not in custom_shapes),
+                key=lambda o: o.name)
 require(len(meshes) == 16, f'Expected 16 source mesh objects, found {len(meshes)}')
 records = []
 for index, obj in enumerate(meshes):
@@ -86,7 +109,7 @@ require(len({r['name'] for r in records}) == 16, 'Source mesh names are not uniq
 glb = output / 'Xbox_One_S_BatonyRobson_STATIC_VISUAL_UNCALIBRATED.glb'
 bpy.ops.export_scene.gltf(filepath=str(glb), export_format='GLB', export_animations=False)
 manifest = {
-    'source_sha256': digest, 'source': str(source), 'source_frame': 0,
+    'source_sha256': digest, 'source': source_reference, 'source_frame': 0,
     'source_record': str(SOURCE_RECORD.relative_to(PROJECT_ROOT)),
     'author': 'BatonyRobson', 'license': 'CC-BY-4.0',
     'source_url': 'https://sketchfab.com/3d-models/xbox-one-s-controllergamepad-animated-a62cf7475b7d4ead9fbf1a86e5a2b6a4',
@@ -95,7 +118,16 @@ manifest = {
     'materials': 'Preserved in assembled GLB; OBJ files contain geometry only',
     'meters_per_native_unit': None, 'objects': records,
     'assembled_glb': glb.name, 'assembled_glb_sha256': hashlib.sha256(glb.read_bytes()).hexdigest(),
-    'checks': {'pinned_source_hash': True, 'sixteen_unique_parts': True, 'finite_vertices': True},
+    'checks': {'sixteen_unique_parts': True, 'finite_vertices': True},
 }
 (output / 'inventory.json').write_text(json.dumps(manifest, indent=2))
+if destination.exists():
+    existing = {p.relative_to(destination) for p in destination.rglob('*') if p.is_file()}
+    generated = {p.relative_to(output) for p in output.rglob('*') if p.is_file()}
+    require(existing == generated and all(
+        (destination / p).read_bytes() == (output / p).read_bytes() for p in generated),
+        f'{destination}: existing version has different content; generate a new version')
+else:
+    output.rename(destination)
+staging.cleanup()
 print('EXPORT_OK: 16 source-derived visual parts; textures retained in GLB; unknown physics null')

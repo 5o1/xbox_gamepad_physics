@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "fingerprint": null,
+  "fingerprint_reason": "Migrated snapshot; not produced by the versioned generator.",
+  "resource": "collision_coacd",
+  "version": "v0.2.0",
+  "created": null,
+  "generator": {
+    "path": "src/xbox_gamepad_physics/builders/maintainer_coacd.py",
+    "git_commit": null
+  },
+  "tools": {
+    "coacd": "1.0.14"
+  },
+  "upstream": {
+    "collision_meshbase": "2026-10-11"
+  },
+  "files": {
+    "README.md": "7526d6100071d614018f101156e16b167f76440e1ea7e33f123cc4f0824d829a",
+    "manifest.json": "685502c3f17cb572798159e7902648bdbbc87a617159ab57ac419f0d6e320bdc",
+    "meshes/a.obj": "98ec8dedc3c21f8a92b38748e2caab5b6ae6a5dffdc30b1b65a060fe959ad8bc",
+    "meshes/b.obj": "0d6c9239b4c7490fb88589dffe318fb8aa9831bcf5768772fcff551bdb81a0c9",
+    "meshes/dpad.obj": "5cf3103134acc3dc4144fd51ffaf1abed4fef5e33356e02d8426384bc75d3505",
+    "meshes/guide.obj": "39fe67d3963185afb9ff2657a20ef4fbfff00280d9cf4d4acd9d5d5033137ee3",
+    "meshes/left_shoulder.obj": "a7980252d030660c3215e7d7e8e9a4e90a1aa27318c90cacbc1ac2051b8126cb",
+    "meshes/left_stick.obj": "e1095d928294a7ad3e7e2d8a0132462b9c7f621e4aee939a25cc3d00d9b944c5",
+    "meshes/left_trigger.obj": "7a1d5d980883d0fc9a581ba09be2f567fd971b0a2e148229e6dbb21e4ccffca6",
+    "meshes/menu.obj": "442834691faf827a46e0f64d67ddb06f07c1e81f1ac736817fa9a15346bade23",
+    "meshes/pair.obj": "80747a04d30c43937648ec2df8bb8b095ba9f31d2fec6028a5fd293b737a6f39",
+    "meshes/right_shoulder.obj": "422d5198c33c04fd258a72823e74959a1b85b7eeec79ac796db65ae542a3f444",
+    "meshes/right_stick.obj": "db5d93c6a929813b09898312a56a28a1e883ed2593a196cadf491c1a88fbd6f4",
+    "meshes/right_trigger.obj": "8616be9aacbe1537b8f49c01dc1cd9cde04beaeeebcc26e8a304e83284cb97a6",
+    "meshes/shell.obj": "5dadf9cda1554d1f9535c9c208a18b5d380d27dbd770d110c7c707a71bbdecd8",
+    "meshes/shell_front_plate.obj": "b3b9b6f1cab394d58770bd00a3be80fdc3839101e8a2cc69879a3c7c94ac47f2",
+    "meshes/view.obj": "c5d19a00ef67bad8aaf75c084578f8f23bd10dadd330e27f2c4864ccd517e228",
+    "meshes/x.obj": "b7a2e72505e6542f60db35a458676bc2bf365a5811f1f91bcabf6df66e8f97bf",
+    "meshes/y.obj": "a801d5bc9892160f119e328192e2fd169e9b9ace065d2b26ace0c1330b018471"
+  },
+  "notes": "Migration only: original snapshot files are unchanged. Metadata comes from the existing inventory, manifest and README. Null generator commit/tool versions/creation date mean not recorded in surviving evidence; no simulator defaults were inferred."
+}

@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "resources": {
+    "source": {
+      "version": "upstream"
+    },
+    "corrected_source": {
+      "version": "2026-11-29-cc244bab"
+    },
+    "static_visual": {
+      "version": "2026-11-29-64b34bea"
+    },
+    "visual_meshbase": {
+      "version": "2026-11-29-72191d64"
+    },
+    "collision_meshbase": {
+      "version": "2026-11-29-00b0ee20"
+    },
+    "collision_coacd": {
+      "version": "2026-11-29-52708a89"
+    },
+    "shell_textures": {
+      "version": "none"
+    },
+    "shell_correction_data": {
+      "version": "2026-11-29-c1098134"
+    }
+  }
+}

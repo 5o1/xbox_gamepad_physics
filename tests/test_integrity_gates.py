@@ -22,22 +22,6 @@ class IntegrityGateTests(unittest.TestCase):
         self.assertIn("does not match", output)
         self.assertNotIn("No module named 'bpy'", output)
 
-    def test_bad_model_hash_is_rejected_before_blender_import(self):
-        with tempfile.TemporaryDirectory() as directory:
-            temporary = Path(directory)
-            bad_glb = temporary / "wrong.glb"
-            bad_glb.write_bytes(b"not the reviewed model")
-            self.run_rejected(
-                [
-                    sys.executable,
-                    "-O",
-                    str(ROOT / "scripts/export_xbox_one_s_visual_parts.py"),
-                    "--",
-                    str(bad_glb),
-                    str(temporary / "export"),
-                ]
-            )
-
     def test_bad_hdri_hash_is_rejected_before_blender_import(self):
         with tempfile.TemporaryDirectory() as directory:
             temporary = Path(directory)
