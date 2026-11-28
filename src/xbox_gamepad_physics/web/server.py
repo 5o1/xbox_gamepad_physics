@@ -269,9 +269,9 @@ def create_viewer_server(*, resources=None, archive=None, offline=False, blender
     worker_env = gpu_environment(gpu) if blender else None
     root, inputs = prepare_inputs(resources=resources, archive=archive, offline=offline,
                                   optional_files=(REFERENCE_INPUT,))
-    from xbox_gamepad_physics.builders.build_resources import build, nodes
+    from xbox_gamepad_physics.builders.build_resources import build
     # Reuse the same kinematics DAG node; no separate viewer generation tree.
-    build(root, inputs=inputs, graph=(nodes(inputs)[0],))
+    build(root, inputs=inputs, targets=("kinematics",))
     from xbox_gamepad_physics.asset_versions import resolve_asset, selected_source
     asset_root = inputs / "assets/xbox_one_s"
     assets = resolve_asset(asset_root, "static_visual")
