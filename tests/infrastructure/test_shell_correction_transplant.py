@@ -209,6 +209,90 @@ def compare_body_c1(reference, candidate):
     return result
 
 
+def compare_body_c2(reference, candidate):
+    """C-2 gates matched geometry only; all tangent differences are observations."""
+    report = compare_body_c1(reference, candidate)
+    report["ruling"] = "C-2"
+    report["tangents_gated"] = False
+    report["superseded_c1_passed"] = report["passed"]
+    report["passed"] = (report["oriented_indices_match_after_matching"]
+                        and all(report["attribute_max_deviation"][key] <= 1e-7
+                                for key in ("POSITION", "NORMAL", "TEXCOORD_0")))
+    corners = report.get("differing_corners_at_original_1e7", [])
+    unique_triangles = {corner["reference_triangle"]: corner for corner in corners}
+    distribution = {}
+    for label in ("reference", "candidate"):
+        areas = np.array([corner[f"{label}_uv_area"] for corner in unique_triangles.values()])
+        distribution[label] = ({"triangle_count": len(areas), "units": "UV units^2",
+            "minimum": float(areas.min()), "p25": float(np.quantile(areas, .25)),
+            "median": float(np.median(areas)), "p75": float(np.quantile(areas, .75)),
+            "maximum": float(areas.max()), "area_lt_1e12_count": int((areas < 1e-12).sum())}
+            if len(areas) else {"triangle_count": 0, "units": "UV units^2"})
+    report["tangent_report"] = {"difference_count_threshold": 1e-7,
+        "differing_corner_count": len(corners), "differing_triangle_count": len(unique_triangles),
+        "uv_area_distribution_unique_triangles": distribution,
+        "max_xyz_difference": max((corner["tangent_xyz_max_deviation"] for corner in corners), default=0.0),
+        "w_differs": any(corner["tangent_w_deviation"] != 0 for corner in corners),
+        "w_differing_corner_count": sum(corner["tangent_w_deviation"] != 0 for corner in corners),
+        "max_w_difference": max((corner["tangent_w_deviation"] for corner in corners), default=0.0)}
+    return report
+
+
+def classify_c2_regions(candidate, data, inventory, report):
+    """Describe spatial membership; do not infer which operation caused a tangent.
+
+    Use the evaluated frame-zero source world matrix and Blender's glTF Y-up
+    to Z-up vertex conversion, then the exact scale recorded by the stage.
+    Regions are the geometric envelopes in the historical UV-patch functions.
+    These diagnostic labels are never used to alter or accept geometry.
+    """
+    document, binary = read(candidate)
+    body = next(mesh for mesh in document["meshes"] if mesh["name"].startswith("Controller Body"))
+    attributes, indices = primitive_arrays(document, binary, body["primitives"][0])
+    values = {key: entry["value"] for key, entry in
+              json.loads((Path(data) / "parameters.json").read_text())["parameters"].items()}
+    parts = json.loads(Path(inventory).read_text())["objects"]
+    world = np.asarray(next(part["source_matrix_world"] for part in parts if part["name"] == "Controller Body"))
+    yup_to_zup = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]])
+    scale = json.loads((Path(candidate).parent / "stats.json").read_text())["stage"]["scale_mm_per_native_unit"]
+    pad = ((attributes["POSITION"] @ yup_to_zup.T) @ world[:3, :3].T + world[:3, 3]) * scale
+    nx0, nx1, nz0, nz1 = values["PORT_NEW"]
+    side, below, above, radius = values["PORT_LOOP"]
+
+    def membership(point):
+        x, y, z = point
+        jack_distance = np.linalg.norm(np.array([x, z]) - values["JACK_C_NEW"])
+        jack = y < -values["literal_L379_C49"] and jack_distance <= values["JACK_R_CUT"] + values["literal_L379_C33"]
+        lx0, lx1, lz0, lz1 = nx0 - side, nx1 + side, nz0 - below, nz1 + above
+        q = np.abs(np.array([x, z]) - [(lx0 + lx1) / 2, (lz0 + lz1) / 2]) - [(lx1 - lx0) / 2 - radius, (lz1 - lz0) / 2 - radius]
+        port_sdf = np.linalg.norm(np.maximum(q, 0)) + min(max(q), 0) - radius
+        port = y < -values["literal_L452_C89"] and port_sdf <= 0
+        protected = (jack_distance < values["JACK_R_CUT"] - values["literal_L594_C91"]
+            or (abs(x) < nx1 + max(values["PORT_SIDE_ORIG"]) * values["PORT_K"] + values["literal_L595_C63"]
+                and z > nz0 - values["PORT_BELOW"][0] + values["literal_L595_C100"]))
+        band = (abs(x) <= values["literal_L575_C45"] and y <= -values["literal_L641_C59"]
+                and z <= values["BEND_POLY"][1][1] + values["literal_L642_C26"] and not protected)
+        return {"band_flatten_envelope": bool(band), "port_frame_envelope": bool(port),
+                "jack_ring_envelope": bool(jack)}
+
+    corners = report["differing_corners_at_original_1e7"]
+    for corner in corners:
+        vertex = indices.reshape(-1, 3)[corner["candidate_triangle"], corner["candidate_corner"]]
+        corner["pad_mm"] = pad[vertex].tolist()
+        corner["regions"] = membership(pad[vertex])
+    region_names = ("band_flatten_envelope", "port_frame_envelope", "jack_ring_envelope")
+    report["tangent_report"]["spatial_region_counts_corners"] = {
+        name: sum(corner["regions"][name] for corner in corners) for name in region_names}
+    report["tangent_report"]["spatial_region_definition"] = (
+        "Point membership in historical pad-mm geometric envelopes: band abs(x)<=x_max, y<=-12, "
+        "z<=R+0.02 and outside protected jack/port zones; port rounded rectangle PORT_LOOP with y<-18; "
+        "jack JACK_R_CUT circle with y<-18. Overlap permitted. Band envelope does not claim exact pre-flatten "
+        "polygon/UV-island/curve-distance selection or causal attribution.")
+    report["tangent_report"]["region_matrix_source"] = str(inventory) + "#Controller Body.source_matrix_world"
+    report["tangent_report"]["region_scale_mm_per_native_unit"] = scale
+    return report
+
+
 def synthetic_glb(path, offset=0.0, include_other=False, permutation=None, reverse_winding=False,
                   degenerate_uv=False, tangent_w=-1):
     """Use an interleaved position accessor to exercise the author input layout."""
@@ -260,6 +344,21 @@ def synthetic_glb(path, offset=0.0, include_other=False, permutation=None, rever
 
 
 class TransplantBoundaryTests(unittest.TestCase):
+    def test_c2_reports_tangents_and_still_gates_geometry_and_winding(self):
+        with tempfile.TemporaryDirectory() as directory:
+            reference, candidate = Path(directory) / "a.glb", Path(directory) / "b.glb"
+            synthetic_glb(reference)
+            synthetic_glb(candidate, tangent_w=1, permutation=[2, 0, 1])
+            report = compare_body_c2(reference, candidate)
+            self.assertTrue(report["passed"])
+            self.assertFalse(report["tangents_gated"])
+            self.assertEqual(report["tangent_report"]["differing_corner_count"], 3)
+            self.assertTrue(report["tangent_report"]["w_differs"])
+            synthetic_glb(candidate, offset=1e-4, tangent_w=1)
+            self.assertFalse(compare_body_c2(reference, candidate)["passed"])
+            synthetic_glb(candidate, tangent_w=1, reverse_winding=True)
+            self.assertFalse(compare_body_c2(reference, candidate)["passed"])
+
     def test_c1_exempts_only_uv_degenerate_tangents(self):
         with tempfile.TemporaryDirectory() as directory:
             reference, candidate = Path(directory) / "a.glb", Path(directory) / "b.glb"
@@ -334,7 +433,7 @@ class FrozenTransplantTests(unittest.TestCase):
         output = Path(os.environ["XGP_SHELL_OUTPUT"])
         if output.is_dir():
             output = output / "xbox_one_s_controllergamepad_animated.corrected.glb"
-        report = compare_body_c1(root / "xbox_one_s_controllergamepad_animated.corrected.glb", output)
+        report = compare_body_c2(root / "xbox_one_s_controllergamepad_animated.corrected.glb", output)
         self.assertTrue(report["oriented_indices_match_after_matching"])
         self.assertEqual(report["triangle_counts"], [4858, 4858])
         self.assertTrue(report["passed"], report)
@@ -344,7 +443,31 @@ class FrozenTransplantTests(unittest.TestCase):
         self.assertEqual(len(invariant["other_parts_byte_identical"]), 15)
         self.assertTrue(all(invariant["other_parts_byte_identical"].values()))
 if __name__ == "__main__":
-    if "--c1-report" in os.sys.argv:
+    if "--c2-report" in os.sys.argv:
+        start = os.sys.argv.index("--c2-report")
+        reference, candidate, author, data, inventory, destination = map(Path, os.sys.argv[start + 1:])
+        report = classify_c2_regions(candidate, data, inventory, compare_body_c2(reference, candidate))
+        report["sha256"] = {"reference": hashlib.sha256(reference.read_bytes()).hexdigest(),
+                            "candidate": hashlib.sha256(candidate.read_bytes()).hexdigest()}
+        report["transplant"] = transplant_invariants(author, candidate)
+        stats = json.loads((candidate.parent / "stats.json").read_text())
+        stage = stats["stage"]
+        report["statistics"] = {"matched": stage["matched"], "moved": stage["moved"],
+            "faces": stage["faces_corrected"], "triangles": stats["transplant"]["corrected_triangles"]}
+        report["statistics_match"] = tuple(report["statistics"].values()) == (3332, 1018, 4588, 4858)
+        report["verification"] = stats["verification"]
+        report["verification_passed"] = (report["verification"]["objects_same_names"]
+            and report["verification"]["n_objects"] == [39, 39]
+            and not report["verification"]["mismatching_objects"])
+        report["passed"] = (report["passed"] and report["statistics_match"] and report["verification_passed"]
+            and report["transplant"]["bin_prefix_identical"]
+            and report["transplant"]["json_identical_except_body_primitive_refs_and_appended"]
+            and len(report["transplant"]["other_parts_byte_identical"]) == 15
+            and all(report["transplant"]["other_parts_byte_identical"].values()))
+        destination.write_text(json.dumps(report, indent=2) + "\n")
+        print(json.dumps({key: report[key] for key in ("passed", "statistics", "tangent_report")}))
+        raise SystemExit(0 if report["passed"] else 1)
+    elif "--c1-report" in os.sys.argv:
         start = os.sys.argv.index("--c1-report")
         reference, candidate, author, destination = map(Path, os.sys.argv[start + 1:])
         report = compare_body_c1(reference, candidate)
