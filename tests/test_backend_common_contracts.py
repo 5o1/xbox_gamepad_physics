@@ -62,22 +62,33 @@ assert 'torch' not in sys.modules
     def test_frozen_sources_keep_every_hull_and_link(self):
         sources=load_collision_sources(directory=RESOURCES/'common/xbox_one_s/collision')
         self.assertEqual(len(sources),17)
+        # Counts come from the selected collision version's own manifest, not from
+        # one historical hull set, so any regenerated version is checked the same way.
+        components=json.loads((RESOURCES/'common/xbox_one_s/collision/manifest.json').read_text())['components']
+        self.assertEqual(len(components),17)
+        self.assertTrue(all(c['hull_count']>=1 and c['shell_count']>=1 for c in components.values()))
+        declared=sum(c['hull_count'] for c in components.values())
         hulls=[h for source in sources for h in iter_frozen_hulls(source)]
-        self.assertEqual(len(hulls),236)
-        self.assertEqual(len({h.hull_id for h in hulls}),236)
+        self.assertEqual(len(hulls),declared)
+        self.assertEqual(len({h.hull_id for h in hulls}),declared)
         self.assertTrue(all(h.vertices and h.faces for h in hulls))
         motion=motion_from_dict(json.loads((RESOURCES/'common/xbox_one_s/motion/full_controls.json').read_text()))
         instances=bind_collision_to_links(sources,motion)
         self.assertEqual({i.link for i in instances if i.component in ('shell','shell_front_plate')},{'controller_body'})
-        self.assertEqual(sum(len(s.triangle_shells) for s in sources),19)
+        self.assertEqual(sum(len(s.triangle_shells) for s in sources),sum(c['shell_count'] for c in components.values()))
 
     def test_appearance_is_source_semantics_and_complete_bindings(self):
         manifest=json.loads((RESOURCES/'robotwin/full_controls/manifest.json').read_text())
         appearance=load_appearance(directory=RESOURCES/'common/xbox_one_s/visual',binding=manifest['visual_binding'])
         self.assertEqual(len(appearance.parts),16)
         self.assertEqual(sum(len(p.groups) for p in appearance.parts),20)
-        self.assertEqual([m.constant_coverage.value for m in appearance.materials],[1,64/255])
-        self.assertEqual(len(appearance.materials[0].textures),5)
+        # One or more source materials, each split into opaque and constant-coverage groups.
+        coverage={m.alpha_mode:set() for m in appearance.materials}
+        for m in appearance.materials:coverage[m.alpha_mode].add(m.constant_coverage.value)
+        self.assertEqual(coverage,{'OPAQUE':{1},'BLEND':{64/255}})
+        # Every material exposes the published role set; a packed ORM image is one role.
+        for m in appearance.materials:
+            self.assertEqual({t.role for t in m.textures},{'baseColor','metallicRoughness','emissive','normal','specular'},m.name)
         self.assertEqual(appearance.materials[0].textures[0].sampler["minFilter"],9987)
         self.assertTrue(appearance.materials[0].unresolved_differences)
         self.assertTrue(all(p.link!='unbound' for p in appearance.parts))

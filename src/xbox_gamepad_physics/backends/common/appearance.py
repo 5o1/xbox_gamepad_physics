@@ -169,11 +169,19 @@ def _appearance_from_material_sets(manifest, *, binding=None):
                  'meters_per_native_unit': manifest['meters_per_native_unit']}
         template = appearance_from_manifest(local, materials=reviewed).materials[
             1 if group['alpha_mode'] == 'BLEND' else 0]
+        roles = dict(record['texture_roles'])
+        # Keep the published single-material role set: a packed ORM image is one
+        # metallicRoughness role whose R channel is occlusion, not a sixth role.
+        packed = roles.get('metallicRoughness')
+        occlusion = roles.get('occlusion')
+        if packed is not None and occlusion is not None and occlusion['resource'] == packed['resource']:
+            roles['metallicRoughness'] = dict(packed, channels='G=roughness,B=metallic,R=occlusion')
+            del roles['occlusion']
         textures = tuple(TextureDescription(
             role['resource'], name, role['channels'], role['color_space'], role['uv_set'],
             role['sampler'], role['transform'],
             evidence('material_sets.' + group['material_set'] + '.texture_roles.' + name))
-            for name, role in record['texture_roles'].items())
+            for name, role in roles.items())
         coverage = group['constant_opacity']
         if coverage is None:
             raise ValueError(f'{key}: native appearance requires identified constant coverage')
