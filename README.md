@@ -287,6 +287,41 @@ D-pad splitting, deadzones, and masks. The browser's 21-value W3C layout is a
 boundary adapter. See [full controls](docs/full_controls.md) for the interface and
 [project background](docs/project_background.md) for the detailed contracts.
 
+## Virtual system gamepad (Linux)
+
+`xbox_gamepad_physics.vdev` exposes a `GamepadState` to the operating system as an
+Xbox 360 compatible uinput gamepad (045e:028e, version 0x0110, named
+`Xbox 360 Compatible Virtual Gamepad (xbox_gamepad_physics)`), so programs that
+read system gamepads through evdev or SDL can see the simulated pad. Install the
+`vdev` extra (python-evdev, Linux only):
+
+```python
+from xbox_gamepad_physics.state import GamepadState
+from xbox_gamepad_physics.vdev import VirtualGamepadOutput
+from xbox_gamepad_physics.vdev.linux_uinput import UinputXbox360Sink
+
+with VirtualGamepadOutput(UinputXbox360Sink()) as pad:
+    pad.submit(GamepadState.xbox_one_s({"south": 1.0, "left_x": 0.5}))
+    pad.submit(GamepadState.xbox_one_s())
+    pad.flush()
+```
+
+The layer only validates, quantizes, packs and sends; it adds no deadzones,
+thresholds or smoothing. Digital buttons must already be exactly 0 or 1
+(`sdl3-gamepad-core-v2` semantics); other values raise `StateValidationError`
+and are never binarized. The current controller still reports continuous button
+travel, so until v2 lands use synthetic 0/1 states
+(`examples/virtual_gamepad_demo.py --dry-run` needs no device). Sticks map to
+ABS_X/Y/RX/RY (−32768…32767, Y positive down), triggers to ABS_Z/RZ (0…255), the
+D-pad to ABS_HAT0X/Y, and X/Y to the historical BTN_X/BTN_Y codes. Output is
+capped at 250 Hz on a wall clock without losing press or release edges. Rumble
+requests are acknowledged and logged only. Pair is not reported.
+
+The process needs read/write access to `/dev/uinput`, and consumers need read
+access to the created `/dev/input/eventN`; the package never changes system
+permissions. See [the virtual device guide](docs/virtual_device.md) (Chinese) for
+the mapping, quantization and udev examples. There is no Windows backend yet.
+
 ## Known limitations
 
 - Physical parameters remain estimates pending real-device calibration.
@@ -313,6 +348,7 @@ The following documents are in Chinese:
 - [MuJoCo backend integration](docs/mujoco_backend.md)
 - [Isaac preview integration](docs/isaac_backend.md)
 - [Full controls and signal interface](docs/full_controls.md)
+- [Linux virtual system gamepad](docs/virtual_device.md)
 - [Pending visual review and measurements](docs/pending_user_review.md)
 - [Release status and plans](docs/plan.md)
 - [Collision optimization](docs/collision_optimization.md)
