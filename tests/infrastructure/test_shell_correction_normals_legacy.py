@@ -631,8 +631,12 @@ def proxy_corner_normals(working_mesh, *, mode="current", upstream_mesh=None,
     import bpy
     import numpy as np
 
-    from test_shell_correction_normals_legacy import (apply_geometric_normals, measure_authored_edge_continuity,
-                                    geometric_corner_normals)
+    try:
+        from .test_shell_correction_normals_legacy import (apply_geometric_normals, measure_authored_edge_continuity,
+                                        geometric_corner_normals)
+    except ImportError:
+        from test_shell_correction_normals_legacy import (apply_geometric_normals, measure_authored_edge_continuity,
+                                        geometric_corner_normals)
 
     positions = {}
     unique = []

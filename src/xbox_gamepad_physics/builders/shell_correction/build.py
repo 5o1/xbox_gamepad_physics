@@ -1,4 +1,8 @@
-"""Coordinate Blender correction, lossless transplant and provenance export."""
+"""Coordinate Blender correction, lossless transplant and provenance export.
+
+Production normals use N2t. Polygon-based N2w remains available only through
+the NumPy comparison API, outside this production pipeline.
+"""
 import argparse
 import json
 from pathlib import Path
@@ -30,6 +34,9 @@ def build(source, data, output, blender, source_version="upstream", created=None
         raise FileNotFoundError(f"Missing author GLB: {source}")
     root = Path(__file__).resolve().parents[4]
     parameters = json.loads((data / "parameters.json").read_text(encoding="utf-8"))
+    normal_method = parameters.get("normal_method", "N2t")
+    if normal_method != "N2t":
+        raise ValueError("Production normal_method must be N2t; use the NumPy comparison API for N2w")
     data_manifest = json.loads((data / "version.json").read_text(encoding="utf-8"))
     source_manifest = source.parent / "version.json"
     if source_manifest.is_file():
@@ -58,13 +65,13 @@ def build(source, data, output, blender, source_version="upstream", created=None
                                           scratch / "body_upstream_roundtrip.glb", pre_normal)}
         tolerance = parameters["parameters"]["AUTHORED_NORMAL_CONTINUITY_DEGREES"]["value"]
         stats["shading_normals"] = export_normals(
-            pre_normal, source, corrected, polygon_provenance=scratch / "body_polygons.npz",
+            pre_normal, source, corrected, method=normal_method,
             continuity_tolerance_degrees=tolerance)
         stats["pre_normal_sha256"] = sha256(pre_normal)
         if evidence_dir is not None:
             evidence = Path(evidence_dir)
             evidence.mkdir(parents=True, exist_ok=False)
-            for name in ("pre_normal.glb", "body_polygons.npz", "body_corrected.glb", "stage.json"):
+            for name in ("pre_normal.glb", "body_corrected.glb", "stage.json"):
                 shutil.copyfile(scratch / name, evidence / name)
         run_blender(blender, module / "verify_blender.py", [source, corrected, scratch / "verify.json"],
                     scratch / "verify.log")
@@ -80,7 +87,7 @@ def build(source, data, output, blender, source_version="upstream", created=None
         (output / "build.log").write_text((scratch / "build.log").read_text(), encoding="utf-8")
         (output / "verify.log").write_text((scratch / "verify.log").read_text(), encoding="utf-8")
         write_version(output, "corrected_source", version, GENERATOR, commit, tools, upstream,
-                      "Only the Controller Body primitive is replaced. Deterministic NumPy N2w normals follow the historical geometry export. "
+                      f"Only the Controller Body primitive is replaced. Deterministic NumPy {normal_method} normals follow the historical geometry export. "
                       "Tangents are transported to the new normal plane with author-convention handedness. "
                       "UV patches are temporary, independently switchable defaults. Geometry export is not contact validation.", created)
     return output
@@ -95,6 +102,6 @@ def main(argv=None):
     parser.add_argument("--blender", required=True, type=Path)
     parser.add_argument("--source-version", default="upstream")
     parser.add_argument("--created", help="Reproducible creation date (YYYY-MM-DD); default local date")
-    parser.add_argument("--evidence-dir", type=Path, help="New node-only directory for pre-normal geometry and polygon provenance")
+    parser.add_argument("--evidence-dir", type=Path, help="New node-only directory for pre-normal geometry exports")
     args = parser.parse_args(argv)
     print(build(args.source, args.data, args.output, args.blender, args.source_version, args.created, args.evidence_dir))

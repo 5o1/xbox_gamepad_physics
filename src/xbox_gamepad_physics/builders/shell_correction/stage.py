@@ -1,7 +1,7 @@
 """Generate deterministic geometry/UVs and the historical export record layout.
 
 N0 shading operations remain ONLY to preserve native export record domains.
-Their values are overwritten by the separate NumPy N2w post-process.
+Their values are overwritten by the separate NumPy N2t post-process.
 """
 import json
 from pathlib import Path
@@ -129,7 +129,7 @@ def apply(data):
     tree.balance()
     results = {"parts": len(objects), "vertices": 0, "matched": 0, "moved": 0,
                "scale_mm_per_native_unit": scale_mm, "steps": {}, "log": log,
-               "normal_field_role": "N0 native export-layout compatibility; overwritten by NumPy N2w"}
+               "normal_field_role": "N0 native export-layout compatibility; overwritten by NumPy N2t"}
     for obj in objects:
         evaluated = obj.evaluated_get(graph)
         mesh = bpy.data.meshes.new_from_object(evaluated, preserve_all_data_layers=True, depsgraph=graph)

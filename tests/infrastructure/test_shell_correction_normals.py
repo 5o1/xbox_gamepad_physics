@@ -363,7 +363,10 @@ def source_correspondence_handle_metrics(n0, upstream, correspondence, inventory
     correspondence rules. Unsupported source points stay null with a reason;
     no spatial nearest-surface association is introduced.
     """
-    from test_shell_correction_normals_legacy import triangle_key
+    try:
+        from .test_shell_correction_normals_legacy import triangle_key
+    except ImportError:
+        from test_shell_correction_normals_legacy import triangle_key
     _, _, _, target, target_faces = body(n0)
     _, _, _, source, source_faces = body(upstream)
     with np.load(correspondence, allow_pickle=False) as archive:
@@ -545,7 +548,10 @@ def proxy_handle_label_context(n0, upstream, inventory, scale_mm, handles, proxy
 
 class NormalFieldMathTests(unittest.TestCase):
     def test_legacy_proxy_current_mode_is_a_no_op_without_a_mesh(self):
-        from test_shell_correction_normals_legacy import proxy_corner_normals
+        try:
+            from .test_shell_correction_normals_legacy import proxy_corner_normals
+        except ImportError:
+            from test_shell_correction_normals_legacy import proxy_corner_normals
         normals, metadata = proxy_corner_normals(None)
         self.assertIsNone(normals)
         self.assertEqual(metadata, {"mode": "current", "changed": False})
@@ -560,7 +566,10 @@ class NormalFieldMathTests(unittest.TestCase):
                               + struct.pack("<II", len(binary), 0x004E4942) + binary)
 
     def test_untouched_gate_does_not_normalize_or_ignore_normal_bits(self):
-        from test_shell_correction_transplant import synthetic_glb
+        try:
+            from .test_shell_correction_transplant import synthetic_glb
+        except ImportError:
+            from test_shell_correction_transplant import synthetic_glb
         with tempfile.TemporaryDirectory() as directory:
             upstream, candidate = Path(directory) / "up.glb", Path(directory) / "candidate.glb"
             synthetic_glb(upstream)
@@ -581,7 +590,10 @@ class NormalFieldMathTests(unittest.TestCase):
             self.assertEqual(len(result["mismatching_untouched_triangles"]), 1)
 
     def test_normal_only_gate_accepts_append_and_rejects_uv_change(self):
-        from test_shell_correction_transplant import synthetic_glb
+        try:
+            from .test_shell_correction_transplant import synthetic_glb
+        except ImportError:
+            from test_shell_correction_transplant import synthetic_glb
         with tempfile.TemporaryDirectory() as directory:
             baseline, candidate = Path(directory) / "baseline.glb", Path(directory) / "candidate.glb"
             synthetic_glb(baseline, include_other=True)
@@ -610,8 +622,14 @@ class NormalFieldMathTests(unittest.TestCase):
             self.assertFalse(normal_only_invariants(baseline, candidate)["passed"])
 
     def test_lossless_split_gate_rejects_corner_reordering(self):
-        from test_shell_correction_transplant import synthetic_glb
-        from test_shell_correction_normals_legacy import write_corner_normal_candidate
+        try:
+            from .test_shell_correction_transplant import synthetic_glb
+        except ImportError:
+            from test_shell_correction_transplant import synthetic_glb
+        try:
+            from .test_shell_correction_normals_legacy import write_corner_normal_candidate
+        except ImportError:
+            from test_shell_correction_normals_legacy import write_corner_normal_candidate
         with tempfile.TemporaryDirectory() as directory:
             source, candidate = Path(directory) / "source.glb", Path(directory) / "candidate.glb"
             synthetic_glb(source, include_other=True)
@@ -652,8 +670,14 @@ class NormalFieldMathTests(unittest.TestCase):
             self.assertFalse(gate["passed"])
 
     def test_legacy_current_writer_is_a_bit_exact_clone(self):
-        from test_shell_correction_transplant import synthetic_glb
-        from test_shell_correction_normals_legacy import write_normal_candidate
+        try:
+            from .test_shell_correction_transplant import synthetic_glb
+        except ImportError:
+            from test_shell_correction_transplant import synthetic_glb
+        try:
+            from .test_shell_correction_normals_legacy import write_normal_candidate
+        except ImportError:
+            from test_shell_correction_normals_legacy import write_normal_candidate
         with tempfile.TemporaryDirectory() as directory:
             source, candidate = Path(directory) / "source.glb", Path(directory) / "candidate.glb"
             synthetic_glb(source)
@@ -661,8 +685,14 @@ class NormalFieldMathTests(unittest.TestCase):
             self.assertEqual(source.read_bytes(), candidate.read_bytes())
 
     def test_legacy_correspondence_transports_a_translated_triangle(self):
-        from test_shell_correction_transplant import synthetic_glb
-        from test_shell_correction_normals_legacy import transport_normals
+        try:
+            from .test_shell_correction_transplant import synthetic_glb
+        except ImportError:
+            from test_shell_correction_transplant import synthetic_glb
+        try:
+            from .test_shell_correction_normals_legacy import transport_normals
+        except ImportError:
+            from test_shell_correction_normals_legacy import transport_normals
         with tempfile.TemporaryDirectory() as directory:
             source, candidate, mapping = (Path(directory) / name for name in ("source.glb", "candidate.glb", "mapping.npz"))
             synthetic_glb(source)
@@ -680,8 +710,14 @@ class NormalFieldMathTests(unittest.TestCase):
             self.assertEqual(metadata["fallback_faces"], [])
 
     def test_legacy_correspondence_keeps_untouched_negative_zero(self):
-        from test_shell_correction_transplant import synthetic_glb
-        from test_shell_correction_normals_legacy import transport_normals
+        try:
+            from .test_shell_correction_transplant import synthetic_glb
+        except ImportError:
+            from test_shell_correction_transplant import synthetic_glb
+        try:
+            from .test_shell_correction_normals_legacy import transport_normals
+        except ImportError:
+            from test_shell_correction_normals_legacy import transport_normals
         with tempfile.TemporaryDirectory() as directory:
             source, candidate, mapping = (Path(directory) / name for name in ("source.glb", "candidate.glb", "mapping.npz"))
             synthetic_glb(source)
@@ -765,7 +801,10 @@ def run_proxy_checks(destination):
     """Frozen historical proxy regressions; no production modes or scene render."""
     import bpy
     import math
-    from test_shell_correction_normals_legacy import proxy_corner_normals
+    try:
+        from .test_shell_correction_normals_legacy import proxy_corner_normals
+    except ImportError:
+        from test_shell_correction_normals_legacy import proxy_corner_normals
     bpy.ops.wm.read_factory_settings(use_empty=True)
     theta = 0.9355205297470093
     meshes = []

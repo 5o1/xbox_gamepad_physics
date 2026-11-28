@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "resource": "shell_correction_data",
+  "version": "2026-11-29-c1098134",
+  "created": "2026-11-29",
+  "generator": {
+    "path": "src/xbox_gamepad_physics/builders/shell_correction/versioning.py",
+    "git_commit": null
+  },
+  "tools": {
+    "blender": "4.5.9 LTS",
+    "numpy": "2.2.6"
+  },
+  "upstream": {},
+  "files": {
+    "README.md": "2dc47b522107bc358e5b471705b0b03740a0430aa0fe0977d9d58e6321260b75",
+    "parameters.json": "f6b20da198372608fb94140e5091819f3490b1188019bcdc59e1d9d6353b9a8f",
+    "v10b_displacement.npz": "7069f24a14d11199b2809441c4f23506cb0b9ac269efdcd12344da15d5231102"
+  },
+  "notes": "Owner adoption of N2t triangle normals; polygon mapping removed from production. Physical parameters and displacement bytes unchanged."
+}
