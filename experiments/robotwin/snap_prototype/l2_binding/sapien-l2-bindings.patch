@@ -1,0 +1,337 @@
+diff --git a/include/sapien/physx/articulation_link_component.h b/include/sapien/physx/articulation_link_component.h
+index cf8ba9b..c9d15e4 100644
+--- a/include/sapien/physx/articulation_link_component.h
++++ b/include/sapien/physx/articulation_link_component.h
+@@ -123,6 +123,9 @@ public:
+   std::shared_ptr<PhysxArticulationJoint> getJoint() const { return mJoint; }
+   int getIndex() const;
+ 
++  float getCfmScale() const;
++  void setCfmScale(float scale);
++
+   bool isSleeping() const;
+   void wakeUp();
+   void putToSleep();
+diff --git a/include/sapien/physx/physx_default.h b/include/sapien/physx/physx_default.h
+index c2b1e74..d83115b 100644
+--- a/include/sapien/physx/physx_default.h
++++ b/include/sapien/physx/physx_default.h
+@@ -37,6 +37,7 @@ struct PhysxSceneConfig {
+   bool enableEnhancedDeterminism = false; // improve determinism
+   bool enableFrictionEveryIteration =
+       true;                // better friction calculation, recommended for robotics
++  bool enableExternalForcesEveryIteration = false; // TGS only; fixed at scene creation
+   uint32_t cpuWorkers = 0; // CPU workers, 0 for using main thread
+ };
+ 
+@@ -71,7 +72,8 @@ public:
+ 
+   static void setSceneConfig(Vec3 gravity, float bounceThreshold, bool enablePCM, bool enableTGS,
+                              bool enableCCD, bool enableEnhancedDeterminism,
+-                             bool enableFrictionEveryIteration, uint32_t cpuWorkers);
++                             bool enableFrictionEveryIteration, uint32_t cpuWorkers,
++                             bool enableExternalForcesEveryIteration = false);
+   static void setSceneConfig(PhysxSceneConfig const &);
+   static PhysxSceneConfig const &getSceneConfig();
+ 
+diff --git a/include/sapien/physx/physx_system.h b/include/sapien/physx/physx_system.h
+index 755f0b4..8cbb719 100644
+--- a/include/sapien/physx/physx_system.h
++++ b/include/sapien/physx/physx_system.h
+@@ -49,6 +49,9 @@ public:
+ 
+   PhysxSceneConfig const &getSceneConfig() const { return mSceneConfig; };
+ 
++  bool getEnableExternalForcesEveryIteration() const;
++  bool internalIsSimulating() const { return mStepInProgress; }
++
+   virtual ::physx::PxScene *getPxScene() const { return mPxScene; }
+   virtual void registerComponent(std::shared_ptr<PhysxRigidDynamicComponent> component) = 0;
+   virtual void registerComponent(std::shared_ptr<PhysxRigidStaticComponent> component) = 0;
+@@ -91,6 +94,7 @@ protected:
+ 
+   ::physx::PxScene *mPxScene;
+   float mTimestep{0.01f};
++  bool mStepInProgress{false};
+ 
+   ::physx::PxDefaultCpuDispatcher *mPxCPUDispatcher;
+ 
+@@ -266,7 +270,6 @@ private:
+   uint64_t mTotalSteps{};
+ 
+   bool mGpuInitialized{false};
+-  bool mStepInProgress{false};
+ 
+   CudaEvent mCudaEventRecord;
+   CudaEvent mCudaEventWait;
+diff --git a/python/py_package/pysapien/physx.pyi b/python/py_package/pysapien/physx.pyi
+index a75a985..e9a20f8 100644
+--- a/python/py_package/pysapien/physx.pyi
++++ b/python/py_package/pysapien/physx.pyi
+@@ -298,6 +298,11 @@ class PhysxArticulationJoint:
+     def stiffness(self) -> float:
+         ...
+ class PhysxArticulationLinkComponent(PhysxRigidBodyComponent):
++    cfm_scale: float
++    def get_cfm_scale(self) -> float:
++        ...
++    def set_cfm_scale(self, scale: float) -> None:
++        ...
+     @staticmethod
+     def _pybind11_conduit_v1_(*args, **kwargs):
+         ...
+@@ -1144,6 +1149,7 @@ class PhysxSceneConfig:
+     enable_ccd: bool
+     enable_enhanced_determinism: bool
+     enable_friction_every_iteration: bool
++    enable_external_forces_every_iteration: bool
+     enable_pcm: bool
+     enable_tgs: bool
+     gravity: numpy.ndarray[typing.Literal[3], numpy.dtype[numpy.float32]]
+@@ -1173,6 +1179,8 @@ class PhysxShapeConfig:
+     def __setstate__(self, arg0: tuple) -> None:
+         ...
+ class PhysxSystem(sapien.pysapien.System):
++    def get_enable_external_forces_every_iteration(self) -> bool:
++        ...
+     scene_collision_id: int
+     timestep: float
+     @staticmethod
+@@ -1235,7 +1243,7 @@ def set_default_material(static_friction: float, dynamic_friction: float, restit
+ def set_gpu_memory_config(temp_buffer_capacity: int = 16777216, max_rigid_contact_count: int = 524288, max_rigid_patch_count: int = 81920, heap_capacity: int = 67108864, found_lost_pairs_capacity: int = 262144, found_lost_aggregate_pairs_capacity: int = 1024, total_aggregate_pairs_capacity: int = 1024, collision_stack_size: int = 4194304) -> None:
+     ...
+ @typing.overload
+-def set_scene_config(gravity: numpy.ndarray[typing.Literal[3], numpy.dtype[numpy.float32]] = ..., bounce_threshold: float = 2.0, enable_pcm: bool = True, enable_tgs: bool = True, enable_ccd: bool = False, enable_enhanced_determinism: bool = False, enable_friction_every_iteration: bool = True, cpu_workers: int = 0) -> None:
++def set_scene_config(gravity: numpy.ndarray[typing.Literal[3], numpy.dtype[numpy.float32]] = ..., bounce_threshold: float = 2.0, enable_pcm: bool = True, enable_tgs: bool = True, enable_ccd: bool = False, enable_enhanced_determinism: bool = False, enable_friction_every_iteration: bool = True, cpu_workers: int = 0, enable_external_forces_every_iteration: bool = False) -> None:
+     ...
+ @typing.overload
+ def set_scene_config(config: PhysxSceneConfig) -> None:
+diff --git a/python/pybind/physx.cpp b/python/pybind/physx.cpp
+index 837236f..11b0b28 100644
+--- a/python/pybind/physx.cpp
++++ b/python/pybind/physx.cpp
+@@ -195,16 +195,19 @@ Generator<int> init_physx(py::module &sapien) {
+       .def_readwrite("enable_enhanced_determinism", &PhysxSceneConfig::enableEnhancedDeterminism)
+       .def_readwrite("enable_friction_every_iteration",
+                      &PhysxSceneConfig::enableFrictionEveryIteration)
++      .def_readwrite("enable_external_forces_every_iteration",
++                     &PhysxSceneConfig::enableExternalForcesEveryIteration)
+       .def("__repr__", [](PhysxSceneConfig &) { return "PhysxSceneConfig()"; })
+       .def(py::pickle(
+           [](PhysxSceneConfig &config) {
+             return py::make_tuple(config.gravity, config.bounceThreshold, config.enablePCM,
+                                   config.enableTGS, config.enableCCD,
+                                   config.enableEnhancedDeterminism,
+-                                  config.enableFrictionEveryIteration);
++                                  config.enableFrictionEveryIteration,
++                                  config.enableExternalForcesEveryIteration);
+           },
+           [](py::tuple t) {
+-            if (t.size() != 7) {
++            if (t.size() != 7 && t.size() != 8) {
+               throw std::runtime_error("Invalid state!");
+             }
+             PhysxSceneConfig config;
+@@ -217,6 +220,10 @@ Generator<int> init_physx(py::module &sapien) {
+                 t[5].cast<decltype(config.enableEnhancedDeterminism)>();
+             config.enableFrictionEveryIteration =
+                 t[6].cast<decltype(config.enableFrictionEveryIteration)>();
++            if (t.size() == 8) {
++              config.enableExternalForcesEveryIteration =
++                  t[7].cast<decltype(config.enableExternalForcesEveryIteration)>();
++            }
+             return config;
+           }));
+ 
+@@ -393,6 +400,9 @@ Generator<int> init_physx(py::module &sapien) {
+ 
+       .def_property_readonly("config", &PhysxSystem::getSceneConfig)
+       .def("get_config", &PhysxSystem::getSceneConfig)
++      .def("get_enable_external_forces_every_iteration",
++           &PhysxSystem::getEnableExternalForcesEveryIteration,
++           "Read the creation-time external-force flag from PxScene::getFlags().")
+       .def_property("timestep", &PhysxSystem::getTimestep, &PhysxSystem::setTimestep)
+       .def("get_timestep", &PhysxSystem::getTimestep)
+       .def("set_timestep", &PhysxSystem::setTimestep, py::arg("timestep"))
+@@ -879,6 +889,12 @@ Example:
+ 
+       .def_property_readonly("is_root", &PhysxArticulationLinkComponent::isRoot)
+ 
++      .def_property("cfm_scale", &PhysxArticulationLinkComponent::getCfmScale,
++                    &PhysxArticulationLinkComponent::setCfmScale,
++                    "Dimensionless CFM scale in [0, 1] (PhysX default 0.025). Set only while idle.")
++      .def("get_cfm_scale", &PhysxArticulationLinkComponent::getCfmScale)
++      .def("set_cfm_scale", &PhysxArticulationLinkComponent::setCfmScale, py::arg("scale"))
++
+       .def_property_readonly("parent", &PhysxArticulationLinkComponent::getParent)
+       .def("get_parent", &PhysxArticulationLinkComponent::getParent)
+       .def("set_parent", &PhysxArticulationLinkComponent::setParent, py::arg("parent"))
+@@ -1247,12 +1263,13 @@ to disable all friction. Fixed/root joints have no active axes.)doc")
+            py::arg("collision_stack_size") = 64 * 64 * 1024)
+ 
+       .def("set_scene_config",
+-           py::overload_cast<Vec3, float, bool, bool, bool, bool, bool, uint32_t>(
++           py::overload_cast<Vec3, float, bool, bool, bool, bool, bool, uint32_t, bool>(
+                &PhysxDefault::setSceneConfig),
+            py::arg("gravity") = Vec3{0, 0, -9.81}, py::arg("bounce_threshold") = 2.f,
+            py::arg("enable_pcm") = true, py::arg("enable_tgs") = true,
+            py::arg("enable_ccd") = false, py::arg("enable_enhanced_determinism") = false,
+-           py::arg("enable_friction_every_iteration") = true, py::arg("cpu_workers") = 0)
++           py::arg("enable_friction_every_iteration") = true, py::arg("cpu_workers") = 0,
++           py::arg("enable_external_forces_every_iteration") = false)
+       .def("set_scene_config",
+            py::overload_cast<PhysxSceneConfig const &>(&PhysxDefault::setSceneConfig),
+            py::arg("config"))
+diff --git a/setup.py b/setup.py
+index b0497f3..d291f45 100644
+--- a/setup.py
++++ b/setup.py
+@@ -103,7 +103,7 @@ def generate_version():
+     return version
+ 
+ 
+-version = "3.0.3+concon.physx5.6.1.a3"
++version = "3.0.3+concon.physx5.6.1.a3.l2dev1"
+ 
+ if args.get_version:
+     print(version)
+diff --git a/src/physx/articulation_link_component.cpp b/src/physx/articulation_link_component.cpp
+index 024e6f0..4ddc099 100644
+--- a/src/physx/articulation_link_component.cpp
++++ b/src/physx/articulation_link_component.cpp
+@@ -24,6 +24,8 @@
+ #include "sapien/scene.h"
+ 
+ #include "sapien/profiler.h"
++#include <cmath>
++#include <stdexcept>
+ 
+ using namespace physx;
+ 
+@@ -381,6 +383,20 @@ PhysxArticulationLinkComponent::PhysxArticulationLinkComponent(
+     std::shared_ptr<PhysxArticulationLinkComponent> parent)
+     : mParent(parent) {}
+ 
++float PhysxArticulationLinkComponent::getCfmScale() const {
++  return getPxActor()->getCfmScale();
++}
++
++void PhysxArticulationLinkComponent::setCfmScale(float scale) {
++  if (!std::isfinite(scale) || scale < 0.f || scale > 1.f) {
++    throw std::invalid_argument("cfm_scale must be finite and in [0, 1]");
++  }
++  if (auto scene = getScene(); scene && scene->getPhysxSystem()->internalIsSimulating()) {
++    throw std::runtime_error("cfm_scale cannot be set while simulation is running");
++  }
++  getPxActor()->setCfmScale(scale);
++}
++
+ bool PhysxArticulationLinkComponent::isRoot() const { return mParent == nullptr; }
+ 
+ void PhysxArticulationLinkComponent::onAddToScene(Scene &scene) {
+@@ -443,6 +459,7 @@ void PhysxArticulationLinkComponent::setParent(
+     PxTransform cmassLocalPose{};
+     float linearDamping;
+     float angularDamping;
++    float cfmScale;
+ 
+     PxTransform linkPose{};
+     PxVec3 velocity{};
+@@ -477,6 +494,7 @@ void PhysxArticulationLinkComponent::setParent(
+         .cmassLocalPose = pxlink->getCMassLocalPose(),
+         .linearDamping = pxlink->getLinearDamping(),
+         .angularDamping = pxlink->getAngularDamping(),
++        .cfmScale = pxlink->getCfmScale(),
+         .linkPose = pxlink->getGlobalPose(),
+         .velocity = pxlink->getLinearVelocity(),
+         .angularVelocity = pxlink->getAngularVelocity(),
+@@ -548,6 +566,7 @@ void PhysxArticulationLinkComponent::setParent(
+     pxlink->setCMassLocalPose(info.cmassLocalPose);
+     pxlink->setLinearDamping(info.linearDamping);
+     pxlink->setAngularDamping(info.angularDamping);
++    pxlink->setCfmScale(info.cfmScale);
+ 
+     auto joint = links[i]->getJoint();
+     if (pxjoint) {
+@@ -666,6 +685,7 @@ PhysxArticulationLinkComponent::cloneArticulation(
+     newLink->setName(link->getName());
+     newLink->setAngularDamping(link->getAngularDamping());
+     newLink->setLinearDamping(link->getLinearDamping());
++    newLink->setCfmScale(link->getCfmScale());
+     newLink->setDisableGravity(link->getDisableGravity());
+     newLink->setMaxContactImpulse(link->getMaxContactImpulse());
+     newLink->setMaxDepenetrationVelocity(link->getMaxDepenetrationVelocity());
+diff --git a/src/physx/physx_default.cpp b/src/physx/physx_default.cpp
+index bfa7a84..bc9930f 100644
+--- a/src/physx/physx_default.cpp
++++ b/src/physx/physx_default.cpp
+@@ -73,7 +73,8 @@ void PhysxDefault::setGpuMemoryConfig(uint32_t tempBufferCapacity, uint32_t maxR
+ 
+ void PhysxDefault::setSceneConfig(Vec3 gravity, float bounceThreshold, bool enablePCM,
+                                   bool enableTGS, bool enableCCD, bool enableEnhancedDeterminism,
+-                                  bool enableFrictionEveryIteration, uint32_t cpuWorkers) {
++                                  bool enableFrictionEveryIteration, uint32_t cpuWorkers,
++                                  bool enableExternalForcesEveryIteration) {
+   gSceneConfig.gravity = gravity;
+   gSceneConfig.bounceThreshold = bounceThreshold;
+   gSceneConfig.enablePCM = enablePCM;
+@@ -82,6 +83,7 @@ void PhysxDefault::setSceneConfig(Vec3 gravity, float bounceThreshold, bool enab
+   gSceneConfig.enableEnhancedDeterminism = enableEnhancedDeterminism;
+   gSceneConfig.enableFrictionEveryIteration = enableFrictionEveryIteration;
+   gSceneConfig.cpuWorkers = cpuWorkers;
++  gSceneConfig.enableExternalForcesEveryIteration = enableExternalForcesEveryIteration;
+ }
+ void PhysxDefault::setSceneConfig(PhysxSceneConfig const &config) { gSceneConfig = config; }
+ PhysxSceneConfig const &PhysxDefault::getSceneConfig() { return gSceneConfig; }
+diff --git a/src/physx/physx_system.cpp b/src/physx/physx_system.cpp
+index 6a3595a..9a510ad 100644
+--- a/src/physx/physx_system.cpp
++++ b/src/physx/physx_system.cpp
+@@ -46,7 +46,15 @@ struct SapienBodyDataTest {
+ static_assert(sizeof(SapienBodyDataTest) == 52);
+ 
+ PhysxSystem::PhysxSystem()
+-    : mSceneConfig(PhysxDefault::getSceneConfig()), mEngine(PhysxEngine::Get()) {}
++    : mSceneConfig(PhysxDefault::getSceneConfig()), mEngine(PhysxEngine::Get()) {
++  if (mSceneConfig.enableExternalForcesEveryIteration && !mSceneConfig.enableTGS) {
++    throw std::invalid_argument("enable_external_forces_every_iteration requires enable_tgs=True");
++  }
++}
++
++bool PhysxSystem::getEnableExternalForcesEveryIteration() const {
++  return mPxScene->getFlags().isSet(PxSceneFlag::eENABLE_EXTERNAL_FORCES_EVERY_ITERATION_TGS);
++}
+ 
+ PhysxSystemCpu::PhysxSystemCpu() {
+   if (PhysxDefault::GetGPUEnabled()) {
+@@ -77,6 +85,9 @@ PhysxSystemCpu::PhysxSystemCpu() {
+     sceneFlags |= PxSceneFlag::eENABLE_FRICTION_EVERY_ITERATION;
+   }
+ 
++  if (config.enableExternalForcesEveryIteration) {
++    sceneFlags |= PxSceneFlag::eENABLE_EXTERNAL_FORCES_EVERY_ITERATION_TGS;
++  }
+   sceneDesc.flags = sceneFlags;
+ 
+   mPxCPUDispatcher = PxDefaultCpuDispatcherCreate(config.cpuWorkers);
+@@ -138,6 +149,9 @@ PhysxSystemGpu::PhysxSystemGpu(std::shared_ptr<Device> device) {
+     sceneFlags |= PxSceneFlag::eENABLE_PCM;
+   }
+ 
++  if (config.enableExternalForcesEveryIteration) {
++    sceneFlags |= PxSceneFlag::eENABLE_EXTERNAL_FORCES_EVERY_ITERATION_TGS;
++  }
+   sceneDesc.flags = sceneFlags;
+ 
+   mPxCPUDispatcher = PxDefaultCpuDispatcherCreate(config.cpuWorkers);
+@@ -240,8 +254,10 @@ std::unique_ptr<PhysxHitInfo> PhysxSystemCpu::raycast(Vec3 const &origin, Vec3 c
+ }
+ 
+ void PhysxSystemCpu::step() {
++  mStepInProgress = true;
+   mPxScene->simulate(mTimestep);
+   mPxScene->fetchResults(true);
++  mStepInProgress = false;
+   for (auto c : mRigidStaticComponents) {
+     c->syncPoseToEntity();
+   }

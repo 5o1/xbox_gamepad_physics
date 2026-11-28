@@ -1,0 +1,14 @@
+{
+  "sources": {
+    "experiments/robotwin/snap_prototype/model.py": "9078a554fa714cd12fc94dc31c0190b1aa96c8b0ce231e4c7e8620a8ef7c1b8b",
+    "experiments/robotwin/snap_prototype/rc/run.py": "35776e8eaca3411be00f3427f33e218496f99df880531af929c005de8ddd5d70",
+    "experiments/common/snap_prototype/protocol.py": "4597dcefe772aa362723e0e2173a22d1089d07c8daf1a83d68ee7a4077a68070",
+    "experiments/common/snap_prototype/protocol.json": "dde65ddccfafbeeaf94d7359d14e33220ae522ebd81be9f9d405672d2315f021"
+  },
+  "deltas": [
+    "Copy Model construction and close plus inertial helpers; add only the scene-creation flag argument.",
+    "Copy rc.run.step; omit only native solver-array reads and fields not needed by the q/v equilibrium assertion.",
+    "RC1_H: constant 0.6 Fp, z=0, 2 s, q0=v0=0, tail 0.25 s; unchanged from rc.run.run_one.",
+    "Use unchanged shared protocol module from this checkout, copied to the remote task directory."
+  ]
+}
