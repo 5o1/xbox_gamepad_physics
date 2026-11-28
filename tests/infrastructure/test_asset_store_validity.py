@@ -35,7 +35,7 @@ def validate_asset_store(asset_root: Path, *, resolve_default: bool = True) -> d
         for resource, version in upstream.items():
             reference = {"required_by": path.relative_to(asset_root).as_posix(),
                          "resource": resource, "version": version}
-            if resource == "corrected_source" and version == "none":
+            if resource in ("corrected_source", "shell_textures") and version == "none":
                 disabled.append(reference)
                 continue
             target = asset_root / resource / str(version) / "version.json"
@@ -79,10 +79,12 @@ class AssetStoreValidityTest(unittest.TestCase):
         self.assertIn("missing input visual_meshbase/missing", message)
         self.assertIn("collision_meshbase/candidate/version.json", message)
 
-    def test_only_corrected_source_none_is_disabled(self):
+    def test_optional_source_resources_none_are_disabled(self):
         self.version("static_visual", "uncorrected", {"corrected_source": "none"})
+        self.version("static_visual", "untextured", {"shell_textures": "none"})
         report = validate_asset_store(self.root, resolve_default=False)
-        self.assertEqual(report["disabled_references"][0]["resource"], "corrected_source")
+        self.assertEqual({r["resource"] for r in report["disabled_references"]},
+                         {"corrected_source", "shell_textures"})
         self.version("visual_meshbase", "candidate", {"static_visual": "none"})
         with self.assertRaisesRegex(ResourceError, "missing input static_visual/none"):
             validate_asset_store(self.root, resolve_default=False)

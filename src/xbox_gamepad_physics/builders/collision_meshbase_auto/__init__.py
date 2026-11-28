@@ -3,7 +3,6 @@
 
 User resource builds consume versioned meshes; they do not call this generator.
 """
-from datetime import date
 import hashlib
 import json
 from pathlib import Path
@@ -33,13 +32,15 @@ PART_BY_CONTROL = {
 }
 
 
-def build(output, visual):
+def build(output, visual, *, run_report=None):
     """Validate two independent repair runs before publishing any output directory.
 
     The chain owns make_version and the final version ID; standalone output is
     an immutable review candidate, exactly as required by regenerate_assets.
     """
     output, visual = Path(output).resolve(), Path(visual).resolve()
+    if run_report is not None:
+        run_report['components'] = {}
     source = json.loads((visual / 'manifest.json').read_text())
     scale = source['meters_per_native_unit']
     if not isinstance(scale, (float, int)) or not np.isfinite(scale) or scale <= 0:
@@ -83,11 +84,14 @@ def build(output, visual):
             paths[name] = relative
             details['components'][name] = {**metrics[0], 'deterministic': True,
                 'sha256': hashlib.sha256(payloads[0]).hexdigest(), 'repair': receipts,
-                'serialization': serialization, 'idempotent': True, 'repeat_wall_s': times,
-                'component_wall_s': time.perf_counter() - component_started}
+                'serialization': serialization, 'idempotent': True}
+            timing = {'repeat_wall_s': times, 'component_wall_s': time.perf_counter() - component_started}
+            if run_report is not None:
+                run_report['components'][name] = timing
+            print(f'{name}: run timings {json.dumps(timing)}', flush=True)
             print(f'{name}: P1e topology/SAT/serialization/determinism PASS', flush=True)
         manifest = {'meshes': paths, 'derived_from': {'source': 'common/xbox_one_s/visual/manifest.json',
-                    'generator': GENERATOR, 'date': date.today().isoformat()},
+                    'generator': GENERATOR},
                     'license': source['license'], 'author': source['author'], 'source_url': source['source_url'],
                     'changes': 'Automatic all-primitives selection, 1 um weld, scalar-grid P1e repair and independent shell closure; '
                                'recess detail retained; no author face IDs or frozen geometry consumed.',

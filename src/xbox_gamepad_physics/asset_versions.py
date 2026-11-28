@@ -16,7 +16,7 @@ from .errors import ResourceError
 DEPENDENCIES = {
     'source': (), 'shell_correction_data': (),
     'corrected_source': ('source', 'shell_correction_data'),
-    'shell_textures': ('source', 'corrected_source'),
+    'shell_textures': ('corrected_source', 'shell_correction_data'),
     'static_visual': ('corrected_source',),
     'visual_meshbase': ('static_visual',),
     'collision_meshbase': ('visual_meshbase',),
@@ -55,8 +55,13 @@ class AssetVersions:
         if name not in DEPENDENCIES:
             raise ResourceError(f'unknown asset resource: {name}')
         dependencies = DEPENDENCIES[name]
-        if name == 'static_visual' and self.resolve('corrected_source') is None:
-            dependencies = ('source',)
+        if name == 'static_visual':
+            if self.resolve('shell_textures') is not None:
+                dependencies = ('shell_textures',)
+            elif self.resolve('corrected_source') is not None:
+                dependencies = ('corrected_source',)
+            else:
+                dependencies = ('source',)
         result = {}
         for dependency in dependencies:
             path = self.resolve(dependency)
@@ -90,6 +95,9 @@ class AssetVersions:
         if name == 'corrected_source' and pin == 'none':
             self._resolved[name] = None
             return None
+        if name == 'shell_textures' and (pin == 'none' or self.resolve('corrected_source') is None):
+            self._resolved[name] = None
+            return None
         expected = self.upstream(name)
         if pin:
             path = self.root / name / _component(pin)
@@ -113,9 +121,8 @@ class AssetVersions:
         return path
 
     def resolve_all(self) -> dict[str, Path | None]:
-        # shell_textures is declared but has no versions yet.
         for name in DEPENDENCIES:
-            if name in ('shell_textures', 'shell_correction_data') and name not in self.config['resources'] and not (self.root / name).is_dir():
+            if name == 'shell_correction_data' and name not in self.config['resources'] and not (self.root / name).is_dir():
                 continue
             if name == 'shell_correction_data' and self.config['resources'].get('corrected_source', {}).get('version') == 'none':
                 continue
@@ -132,7 +139,8 @@ def resolve_asset(asset_root: Path, name: str) -> Path:
 
 def selected_source(asset_root: Path) -> Path:
     versions = AssetVersions(asset_root)
-    return versions.resolve('corrected_source') or versions.resolve('source')
+    return (versions.resolve('shell_textures') or versions.resolve('corrected_source')
+            or versions.resolve('source'))
 
 
 def version_id(generator: str, generator_blob_ids: dict, tools: dict, parameters: dict,

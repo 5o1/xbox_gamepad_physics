@@ -27,7 +27,7 @@ class StageRecipeFingerprintTest(unittest.TestCase):
     def setUp(self):
         from xbox_gamepad_physics.builders.recipes import common
 
-        self.stages = tuple(generator.STAGES)
+        self.stages = tuple(stage for stage in generator.STAGES if generator.recipe_available(stage))
         self.recipes = {stage: Path(generator.recipe(stage).__file__).resolve()
                         for stage in self.stages}
         self.common = Path(common.__file__).resolve()

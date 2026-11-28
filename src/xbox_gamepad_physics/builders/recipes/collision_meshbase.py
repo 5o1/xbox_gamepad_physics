@@ -22,4 +22,6 @@ def generate(output, *, inputs, **_):
     dag_build, build = builders()
     resources = output.parent / 'resources'
     dag_build(resources, inputs=inputs, targets=('sim_visual',))
-    build(output, resources / 'common/xbox_one_s/visual')
+    run = {}
+    build(output, resources / 'common/xbox_one_s/visual', run_report=run)
+    return run

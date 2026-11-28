@@ -16,7 +16,7 @@ import time
 from typing import Callable
 
 from .paths import DATA_ROOT, ROOT
-from xbox_gamepad_physics.asset_versions import AssetVersions
+from xbox_gamepad_physics.asset_versions import AssetVersions, selected_source
 
 BUILDER_ROOT = Path(__file__).resolve().parent
 from xbox_gamepad_physics._resource_cache import cache_lock, publish_directory
@@ -86,7 +86,7 @@ def nodes(inputs: Path, *, evidence: Path = DATA_ROOT, calibration=None, asset_t
     assets = AssetVersions(inputs / "assets/xbox_one_s")
     static = assets.resolve("static_visual")
     visual_base = assets.resolve("visual_meshbase")
-    source = assets.resolve("corrected_source") or assets.resolve("source")
+    source = selected_source(inputs / "assets/xbox_one_s")
     # The maintainer's appearance stage runs before replacement collisions exist.
     appearance_only = asset_targets is not None and set(asset_targets) <= {"kinematics", "sim_visual", "common_motion"}
     meshbase = (inputs / "assets/xbox_one_s/collision_meshbase" if appearance_only

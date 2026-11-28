@@ -10,31 +10,41 @@ import argparse
 import hashlib
 import importlib
 import importlib.metadata
+import importlib.util
 import inspect
 import json
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
 from xbox_gamepad_physics.asset_versions import (
     AssetVersions, find_version_by_fingerprint, publish_version, version_id,
 )
+from xbox_gamepad_physics.errors import ResourceError
 from xbox_gamepad_physics.builders.recipes import common as shared_recipe
 
 BLENDER = Path('<blender-root>/blender')
-STAGES = ('static_visual', 'visual_meshbase', 'collision_meshbase', 'collision_coacd')
+STAGES = ('shell_textures', 'static_visual', 'visual_meshbase', 'collision_meshbase', 'collision_coacd')
+
+
+def recipe_available(stage):
+    return importlib.util.find_spec('xbox_gamepad_physics.builders.recipes.' + stage) is not None
 
 
 def recipe(stage):
     if stage not in STAGES:
         raise ValueError(f'unknown generation stage: {stage}')
+    if not recipe_available(stage):
+        raise ResourceError(f'{stage}: stage implementation missing: '
+                            f'src/xbox_gamepad_physics/builders/recipes/{stage}.py')
     return importlib.import_module('xbox_gamepad_physics.builders.recipes.' + stage)
 
 
-GENERATORS = {stage: recipe(stage).GENERATOR for stage in STAGES}
+GENERATORS = {stage: recipe(stage).GENERATOR for stage in STAGES if recipe_available(stage)}
 
 
 def git_blob(path):
@@ -94,7 +104,7 @@ def regenerate(asset_root: Path, work_dir: Path, *, blender: Path = BLENDER,
     asset_root, work_dir = asset_root.resolve(), work_dir.resolve()
     work_dir.mkdir(parents=True, exist_ok=True)
     initial = json.loads((asset_root / 'resource_versions.json').read_text())
-    report = {'asset_root': str(asset_root), 'stages': [], 'failure': None}
+    report = {'asset_root': str(asset_root), 'stages': [], 'disabled_stages': [], 'failure': None}
     with tempfile.TemporaryDirectory(prefix='chain-', dir=work_dir) as directory:
         inputs = Path(directory) / 'inputs'
         working = inputs / 'assets/xbox_one_s'
@@ -106,8 +116,35 @@ def regenerate(asset_root: Path, work_dir: Path, *, blender: Path = BLENDER,
         config_path = working / 'resource_versions.json'
         write_config(config_path, config)
         for stage in STAGES:
+            started = time.perf_counter()
             try:
                 versions = AssetVersions(working)
+                if stage == 'shell_textures':
+                    try:
+                        supplied = versions.resolve(stage)
+                    except ResourceError as error:
+                        if not recipe_available(stage):
+                            raise ResourceError(
+                                f'{stage}: stage implementation missing: '
+                                f'src/xbox_gamepad_physics/builders/recipes/{stage}.py; '
+                                f'no compatible supplied input: {error}') from error
+                    else:
+                        if supplied is None:
+                            report['disabled_stages'].append(stage)
+                            print(f'{stage}: disabled', flush=True)
+                            if stage == through:
+                                break
+                            continue
+                        if not recipe_available(stage):
+                            config.setdefault('resources', {})[stage] = {'version': supplied.name}
+                            write_config(config_path, config)
+                            report['stages'].append({'resource': stage, 'version': supplied.name,
+                                                    'upstream': versions.upstream(stage),
+                                                    'action': 'reuse supplied input'})
+                            print(f'{stage}: reuse supplied input: {supplied.name}', flush=True)
+                            if stage == through:
+                                break
+                            continue
                 upstream = versions.upstream(stage)
                 current = recipe(stage)
                 tools = tool_versions(stage, blender)
@@ -119,11 +156,12 @@ def regenerate(asset_root: Path, work_dir: Path, *, blender: Path = BLENDER,
                 selected = find_version_by_fingerprint(asset_root, stage, fingerprint)
                 if selected is not None:
                     action = 'reuse fingerprint'
+                    run = {}
                 else:
                     with tempfile.TemporaryDirectory(prefix=stage + '-', dir=work_dir) as temporary:
                         output = Path(temporary) / 'resource'
-                        current.generate(output, asset_root=working, inputs=inputs,
-                                         versions=versions, blender=blender)
+                        run = current.generate(output, asset_root=working, inputs=inputs,
+                                               versions=versions, blender=blender) or {}
                         shared_recipe.finish(
                             stage, output, generator=current.GENERATOR, upstream=upstream,
                             blobs=blobs, tools=tools, parameters=parameters,
@@ -135,7 +173,8 @@ def regenerate(asset_root: Path, work_dir: Path, *, blender: Path = BLENDER,
                 config.setdefault('resources', {})[stage] = {'version': selected.name}
                 write_config(config_path, config)
                 report['stages'].append({'resource': stage, 'version': selected.name,
-                                         'upstream': upstream, 'action': action})
+                                         'upstream': upstream, 'action': action,
+                                         'run': {'wall_s': time.perf_counter() - started, **run}})
                 print(f'{stage}: {action}: {selected.name}', flush=True)
                 if stage == through:
                     break

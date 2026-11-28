@@ -322,3 +322,32 @@ def test_click_uses_only_native_spring_with_common_damping_and_approved_stops(co
     assert model.qpos_spring[joint.qposadr[0]] == -.006
     scene.gamepad.restore_passive_targets()
     assert model.qpos_spring[joint.qposadr[0]] == -.0074
+
+
+def test_distinct_material_images_bind_to_their_own_visual_geoms(common_root, tmp_path):
+    image = pytest.importorskip('PIL.Image')
+    path = common_root / 'common/xbox_one_s/visual/appearance.json'
+    description = json.loads(path.read_text())
+    shell = copy.deepcopy(description['materials'][0])
+    shell['name'] = 'SHELL_OPAQUE'
+    shell['textures'][0]['resource'] = 'textures/shell.png'
+    shell['factors']['baseColor'] = {**copy.deepcopy(shell['constant_coverage']), 'value': [.8, .9, 1, 1]}
+    description['materials'].append(shell)
+    description['parts'][0]['groups'].append({
+        'geometry_resource': 'button.gltf', 'material': 'SHELL_OPAQUE', 'triangles': 4})
+    path.write_text(json.dumps(description))
+    image.new('RGBA', (2, 2), (210, 40, 20, 255)).save(path.parent / 'textures/shell.png')
+    output = tmp_path / 'multi-pad'
+    build(output, resource_root=common_root)
+    xml = ET.parse(output / 'xbox_one_s.xml')
+    textures = {item.get('name'): item.get('file') for item in xml.findall('asset/texture')}
+    assert set(textures) == {'base_rgb', 'base_rgb_001'}
+    materials = {item.get('name'): item.get('texture') for item in xml.findall('asset/material')}
+    assert materials == {'OPAQUE': 'base_rgb', 'BLEND': 'base_rgb', 'SHELL_OPAQUE': 'base_rgb_001'}
+    assert [float(value) for value in xml.find("asset/material[@name='SHELL_OPAQUE']").get('rgba').split()] == [.8, .9, 1, 1]
+    groups = xml.findall(".//geom[@group='1']")
+    assert [geom.get('material') for geom in groups] == ['OPAQUE', 'BLEND', 'SHELL_OPAQUE']
+    with image.open(output / textures[materials['OPAQUE']]) as original:
+        assert original.getpixel((0, 0)) == (80, 100, 120)
+    with image.open(output / textures[materials['SHELL_OPAQUE']]) as new:
+        assert new.getpixel((0, 0)) == (210, 40, 20)
