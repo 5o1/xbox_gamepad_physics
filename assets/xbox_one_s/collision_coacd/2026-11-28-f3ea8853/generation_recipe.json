@@ -1,0 +1,47 @@
+{
+  "generator path": "src/xbox_gamepad_physics/builders/maintainer_coacd.py",
+  "generator git blob ids": {
+    "scripts/regenerate_assets.py": "4cb0e52f1168d902b9388ddcf190d38e0d931677",
+    "src/xbox_gamepad_physics/asset_versions.py": "79836010dde30c6813c1d92ed2d0e808acb0c3eb",
+    "src/xbox_gamepad_physics/builders/build_kinematics.py": "2e414c126aacea3bd7321ec5154c1d44e4d1c115",
+    "src/xbox_gamepad_physics/builders/build_resources.py": "3588c06a938a755f92246aa2bdd95788342df860",
+    "src/xbox_gamepad_physics/builders/common_collision.py": "755c6b2734224def1b92e407d0036e0fca3d92d2",
+    "src/xbox_gamepad_physics/builders/export_sim_visual_assets.py": "343a054805913630d8c311854b7c969c4370ebb4",
+    "src/xbox_gamepad_physics/builders/maintainer_coacd.py": "bc86138870804e26f935b39737c4ba8d0ac47465"
+  },
+  "tool versions": {
+    "python": "3.10.12",
+    "numpy": "2.2.6",
+    "coacd": "1.0.14"
+  },
+  "parameters": {
+    "version": "1.0.14",
+    "threads": 1,
+    "parameters": {
+      "seed": 0,
+      "max_ch_vertex": 255
+    },
+    "thresholds": {
+      "shell": [
+        0.03
+      ],
+      "dpad": [
+        0.03
+      ],
+      "left_stick": [
+        0.03,
+        0.05
+      ],
+      "right_stick": [
+        0.03,
+        0.05
+      ]
+    },
+    "default_threshold": 0.05,
+    "defaults": "All other parameters use coacd 1.0.14 defaults, including preprocess_mode=auto, decimate=False, max_convex_hull=-1.",
+    "max_ch_vertex_note": "Explicit 255 matches all Phase A runs; CoACD uses it only when decimate=True, so it is inactive here."
+  },
+  "upstream versions": {
+    "collision_meshbase": "2026-11-28-8bce7816"
+  }
+}

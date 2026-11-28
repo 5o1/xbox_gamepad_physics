@@ -1,0 +1,21 @@
+{
+  "generator path": "scripts/build_collision_meshbase.py",
+  "generator git blob ids": {
+    "scripts/build_collision_meshbase.py": "ef5512be5b9ca3d6042b8465b1f3709a4af1f988",
+    "scripts/regenerate_assets.py": "4cb0e52f1168d902b9388ddcf190d38e0d931677",
+    "src/xbox_gamepad_physics/asset_versions.py": "79836010dde30c6813c1d92ed2d0e808acb0c3eb",
+    "src/xbox_gamepad_physics/builders/build_kinematics.py": "2e414c126aacea3bd7321ec5154c1d44e4d1c115",
+    "src/xbox_gamepad_physics/builders/build_resources.py": "3588c06a938a755f92246aa2bdd95788342df860",
+    "src/xbox_gamepad_physics/builders/common_collision.py": "755c6b2734224def1b92e407d0036e0fca3d92d2",
+    "src/xbox_gamepad_physics/builders/export_sim_visual_assets.py": "343a054805913630d8c311854b7c969c4370ebb4"
+  },
+  "tool versions": {
+    "python": "3.10.12",
+    "numpy": "2.2.6",
+    "trimesh": "4.5.3"
+  },
+  "parameters": {},
+  "upstream versions": {
+    "visual_meshbase": "2026-11-28-204e65fa"
+  }
+}
