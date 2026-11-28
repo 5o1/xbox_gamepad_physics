@@ -2,10 +2,12 @@
   "schema_version": 1,
   "resources": {
     "source": {"version": "upstream"},
-    "corrected_source": {"version": "none"},
-    "static_visual": {"version": "2026-10-08"},
-    "visual_meshbase": {"version": "2026-10-16"},
-    "collision_meshbase": {"version": "2026-10-11"},
-    "collision_coacd": {"version": "v0.2.0"}
+    "shell_correction_data": {"version": "2026-11-29-c1098134"},
+    "corrected_source": {"version": "2026-11-29-cc244bab"},
+    "shell_textures": {"version": "2026-11-29-0af89466"},
+    "static_visual": {"version": "2026-11-29-eacb24fb"},
+    "visual_meshbase": {"version": "2026-11-29-ea4822b0"},
+    "collision_meshbase": {"version": "2026-11-29-75f96604"},
+    "collision_coacd": {"version": "2026-11-29-cc64654c"}
   }
 }
