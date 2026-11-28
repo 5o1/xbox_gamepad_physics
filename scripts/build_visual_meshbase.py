@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Regenerate the reviewed Xbox One S visual mesh base for maintainer review.
 
-This command is independent of normal builds. It accepts only the checkout's
-reviewed STATIC_VISUAL GLB and inventory. NumPy and Pillow are required.
+This command is independent of normal builds. It reads the selected STATIC_VISUAL
+version and its inventory. NumPy and Pillow are required.
 """
 from __future__ import annotations
 
@@ -13,17 +13,17 @@ import itertools
 import json
 from collections import defaultdict
 from pathlib import Path
-import shutil
 import struct
+import sys
+import tempfile
 
 import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE_REL = Path("assets/xbox_one_s/visual/Xbox_One_S_BatonyRobson_STATIC_VISUAL_UNCALIBRATED.glb")
-INVENTORY_REL = Path("assets/xbox_one_s/visual/inventory.json")
-SNAPSHOT = ROOT / "assets/xbox_one_s/visual_meshbase"
-ARCHIVES = ROOT / "assets/xbox_one_s/archive"
+sys.path.insert(0, str(ROOT / 'src'))
+from xbox_gamepad_physics.asset_versions import resolve_asset
+
 EXPERIMENT = "build/experiments/visual_meshbase_20261015"
 SOURCE_URL = "https://sketchfab.com/3d-models/xbox-one-s-controllergamepad-animated-a62cf7475b7d4ead9fbf1a86e5a2b6a4"
 ALPHA_RULE = {
@@ -249,6 +249,14 @@ def material_description(document, result, coverage):
     pbr = material['pbrMetallicRoughness']
     extension = material.get('extensions', {})
     specular = extension.get('KHR_materials_specular', {})
+    if 'specularColorTexture' in specular:
+        specular_key = 'specularColorTexture'
+        specular_role, specular_channels, specular_space = 'specularColor', 'RGB', 'sRGB'
+    elif 'specularTexture' in specular:
+        specular_key = 'specularTexture'
+        specular_role, specular_channels, specular_space = 'specular', 'A', 'linear'
+    else:
+        raise ValueError('KHR_materials_specular requires specularTexture or specularColorTexture')
     roles = {}
     for name, info, channels, space in (
         ('baseColor', pbr['baseColorTexture'], 'RGB sRGB; A linear coverage', 'sRGB RGB / linear A'),
@@ -257,7 +265,7 @@ def material_description(document, result, coverage):
         ('occlusion', material['occlusionTexture'], 'R', 'linear'),
         ('roughness', pbr['metallicRoughnessTexture'], 'G', 'linear'),
         ('metallic', pbr['metallicRoughnessTexture'], 'B', 'linear'),
-        ('specularColor', specular['specularColorTexture'], 'RGB', 'sRGB'),
+        (specular_role, specular[specular_key], specular_channels, specular_space),
     ):
         roles[name] = dict(texture=info['index'], channels=channels, color_space=space)
     return dict(
@@ -285,7 +293,8 @@ def material_description(document, result, coverage):
             shader_evidence=EXPERIMENT + '/ruling4/sources/installed_shader/gbuffer1.frag',
             mujoco='Use RGB-only base texture plus BLEND material rgba.a=64/255, applied once.',
             gltf='Keep GLB baseColorFactor.a=1: source texture already contains 64/255. Do not multiply twice; Cycles GLB is unchanged.'),
-        specular_note='STATIC_VISUAL uses KHR_materials_specular.specularColorTexture (RGB sRGB); the author GLB uses specularTexture (A linear). This snapshot preserves STATIC_VISUAL. Reconciliation is deferred.',
+        specular_texture_field=specular_key,
+        specular_note=f'STATIC_VISUAL uses KHR_materials_specular.{specular_key}. specularColorTexture stores RGB sRGB; specularTexture stores A linear. Preserve the selected input representation.',
         scope='Appearance only; no contact, dynamics, kinematic, or RL validation.')
 
 
@@ -298,10 +307,9 @@ Source: {SOURCE_URL}
 License: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode).
 
 {status}
-This appearance base retains the reviewed STATIC_VISUAL geometry and textures for
-backend appearance derivation. This freeze is repository-only: the build DAG,
-loaders and resource packages do not consume it yet. Normal builds do not run
-the maintainer command. It is not a collision or validated physical model.
+This appearance base retains the selected STATIC_VISUAL geometry and textures for
+backend appearance derivation. Normal builds consume a selected version without
+running the maintainer command. It is not a validated physical model.
 
 Files: `visual_meshbase.glb`, `materials.json`, `manifest.json`, `README.md`.
 The GLB preserves node names/transforms, vertices, normals, UVs and image bytes.
@@ -318,8 +326,8 @@ The 256 BLEND faces cover alpha 64 only. `materials.json` records 64/255 for nat
 constant-opacity pass routing. Preserve source RGBA in SAPIEN 3.0.3: its textured
 shader takes texture alpha directly. MuJoCo classic instead uses RGB plus the
 material constant. Never multiply the GLB texture alpha by 64/255 a second time.
-STATIC_VISUAL specularColorTexture differs from the author GLB specularTexture;
-this snapshot retains STATIC_VISUAL, with reconciliation deferred.
+The selected STATIC_VISUAL specular texture field and its channel/color-space
+semantics are recorded in `materials.json` and `manifest.json`.
 
 Maintainer review command, from the checkout root (NumPy and Pillow required):
 
@@ -327,12 +335,10 @@ Maintainer review command, from the checkout root (NumPy and Pillow required):
 python3 scripts/build_visual_meshbase.py --output build/review/visual_meshbase
 ```
 
-Revision rule: rerun this maintainer script; archive the intact old version under
-`assets/xbox_one_s/archive/` before replacing the formal snapshot. The script
-requires a new archive destination when overwriting the formal directory:
+Revision rule: generate a new immutable version with the dependency-aware command:
 
 ```sh
-python3 scripts/build_visual_meshbase.py --output assets/xbox_one_s/visual_meshbase --archive assets/xbox_one_s/archive/visual_meshbase_PREVIOUS_REVIEW
+python3 scripts/regenerate_assets.py
 ```
 
 Regeneration creates a review candidate, not automatic visual approval. Repeat
@@ -344,23 +350,26 @@ No author endorsement is claimed.
 '''
 
 
-def build(output, source=ROOT / SOURCE_REL, archive=None):
-    source, output = Path(source).resolve(), Path(output).resolve()
-    if source != (ROOT / SOURCE_REL).resolve():
-        raise ValueError('only the reviewed STATIC_VISUAL input is accepted')
-    formal = output == SNAPSHOT.resolve()
-    if output.is_relative_to(ROOT / 'assets') and not formal:
-        raise ValueError('review outputs must be outside assets; formal output has a fixed location')
-    archive = Path(archive).resolve() if archive is not None else None
+def build(output, source=None, archive=None, asset_root=None):
+    asset_root = Path(asset_root) if asset_root is not None else ROOT / 'assets/xbox_one_s'
+    static = Path(source).resolve().parent if source is not None else resolve_asset(asset_root, 'static_visual').resolve()
+    inventory_path = static / 'inventory.json'
+    inventory = json.loads(inventory_path.read_text())
+    source = Path(source) if source is not None else static / inventory['assembled_glb']
+    source, output = source.resolve(), Path(output).resolve()
+    if archive is not None:
+        raise ValueError('--archive is obsolete; existing version directories are never replaced')
     if output.exists():
-        if not formal or archive is None:
-            raise ValueError('output exists; replacing the formal snapshot requires --archive')
-        if not archive.is_relative_to(ARCHIVES.resolve()) or archive == ARCHIVES.resolve() or archive.exists():
-            raise ValueError('archive must be a new directory under assets/xbox_one_s/archive')
-    elif archive is not None:
-        raise ValueError('no existing formal snapshot at output to archive')
+        with tempfile.TemporaryDirectory(prefix=f'.{output.name}-', dir=output.parent) as directory:
+            staged = Path(directory) / 'candidate'
+            manifest = build(staged, source=source, asset_root=asset_root)
+            existing_files = {path.relative_to(output) for path in output.rglob('*') if path.is_file()}
+            generated_files = {path.relative_to(staged) for path in staged.rglob('*') if path.is_file()}
+            if existing_files != generated_files or any(
+                    (output / path).read_bytes() != (staged / path).read_bytes() for path in generated_files):
+                raise ValueError(f'{output}: version already exists with different content; generate a new version')
+            return manifest
     document, binary = read_glb(source)
-    inventory = json.loads((ROOT / INVENTORY_REL).read_text())
     partitions, parts, coverage = classify(document, binary, inventory)
     gate = seam_gate(document, binary, partitions)
     if not gate['passed']:
@@ -368,6 +377,7 @@ def build(output, source=ROOT / SOURCE_REL, archive=None):
     if coverage['exact_alpha_min'] != 64 or coverage['exact_alpha_max'] != 64 or coverage['faces'] != 256:
         raise ValueError('covered alpha no longer matches the reviewed constant-opacity source; review required')
     result, packed = split(document, binary, partitions)
+    materials = material_description(document, result, coverage)
     verify_k1(document, binary, result, packed, partitions)
     js = json.dumps(result, separators=(',', ':')).encode()
     js += b' ' * ((-len(js)) % 4)
@@ -377,9 +387,10 @@ def build(output, source=ROOT / SOURCE_REL, archive=None):
     manifest = dict(
         asset_id='xbox_one_s', stage='visual_meshbase', frozen=False, status='review_candidate',
         author=inventory['author'], license=inventory['license'], source_url=inventory['source_url'],
-        derived_from=dict(source=SOURCE_REL.as_posix(), inventory=INVENTORY_REL.as_posix(),
+        derived_from=dict(source=str(source), inventory=str(inventory_path),
                           generator='scripts/build_visual_meshbase.py', algorithm_version=2),
         alpha_rule=ALPHA_RULE, parts=parts,
+        specular_texture_field=materials['specular_texture_field'],
         statistics=dict(triangles=sum(x['triangles'] for x in parts), opaque=sum(x['opaque'] for x in parts),
                         blend=sum(x['blend'] for x in parts), mixed=sum(x['mixed'] for x in parts),
                         blend_coverage=coverage),
@@ -391,15 +402,11 @@ def build(output, source=ROOT / SOURCE_REL, archive=None):
                       ruling5=EXPERIMENT + '/ruling5/REPORT.md'),
         coordinate_frame='unchanged glTF Y up, native units', meters_per_native_unit=None,
         changes='Split original triangle indices into OPAQUE/BLEND without changing source attributes, images or nodes.',
-        previous_versions=[], adoption='Repository-only; not consumed by DAG, loaders or resource packages.',
+        previous_versions=[], adoption='Versioned input to the normal build DAG; regeneration does not establish visual or physical acceptance.',
         files=['visual_meshbase.glb', 'materials.json', 'manifest.json', 'README.md'])
-    if output.exists():
-        shutil.copytree(output, archive)
-        shutil.rmtree(output)
-        manifest['previous_versions'] = [archive.relative_to(ROOT).as_posix()]
     output.mkdir(parents=True)
     (output / 'visual_meshbase.glb').write_bytes(raw)
-    (output / 'materials.json').write_text(json.dumps(material_description(document, result, coverage), indent=2) + '\n')
+    (output / 'materials.json').write_text(json.dumps(materials, indent=2) + '\n')
     (output / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
     (output / 'README.md').write_text(readme())
     return manifest
@@ -408,10 +415,11 @@ def build(output, source=ROOT / SOURCE_REL, archive=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True, help='new review directory; normal builds never run this command')
-    parser.add_argument('--source', type=Path, default=ROOT / SOURCE_REL, help='only the reviewed checkout STATIC_VISUAL path is accepted')
-    parser.add_argument('--archive', type=Path, help='new archive directory required before overwriting the formal snapshot')
+    parser.add_argument('--source', type=Path, help='optional source GLB override; inventory must be beside it')
+    parser.add_argument('--asset-root', type=Path, default=ROOT / 'assets/xbox_one_s')
+    parser.add_argument('--archive', type=Path, help='obsolete; versions are never overwritten')
     args = parser.parse_args()
-    manifest = build(args.output, args.source, args.archive)
+    manifest = build(args.output, args.source, args.archive, args.asset_root)
     print(json.dumps(dict(statistics=manifest['statistics'], seam_gate=manifest['seam_gate']['passed'], k1=True)))
 
 

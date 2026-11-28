@@ -15,15 +15,19 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import sys
+import tempfile
 
 import numpy as np
 import trimesh
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from xbox_gamepad_physics.asset_versions import publish_version
 VISUAL_REL = "build/resources/common/xbox_one_s/visual"  # run build-resources first
 GENERATOR_REL = "scripts/build_collision_meshbase.py"
-DEFAULT_OUTPUT = ROOT / "assets/xbox_one_s/collision_meshbase"
+DEFAULT_OUTPUT = ROOT / "build/review/collision_meshbase"
 
 PART_BY_CONTROL = {
     "a": "00_A_Button_VISUAL_UNCALIBRATED",
@@ -65,7 +69,7 @@ VISUAL_DISC_FACES = 14
 STICK_SHELL_FACES = [288, 318]  # antislip ring, stick body
 
 PREVIOUS_VERSIONS = [{
-    "path": "assets/xbox_one_s/archive/collision_meshbase_2026-10-10",
+    "path": "assets/xbox_one_s/collision_meshbase/2026-10-10",
     "generator_commit": "9bf91a3",
     "superseded_because": "shell had 10 non-adjacent self-intersecting triangle pairs (inner slope "
                           "under the top edge vs. the guide-button opening; left fold patch)",
@@ -374,7 +378,7 @@ def _description(name: str) -> str:
     return CONTROL_DESCRIPTION
 
 
-def build(output: Path = DEFAULT_OUTPUT, visual: Path | None = None) -> dict:
+def _build(output: Path, visual: Path | None = None) -> dict:
     visual = Path(visual or ROOT / VISUAL_REL)
     output = Path(output)
     visual_manifest = json.loads((visual / "manifest.json").read_text())
@@ -400,8 +404,7 @@ def build(output: Path = DEFAULT_OUTPUT, visual: Path | None = None) -> dict:
     manifest = {
         "meshes": meshes,
         "derived_from": {
-            "source": "assets/xbox_one_s/source/xbox_one_s_controllergamepad_animated.glb "
-                      "(static bake in src/xbox_gamepad_physics/resource_data/common/xbox_one_s/visual)",
+            "source": "common/xbox_one_s/visual/manifest.json",
             "generator": GENERATOR_REL,
             "date": PROCESS_DATE,
         },
@@ -417,6 +420,17 @@ def build(output: Path = DEFAULT_OUTPUT, visual: Path | None = None) -> dict:
     (output / "manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
     )
+    return manifest
+
+
+def build(output: Path = DEFAULT_OUTPUT, visual: Path | None = None) -> dict:
+    """Publish a new candidate without replacing any existing directory."""
+    output = Path(output).resolve()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".collision-meshbase-", dir=output.parent) as temporary:
+        staged = Path(temporary) / "resource"
+        manifest = _build(staged, visual)
+        publish_version(staged, output)
     return manifest
 
 

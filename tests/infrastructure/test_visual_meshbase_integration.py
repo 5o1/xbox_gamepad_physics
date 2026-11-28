@@ -13,9 +13,36 @@ from xbox_gamepad_physics.builders import build_resources
 from xbox_gamepad_physics.builders.usage import document_outputs, README, USAGE
 from xbox_gamepad_physics.robotwin import visual
 from xbox_gamepad_physics import resources
+from xbox_gamepad_physics.asset_versions import resolve_asset, selected_source
 
 ROOT = Path(__file__).resolve().parents[2]
 HAS_BUILD = all(importlib.util.find_spec(name) for name in ('PIL', 'numpy'))
+
+
+@unittest.skipUnless(HAS_BUILD, 'visual meshbase generator needs optional NumPy and Pillow')
+class VisualMeshbaseGeneratorTests(unittest.TestCase):
+    def test_specular_texture_variants_keep_their_channel_semantics(self):
+        spec = importlib.util.spec_from_file_location('build_visual_meshbase', ROOT / 'scripts/build_visual_meshbase.py')
+        generator = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(generator)
+        for field, role, channels, color_space in (
+                ('specularColorTexture', 'specularColor', 'RGB', 'sRGB'),
+                ('specularTexture', 'specular', 'A', 'linear')):
+            with self.subTest(field=field):
+                material = {
+                    'name': 'source',
+                    'pbrMetallicRoughness': {'baseColorTexture': {'index': 0},
+                                             'metallicRoughnessTexture': {'index': 1}},
+                    'emissiveTexture': {'index': 2}, 'normalTexture': {'index': 3},
+                    'occlusionTexture': {'index': 1},
+                    'extensions': {'KHR_materials_specular': {field: {'index': 4}},
+                                   'KHR_materials_emissive_strength': {'emissiveStrength': 10}},
+                }
+                document = {'materials': [material], 'textures': [], 'images': [], 'samplers': []}
+                result = generator.material_description(document, {'materials': []}, {})
+                self.assertEqual(result['specular_texture_field'], field)
+                self.assertEqual(result['texture_roles'][role],
+                                 {'texture': 4, 'channels': channels, 'color_space': color_space})
 
 
 class UsageGuidanceTests(unittest.TestCase):
@@ -43,7 +70,7 @@ class UsageGuidanceTests(unittest.TestCase):
     def test_sim_visual_tracks_frozen_inputs(self):
         node = next(n for n in build_resources.nodes(ROOT) if n.name == 'sim_visual')
         for name in ('visual_meshbase.glb', 'materials.json', 'manifest.json'):
-            self.assertIn(str(ROOT / 'assets/xbox_one_s/visual_meshbase' / name), node.inputs)
+            self.assertIn(str(resolve_asset(ROOT / 'assets/xbox_one_s', 'visual_meshbase') / name), node.inputs)
         self.assertFalse(any(name.endswith('README.md') for name in node.inputs))
 
     def test_presence_check_includes_group_meshes(self):
@@ -66,7 +93,9 @@ class VisualMeshbaseIntegrationTests(unittest.TestCase):
         cls.output = Path(cls.temporary.name) / 'visual'
         build(cls.output, inputs=ROOT)
         cls.manifest = json.loads((cls.output / 'manifest.json').read_text())
-        cls.geometry, cls.binary = read_glb(ROOT / 'assets/xbox_one_s/visual_meshbase/visual_meshbase.glb')
+        cls.geometry, cls.binary = read_glb(resolve_asset(ROOT / 'assets/xbox_one_s', 'visual_meshbase') / 'visual_meshbase.glb')
+        inventory = json.loads((resolve_asset(ROOT / 'assets/xbox_one_s', 'static_visual') / 'inventory.json').read_text())
+        cls.expected_triangles = sum(part['triangles'] for part in inventory['objects'])
 
     @staticmethod
     def _accessor_bytes(document, binary, index):
@@ -97,9 +126,9 @@ class VisualMeshbaseIntegrationTests(unittest.TestCase):
                                      self._accessor_bytes(document, binary, exported['attributes'][name]))
                 self.assertEqual(self._accessor_bytes(self.geometry, self.binary, original['indices']),
                                  self._accessor_bytes(document, binary, exported['indices']))
-        self.assertEqual(counts, {'OPAQUE': 6590, 'BLEND': 256})
+        self.assertEqual(counts, {'OPAQUE': self.expected_triangles - 256, 'BLEND': 256})
         from xbox_gamepad_physics.builders.export_sim_visual_assets import read_glb
-        authored, source = read_glb(ROOT / 'assets/xbox_one_s/source/xbox_one_s_controllergamepad_animated.glb')
+        authored, source = read_glb(next(selected_source(ROOT / 'assets/xbox_one_s').glob('*.glb')))
         for image, exported in zip(authored['images'], self.manifest['source_textures']):
             view = authored['bufferViews'][image['bufferView']]
             start = view.get('byteOffset', 0)
