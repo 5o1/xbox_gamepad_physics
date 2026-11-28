@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "resource": "shell_correction_data",
+  "version": "v10c-2026-11-28",
+  "created": "2026-11-28",
+  "generator": {
+    "path": "src/xbox_gamepad_physics/builders/shell_correction/versioning.py",
+    "git_commit": null
+  },
+  "tools": {
+    "historical_blender": "4.5.9 LTS",
+    "historical_gltf_addon": "4.5.51"
+  },
+  "upstream": {},
+  "files": {
+    "README.md": "3ec32734094a77e0071d64b5532597f2970a0f8b2c88ce5a44d03c231b8b28fb",
+    "parameters.json": "e2f008ac3897b8d9c44c1257fd3e48e1cc21f6912d9a48bb676c53a3f1ab10aa",
+    "v10b_displacement.npz": "7069f24a14d11199b2809441c4f23506cb0b9ac269efdcd12344da15d5231102"
+  },
+  "notes": "Owner-named historical data snapshot. Byte copy of v10b displacement and exact algorithm literals; unknown physical provenance and uncertainty remain null. Digests record provenance only. Generator commit is null for this node source copy without git metadata."
+}
