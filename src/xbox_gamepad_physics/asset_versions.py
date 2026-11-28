@@ -141,16 +141,32 @@ def version_id(generator: str, generator_blob_ids: dict, tools: dict, parameters
     return f'{created or date.today().isoformat()}-{hashlib.sha256(canonical.encode()).hexdigest()[:8]}'
 
 
+def find_version_by_fingerprint(asset_root: Path, resource: str, fingerprint: str) -> Path | None:
+    """Reuse the oldest recorded matching generation, independently of its date."""
+    matches = []
+    for record in (Path(asset_root) / resource).glob('*/version.json'):
+        value = json.loads(record.read_text())
+        if value.get('fingerprint') == fingerprint:
+            if value.get('resource') != resource or value.get('version') != record.parent.name:
+                raise ResourceError(f'invalid version metadata: {record}')
+            matches.append((value.get('created') or '', record.parent.name, record.parent))
+    return min(matches)[2] if matches else None
+
+
 def make_version(staged: Path, resource: str, version: str, upstream: dict,
-                 generator: str, tools: dict, notes: str, created=None, git_commit=None):
+                 generator: str, tools: dict, notes: str, created=None, git_commit=None,
+                 fingerprint=None):
     staged = Path(staged)
     value = {'schema_version': 1, 'resource': resource, 'version': version,
              'created': created or date.today().isoformat(),
+             'fingerprint': fingerprint,
              'generator': {'path': generator, 'git_commit': git_commit},
              'tools': tools, 'upstream': upstream,
              'files': {p.relative_to(staged).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
                        for p in sorted(staged.rglob('*')) if p.is_file() and p.name != 'version.json'},
              'notes': notes}
+    if fingerprint is None:
+        value['fingerprint_reason'] = 'Migrated or imported snapshot; no generator input fingerprint was recorded.'
     (staged / 'version.json').write_text(json.dumps(value, indent=2) + '\n')
     return value
 

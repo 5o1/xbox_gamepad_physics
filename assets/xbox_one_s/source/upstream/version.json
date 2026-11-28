@@ -1,5 +1,7 @@
 {
   "schema_version": 1,
+  "fingerprint": null,
+  "fingerprint_reason": "Migrated snapshot; not produced by the versioned generator.",
   "resource": "source",
   "version": "upstream",
   "created": null,
