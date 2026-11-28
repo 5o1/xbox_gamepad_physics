@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "resource": "shell_correction_data",
+  "version": "2026-11-28-63f40c16",
+  "created": "2026-11-28",
+  "generator": {
+    "path": "src/xbox_gamepad_physics/builders/shell_correction/topology_cleanup.py",
+    "git_commit": null
+  },
+  "tools": {
+    "blender": "4.5.9 LTS"
+  },
+  "upstream": {},
+  "files": {
+    "README.md": "d27b217076abe522fd11457c4c1e6d37963d76ada066ff2d9ecb96374a35e311",
+    "parameters.json": "b5cf3ad3cddaffc5ada8201391ed5dc43fcc540a4cc45c827308ae2855182c1b",
+    "v10b_displacement.npz": "7069f24a14d11199b2809441c4f23506cb0b9ac269efdcd12344da15d5231102"
+  },
+  "notes": "Extends v10c-2026-11-28 with owner-fixed topology-cleanup thresholds and a default-on switch. Historical recipe and displacement bytes retained. Hashes record provenance only."
+}

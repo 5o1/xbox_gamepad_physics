@@ -1,0 +1,40 @@
+22:13:35 | INFO: Data are loaded, start creating Blender stuff
+22:13:35 | INFO: Blender create Mesh node Bumper_R_XBox Gamepad by Batony Robson_0
+22:13:35 | INFO: Blender create Mesh node Bumper_L_XBox Gamepad by Batony Robson_0
+22:13:35 | INFO: Blender create Mesh node Connect Button_XBox Gamepad by Batony Robson_0
+22:13:35 | INFO: Blender create Mesh node XboxButton_XBox Gamepad by Batony Robson_0
+22:13:35 | INFO: Blender create Mesh node X Button_XBox Gamepad by Batony Robson_0
+22:13:35 | INFO: Blender create Mesh node A Button_XBox Gamepad by Batony Robson_0
+22:13:35 | INFO: Blender create Mesh node B Button_XBox Gamepad by Batony Robson_0
+22:13:35 | INFO: Blender create Mesh node Y Button_XBox Gamepad by Batony Robson_0
+22:13:35 | INFO: Blender create Mesh node Trigger_R_XBox Gamepad by Batony Robson_0
+22:13:35 | INFO: Blender create Mesh node Trigger_L_XBox Gamepad by Batony Robson_0
+22:13:36 | INFO: Blender create Mesh node Menu_R_XBox Gamepad by Batony Robson_0
+22:13:36 | INFO: Blender create Mesh node Menu_L_XBox Gamepad by Batony Robson_0
+22:13:36 | INFO: Blender create Mesh node Stick_R_XBox Gamepad by Batony Robson_0
+22:13:36 | INFO: Blender create Mesh node Stick_L_XBox Gamepad by Batony Robson_0
+22:13:36 | INFO: Blender create Mesh node D-Pad_XBox Gamepad by Batony Robson_0
+22:13:36 | INFO: Blender create Mesh node Controller Body_XBox Gamepad by Batony Robson_0
+22:13:36 | INFO: glTF import finished in 0.13s
+22:13:36 | INFO: Data are loaded, start creating Blender stuff
+22:13:36 | INFO: Blender create Mesh node Bumper_R_XBox Gamepad by Batony Robson_0
+22:13:36 | INFO: Blender create Mesh node Bumper_L_XBox Gamepad by Batony Robson_0
+22:13:36 | INFO: Blender create Mesh node Connect Button_XBox Gamepad by Batony Robson_0
+22:13:36 | INFO: Blender create Mesh node XboxButton_XBox Gamepad by Batony Robson_0
+22:13:36 | INFO: Blender create Mesh node X Button_XBox Gamepad by Batony Robson_0
+22:13:36 | INFO: Blender create Mesh node A Button_XBox Gamepad by Batony Robson_0
+22:13:36 | INFO: Blender create Mesh node B Button_XBox Gamepad by Batony Robson_0
+22:13:36 | INFO: Blender create Mesh node Y Button_XBox Gamepad by Batony Robson_0
+22:13:36 | INFO: Blender create Mesh node Trigger_R_XBox Gamepad by Batony Robson_0
+22:13:36 | INFO: Blender create Mesh node Trigger_L_XBox Gamepad by Batony Robson_0
+22:13:36 | INFO: Blender create Mesh node Menu_R_XBox Gamepad by Batony Robson_0
+22:13:36 | INFO: Blender create Mesh node Menu_L_XBox Gamepad by Batony Robson_0
+22:13:36 | INFO: Blender create Mesh node Stick_R_XBox Gamepad by Batony Robson_0
+22:13:36 | INFO: Blender create Mesh node Stick_L_XBox Gamepad by Batony Robson_0
+22:13:36 | INFO: Blender create Mesh node D-Pad_XBox Gamepad by Batony Robson_0
+22:13:36 | INFO: Blender create Mesh node Controller Body_XBox Gamepad by Batony Robson_0
+22:13:36 | INFO: glTF import finished in 0.07s
+VERIFY {"same_names": true, "n": [39, 39], "mismatch": []}
+Blender 4.5.9 LTS (hash 8bf95cbd38d1 built 2026-04-21 01:31:15)
+
+Blender quit

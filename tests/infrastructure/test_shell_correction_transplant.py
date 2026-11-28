@@ -433,10 +433,18 @@ class FrozenTransplantTests(unittest.TestCase):
         output = Path(os.environ["XGP_SHELL_OUTPUT"])
         if output.is_dir():
             output = output / "xbox_one_s_controllergamepad_animated.corrected.glb"
-        report = compare_body_c2(root / "xbox_one_s_controllergamepad_animated.corrected.glb", output)
-        self.assertTrue(report["oriented_indices_match_after_matching"])
-        self.assertEqual(report["triangle_counts"], [4858, 4858])
-        self.assertTrue(report["passed"], report)
+        stats = json.loads((output.parent / "stats.json").read_text())
+        if "topology_cleanup" in stats["stage"]["steps"]:
+            # The new owner's topology gates supersede old-output identity;
+            # the unchanged author prefix/other-parts invariant still applies.
+            cleanup = stats["stage"]["steps"]["topology_cleanup"]
+            self.assertEqual(cleanup["faces_before"], 4588)
+            self.assertLessEqual(cleanup["max_original_vertex_displacement_mm"], 1e-4)
+        else:
+            report = compare_body_c2(root / "xbox_one_s_controllergamepad_animated.corrected.glb", output)
+            self.assertTrue(report["oriented_indices_match_after_matching"])
+            self.assertEqual(report["triangle_counts"], [4858, 4858])
+            self.assertTrue(report["passed"], report)
         invariant = transplant_invariants(root / "author_upstream.glb", output)
         self.assertTrue(invariant["bin_prefix_identical"])
         self.assertTrue(invariant["json_identical_except_body_primitive_refs_and_appended"])
