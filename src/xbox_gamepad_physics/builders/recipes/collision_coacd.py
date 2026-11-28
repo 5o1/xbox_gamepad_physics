@@ -19,7 +19,7 @@ def builders():
 
 
 def tools(blender):
-    versions = package_versions(('numpy', 'coacd'))
+    versions = package_versions(('numpy', 'coacd', 'scipy', 'trimesh', 'Rtree'))
     if versions['coacd'] != '1.0.14':
         raise ValueError(f"requires coacd 1.0.14, found {versions['coacd']}")
     return versions

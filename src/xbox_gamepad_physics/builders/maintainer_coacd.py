@@ -17,6 +17,7 @@ import numpy as np
 
 from .paths import ROOT, DATA_ROOT
 from .common_collision import read_obj, face_shells, write_hulls
+from .coacd_containment import repair_obj
 from xbox_gamepad_physics.asset_versions import publish_version, resolve_asset
 
 ASSETS = ROOT / "assets/xbox_one_s"
@@ -40,6 +41,15 @@ def _build(output: Path, *, meshbase: Path, policy: Path):
         "method": source["method"], "collision_policy": source,
         "coacd": {"version": version, "parameters": parameters, "threads": 1},
         "components": {}, "required_files": [],
+        "containment": {
+            "method": "H1 deterministic source-vertex hull growth",
+            "tolerance_m": 1e-5,
+            "assignment": "smallest true Euclidean outside distance; lowest hull ordinal on exact ties",
+            "serialization": "unchanged OBJ bytes on no-op; canonical outward faces and .17g coordinates after growth",
+            "continuous_surface_certificate": None,
+            "limitation": "The vertex/halfspace gate does not certify continuous triangle surfaces or solid interiors.",
+            "changed_components": [],
+        },
         "notes": "Regenerated geometry; no contact-physics or visual approval is implied.",
     }
     # Historical approximation errors apply to the old hulls, not this output.
@@ -70,10 +80,16 @@ def _build(output: Path, *, meshbase: Path, policy: Path):
                              "threshold": threshold, "hull_count": len(parts)})
         relative = f"meshes/{component}.obj"
         write_hulls(output / relative, hulls)
+        original_payload = (output / relative).read_bytes()
+        payload, containment = repair_obj(vertices, original_payload)
+        if payload != original_payload:
+            (output / relative).write_bytes(payload)
+            manifest["containment"]["changed_components"].append(component)
         manifest["components"][component] = {
             "file": relative, "coacd": [f"coacd/{component}.obj"],
             "shell_count": len(shells), "hull_count": len(hulls),
-            "max_hull_vertices": max(len(v) for v, _ in hulls), "shells": settings,
+            "max_hull_vertices": max(row["new_vertices"] for row in containment["per_hull"]),
+            "shells": settings, "containment": containment,
         }
         manifest["required_files"].append(relative)
         print(f"{component}: {len(shells)} shells, {len(hulls)} hulls", flush=True)
@@ -87,6 +103,13 @@ def _build(output: Path, *, meshbase: Path, policy: Path):
         "per-shell hull counts. `components.*.file` points to the source hull OBJ; "
         "`coacd` names its runtime destination. User builds copy these hulls and "
         "derive SDF shells from meshbase; they never run CoACD.\n\n"
+        "H1 checks every source meshbase vertex against the hull union at the unchanged "
+        "10 um normalized-halfspace tolerance. Missed vertices are assigned in batches "
+        "to the hull with the smallest true Euclidean outside distance, with lowest "
+        "ordinal on exact ties, then those hulls are grown by a convex hull and rechecked. "
+        "The manifest records changed components/hulls and growth. A no-op retains "
+        "the original CoACD OBJ bytes. This vertex gate is not a continuous-triangle "
+        "surface or solid-interior containment certificate.\n\n"
         "Regenerate with `python3 scripts/regenerate_assets.py --through collision_coacd`. "
         "A new version does not imply appearance, contact or hardware validation. "
         "Previous versions remain available through resource_versions.json.\n")
