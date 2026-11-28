@@ -19,6 +19,10 @@ import unittest
 
 import numpy as np
 
+if "--proxy-checks" in os.sys.argv:
+    # Blender's --python execution does not add the checkout package to sys.path.
+    os.sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+
 from xbox_gamepad_physics.builders.shell_correction.glb import primitive_arrays, read
 
 
@@ -276,12 +280,22 @@ def edge_normal_metrics(path, inventory, scale_mm):
                          "normal_gradient_mismatch_per_mm": float(mismatch),
                          "endpoint_normals_world": [value.tolist() for value in endpoint_normals]})
     selected = [row for row in rows if row["geometric_dihedral_degrees"] < 20]
+    def maximum_handle(domain):
+        if not domain:
+            return None
+        row = max(domain, key=lambda item: item["normal_gradient_mismatch_per_mm"])
+        return {key: value for key, value in row.items() if key != "endpoint_normals_world"} | {
+            "midpoint_mm": ((np.asarray(row["position0_mm"]) + row["position1_mm"]) / 2).tolist()}
+
     return {"path": str(path), "scale_mm_per_native_unit": scale_mm,
             "edge_pair_count": len(rows), "smooth_candidate_edge_pairs": len(selected),
             "selection": "all exact-coincident geometric edge pairs with oriented geometric dihedral <20 degrees",
             "endpoint_jump_degrees": _distribution([angle for row in selected for angle in row["normal_endpoint_jump_degrees"]]),
             "edge_max_jump_degrees": _distribution([row["normal_endpoint_jump_max_degrees"] for row in selected]),
             "gradient_mismatch_per_mm": _distribution([row["normal_gradient_mismatch_per_mm"] for row in selected]),
+            "all_edge_gradient_mismatch_per_mm": _distribution([row["normal_gradient_mismatch_per_mm"] for row in rows]),
+            "gradient_max_location_low_dihedral": maximum_handle(selected),
+            "gradient_max_location_all_edges": maximum_handle(rows),
             "rows": rows}
 
 
@@ -459,7 +473,82 @@ def source_correspondence_handle_metrics(n0, upstream, correspondence, inventory
     return handles
 
 
+def proxy_handle_label_context(n0, upstream, inventory, scale_mm, handles, proxy_metadata):
+    """Look up actual proxy/upstream edge keys; never infer labels by proximity."""
+    _, _, _, baseline, baseline_faces = body(n0)
+    _, _, _, authored, authored_faces = body(upstream)
+    parts = json.loads(Path(inventory).read_text())["objects"]
+    world = np.asarray(next(part["source_matrix_world"] for part in parts if part["name"] == "Controller Body"))
+    conversion = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]])
+    local = baseline["POSITION"] @ conversion.T
+    # Match edge_normal_metrics' arithmetic order for exact raw-record lookup.
+    pad = (baseline["POSITION"] @ (world[:3, :3] @ conversion).T + world[:3, 3]) * scale_mm
+    pad_lookup = {tuple(point): index for index, point in enumerate(pad)}
+    source_local = authored["POSITION"] @ conversion.T
+    source_edges = defaultdict(list)
+    for triangle_index, triangle in enumerate(authored_faces):
+        for a, b in ((0, 1), (1, 2), (2, 0)):
+            key = tuple(sorted((tuple(source_local[triangle[a]]), tuple(source_local[triangle[b]]))))
+            source_edges[key].append(triangle_index)
+    proxy_edges = {name: {tuple(tuple(point) for point in edge["local_endpoint_positions"]): edge
+                          for edge in metadata["edges"]}
+                   for name, metadata in proxy_metadata.items()}
+    result = []
+    target_handles = list(handles["D_edges"])
+    target_handles.extend(handle for handle in handles["D_upstream_counterpart_handles"]
+                          if handle["D_mesh"] == "current")
+    for handle in target_handles:
+        identity = {key: handle[key] for key in ("D_edge_handle", "D_mesh", "D_spot") if key in handle}
+        rows = []
+        for match in handle["modes"]["N0"]["matches"]:
+            pad_points = [tuple(match["position0_mm"]), tuple(match["position1_mm"])]
+            if any(point not in pad_lookup for point in pad_points):
+                rows.append({"available": False, "reason": "N0 edge endpoints lack exact raw-position identity"})
+                continue
+            key = tuple(sorted(tuple(local[pad_lookup[point]]) for point in pad_points))
+            source_uses = source_edges.get(key, [])
+            context = {"available": True, "target_triangles": [match["triangle_a"], match["triangle_b"]],
+                       "working_local_endpoint_pair": [list(point) for point in key],
+                       "geometric_dihedral_degrees": match["geometric_dihedral_degrees"],
+                       "upstream_exact_geometric_endpoint_pair_present": bool(source_uses),
+                       "upstream_edge_triangle_uses": source_uses, "modes": {}}
+            for name, metadata in proxy_metadata.items():
+                edge = proxy_edges[name].get(key)
+                if edge is None:
+                    context["modes"][name] = {"actual_working_proxy_edge_present": False,
+                        "reason": "No exact working-proxy edge key; may be a triangulation-only diagnostic diagonal"}
+                    continue
+                record = {key: edge[key] for key in ("proxy_edge", "domain", "incident_polygons",
+                                                       "theta_sharp", "final_sharp", "rule")}
+                record["actual_working_proxy_edge_present"] = True
+                record["theta_degrees"] = metadata["angle_degrees"]
+                record["upstream_label_present"] = "upstream" in edge
+                if "upstream" in edge:
+                    record["upstream"] = edge["upstream"]
+                if edge["domain"] != "interior":
+                    record["label_context"] = "No two-sided interior proxy edge; upstream override is not applied"
+                elif edge["rule"] == "upstream_authored_continuity":
+                    record["label_context"] = "Exact upstream label overrides theta"
+                elif name == "N2w":
+                    record["label_context"] = "Pure theta proxy mode does not request upstream labels"
+                elif not source_uses:
+                    record["label_context"] = "Exact endpoint pair is absent upstream; theta fallback is applied"
+                else:
+                    record["label_context"] = "Upstream geometric edge exists but has no usable two-sided continuity label"
+                context["modes"][name] = record
+            rows.append(context)
+        result.append(identity | {"edge_contexts": rows})
+    return {"definition": "N0 raw POSITION to Blender local (x,-z,y); exact proxy/upstream endpoint tuple identity",
+            "no_coordinate_tolerance_or_nearest_label_assignment": True, "handles": result}
+
+
 class NormalFieldMathTests(unittest.TestCase):
+    def test_default_proxy_mode_is_a_no_op_without_a_mesh(self):
+        from xbox_gamepad_physics.builders.shell_correction.normals_proxy import proxy_corner_normals
+        normals, metadata = proxy_corner_normals(None)
+        self.assertIsNone(normals)
+        self.assertEqual(metadata, {"mode": "current", "changed": False})
+
     @staticmethod
     def write_fixture(path, document, binary):
         payload = json.dumps(document, separators=(",", ":")).encode()
@@ -629,7 +718,7 @@ class NormalFieldMathTests(unittest.TestCase):
 class NormalFieldAcceptance(unittest.TestCase):
     def test_only_normal_and_tangent_data_changed(self):
         report = json.loads(Path(os.environ["XGP_NORMALS_REPORT"]).read_text())
-        for mode in ("N1", "N2"):
+        for mode in report["normal_only"]:
             with self.subTest(mode=mode):
                 invariant = report["normal_only"][mode]
                 self.assertTrue(invariant["passed"], invariant)
@@ -638,7 +727,7 @@ class NormalFieldAcceptance(unittest.TestCase):
 
     def test_record_splits_keep_ordered_corner_geometry_and_unique_position_topology(self):
         report = json.loads(Path(os.environ["XGP_NORMALS_REPORT"]).read_text())
-        for mode in ("N1", "N2"):
+        for mode in report["normal_only"]:
             with self.subTest(mode=mode):
                 invariant = report["normal_only"][mode]
                 self.assertTrue(all(invariant["ordered_non_normal_corner_attributes_identical"].values()))
@@ -651,17 +740,131 @@ class NormalFieldAcceptance(unittest.TestCase):
 
     def test_n1_untouched_normal_bytes_are_original(self):
         report = json.loads(Path(os.environ["XGP_NORMALS_REPORT"]).read_text())
+        if "N1" not in report["paths"]:
+            self.assertIsNone(report.get("untouched_N1"))
+            return
         self.assertTrue(report["untouched_N1"]["passed"], report["untouched_N1"])
         self.assertGreater(report["untouched_N1"]["untouched_triangles"], 0)
         self.assertEqual(report["untouched_N1"]["mismatching_untouched_triangles"], [])
+
+    def test_proxy_regression_when_proxy_candidates_are_requested(self):
+        report = json.loads(Path(os.environ["XGP_NORMALS_REPORT"]).read_text())
+        if not {"N2w", "N2wu"}.intersection(report["paths"]):
+            return
+        regression = report["proxy_regression"]
+        self.assertTrue(regression["all_checks_passed"])
+        for case in regression["cases"].values():
+            self.assertTrue(case["working_mesh_unchanged"])
+        self.assertLess(regression["cases"]["fold18_theta"]["endpoint_jump_degrees"], .01)
+        self.assertLess(regression["cases"]["fold70_upstream_smooth"]["endpoint_jump_degrees"], .01)
+        self.assertEqual(regression["cases"]["fold70_upstream_smooth"]["overrides_differing_from_theta"], 1)
+
+
+def run_proxy_checks(destination):
+    """Blender-only tiny duplicated-boundary regressions; no scene render or save."""
+    import bpy
+    import math
+    from xbox_gamepad_physics.builders.shell_correction.normals_proxy import proxy_corner_normals
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    theta = 0.9355205297470093
+    meshes = []
+
+    def folded_mesh(degrees, label):
+        angle = math.radians(degrees)
+        mesh = bpy.data.meshes.new(label)
+        vertices = [(0, 0, 0), (1, 0, 0), (0, 1, 0),
+                    (0, 0, 0), (1, 0, 0), (0, -math.cos(angle), math.sin(angle))]
+        faces = [(0, 1, 2), (4, 3, 5)]
+        mesh.from_pydata(vertices, [], faces)
+        for polygon in mesh.polygons:
+            polygon.use_smooth = True
+        mesh.update()
+        mesh.normals_split_custom_set([(1., 0., 0.)] * len(mesh.loops))
+        meshes.append(mesh)
+        return mesh
+
+    def snapshot(mesh):
+        return {"positions": np.array([tuple(vertex.co) for vertex in mesh.vertices], dtype=np.float32).tobytes(),
+                "faces": tuple(tuple(polygon.vertices) for polygon in mesh.polygons),
+                "smooth": tuple(polygon.use_smooth for polygon in mesh.polygons),
+                "sharp": tuple(edge.use_edge_sharp for edge in mesh.edges),
+                "has_custom_normals": mesh.has_custom_normals,
+                "normals": np.array([tuple(corner.vector) for corner in mesh.corner_normals], dtype=np.float32).tobytes()}
+
+    def seam_jump(normals):
+        return float(_angle(normals[[0, 1]], normals[[4, 3]]).max())
+
+    def exercise(mesh, mode, upstream=None):
+        before = snapshot(mesh)
+        upstream_before = snapshot(upstream) if upstream is not None else None
+        normals, metadata = proxy_corner_normals(mesh, mode=mode, upstream_mesh=upstream, angle_radians=theta)
+        assert snapshot(mesh) == before
+        if upstream is not None:
+            assert snapshot(upstream) == upstream_before
+        assert len(mesh.vertices) == 6
+        assert tuple(mesh.polygons[0].vertices) == (0, 1, 2)
+        assert tuple(mesh.polygons[1].vertices) == (4, 3, 5)
+        assert metadata["original"]["components"] == 2
+        assert metadata["proxy"]["vertices"] == 4
+        assert metadata["proxy"]["components"] == 1
+        assert metadata["proxy"]["interior_edges"] == 1
+        assert metadata["proxy"]["has_custom_normals"] is False
+        return {"mode": mode, "working_mesh_unchanged": True,
+                "endpoint_jump_degrees": seam_jump(normals),
+                "overrides_differing_from_theta": metadata["edge_rule_counts"]["overrides_differing_from_theta"],
+                "upstream_matched_smooth": metadata["edge_rule_counts"]["upstream_matched_smooth"],
+                "upstream_matched_sharp": metadata["edge_rule_counts"]["upstream_matched_sharp"],
+                "original_components": metadata["original"]["components"],
+                "proxy_components": metadata["proxy"]["components"],
+                "metadata": metadata}
+
+    try:
+        working18 = folded_mesh(18, "ProxyRegression18")
+        working70 = folded_mesh(70, "ProxyRegression70")
+        upstream70 = folded_mesh(70, "ProxyRegressionUpstreamSmooth70")
+        upstream70.normals_split_custom_set([(0., 0., 1.)] * 6)
+        upstream70.update()
+        upstream18 = folded_mesh(18, "ProxyRegressionUpstreamSplit18")
+        normals = []
+        for polygon in upstream18.polygons:
+            normals.extend([tuple(polygon.normal)] * 3)
+        upstream18.normals_split_custom_set(normals)
+        upstream18.update()
+        cases = {"fold18_theta": exercise(working18, "geometric_proxy"),
+                 "fold70_theta": exercise(working70, "geometric_proxy"),
+                 "fold70_upstream_smooth": exercise(working70, "upstream_proxy", upstream70),
+                 "fold18_upstream_sharp": exercise(working18, "upstream_proxy", upstream18)}
+        assert cases["fold18_theta"]["endpoint_jump_degrees"] < .01
+        assert abs(cases["fold70_theta"]["endpoint_jump_degrees"] - 70) < .01
+        assert cases["fold70_upstream_smooth"]["endpoint_jump_degrees"] < .01
+        assert cases["fold70_upstream_smooth"]["upstream_matched_smooth"] == 1
+        assert cases["fold70_upstream_smooth"]["overrides_differing_from_theta"] == 1
+        assert abs(cases["fold18_upstream_sharp"]["endpoint_jump_degrees"] - 18) < .01
+        assert cases["fold18_upstream_sharp"]["upstream_matched_sharp"] == 1
+        assert cases["fold18_upstream_sharp"]["overrides_differing_from_theta"] == 1
+        result = {"blender": bpy.app.version_string, "theta_radians": theta,
+                  "geometry": "two disjoint triangle records sharing exactly duplicated boundary positions",
+                  "all_checks_passed": True, "cases": cases}
+        Path(destination).write_text(json.dumps(result, indent=2) + "\n")
+        print(json.dumps({"all_checks_passed": True, "jumps": {key: value["endpoint_jump_degrees"]
+                                                                  for key, value in cases.items()}}))
+        return result
+    finally:
+        for mesh in meshes:
+            bpy.data.meshes.remove(mesh)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--audit", action="store_true", required=True)
     parser.add_argument("--n0", type=Path, required=True)
-    parser.add_argument("--n1", type=Path, required=True)
+    parser.add_argument("--n1", type=Path)
     parser.add_argument("--n2", type=Path, required=True)
+    parser.add_argument("--n2w", type=Path)
+    parser.add_argument("--n2wu", type=Path)
+    parser.add_argument("--n2w-metadata", type=Path)
+    parser.add_argument("--n2wu-metadata", type=Path)
+    parser.add_argument("--proxy-check-report", type=Path)
     parser.add_argument("--upstream", type=Path, required=True)
     parser.add_argument("--inventory", type=Path, required=True)
     parser.add_argument("--residual-csv", type=Path, required=True)
@@ -671,19 +874,44 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)
-    paths = {"N0": args.n0, "N1": args.n1, "N2": args.n2, "upstream": args.upstream}
+    paths = {"upstream": args.upstream, "N0": args.n0}
+    paths.update({name: path for name, path in (("N1", args.n1), ("N2", args.n2),
+                                               ("N2w", args.n2w), ("N2wu", args.n2wu)) if path})
+    candidate_names = set(paths) - {"upstream", "N0"}
     metrics = {name: edge_normal_metrics(path, args.inventory, args.scale_mm) for name, path in paths.items()}
     handles = residual_handle_metrics(metrics, args.residual_csv, args.counterpart_json)
     if args.correspondence:
         handles = source_correspondence_handle_metrics(args.n0, args.upstream, args.correspondence,
                                                        args.inventory, args.scale_mm, handles)
     result = {"paths": {name: str(path) for name, path in paths.items()},
-              "normal_only": {name: lossless_record_split_invariants(args.n0, path) for name, path in paths.items() if name in ("N1", "N2")},
-              "untouched_N1": untouched_normal_identity(args.upstream, args.n1),
+              "normal_only": {name: lossless_record_split_invariants(args.n0, path) for name, path in paths.items() if name in candidate_names},
+              "untouched_N1": untouched_normal_identity(args.upstream, args.n1) if args.n1 else None,
               "edge_metrics": {name: {key: value for key, value in report.items() if key != "rows"}
                                for name, report in metrics.items()}, "residual_handles": handles}
+    result["proxy_metadata"] = {name: json.loads(path.read_text()) for name, path in
+                                (("N2w", args.n2w_metadata), ("N2wu", args.n2wu_metadata)) if path}
+    result["proxy_label_comparison"] = {}
+    for name, metadata in result["proxy_metadata"].items():
+        interior = [edge for edge in metadata["edges"] if edge["domain"] == "interior"]
+        matched = [edge for edge in interior if edge["rule"] == "upstream_authored_continuity"]
+        result["proxy_label_comparison"][name] = {
+            "interior_edges": len(interior),
+            "theta_sharp": sum(edge["theta_sharp"] for edge in interior),
+            "theta_smooth": sum(not edge["theta_sharp"] for edge in interior),
+            "final_sharp": sum(edge["final_sharp"] for edge in interior),
+            "final_smooth": sum(not edge["final_sharp"] for edge in interior),
+            "upstream_matched": len(matched),
+            "theta_sharp_within_upstream_matched": sum(edge["theta_sharp"] for edge in matched),
+            "theta_smooth_within_upstream_matched": sum(not edge["theta_sharp"] for edge in matched),
+            "upstream_changed_theta_smooth_to_sharp": sum(not edge["theta_sharp"] and edge["final_sharp"] for edge in matched),
+            "upstream_changed_theta_sharp_to_smooth": sum(edge["theta_sharp"] and not edge["final_sharp"] for edge in matched),
+            "theta_unmatched_fallback": len(interior) - len(matched)}
+    result["proxy_regression"] = json.loads(args.proxy_check_report.read_text()) if args.proxy_check_report else None
+    if result["proxy_metadata"]:
+        result["proxy_handle_label_context"] = proxy_handle_label_context(
+            args.n0, args.upstream, args.inventory, args.scale_mm, handles, result["proxy_metadata"])
     result["critical_passed"] = (all(row["passed"] for row in result["normal_only"].values())
-        and result["untouched_N1"]["passed"]
+        and (result["untouched_N1"] is None or result["untouched_N1"]["passed"])
         and all(row["unique_position_topology_after"]["triangles"] == 4858
                 and row["unique_position_topology_after"]["boundary_edges"] == 160
                 and row["unique_position_topology_after"]["branched_boundary_vertices"] == 0
@@ -692,13 +920,16 @@ def main():
     for name, metric in metrics.items():
         (args.output / f"{name}-edges.json").write_text(json.dumps(metric, indent=2) + "\n")
     print(json.dumps({"critical_passed": result["critical_passed"],
-                      "untouched_N1_triangles": result["untouched_N1"]["untouched_triangles"],
+                      "untouched_N1_triangles": result["untouched_N1"]["untouched_triangles"] if result["untouched_N1"] else None,
                       "modes": result["edge_metrics"]}))
     raise SystemExit(0 if result["critical_passed"] else 1)
 
 
 if __name__ == "__main__":
-    if "--audit" in os.sys.argv:
+    if "--proxy-checks" in os.sys.argv:
+        start = os.sys.argv.index("--proxy-checks")
+        run_proxy_checks(Path(os.sys.argv[start + 1]))
+    elif "--audit" in os.sys.argv:
         main()
     else:
         unittest.main()

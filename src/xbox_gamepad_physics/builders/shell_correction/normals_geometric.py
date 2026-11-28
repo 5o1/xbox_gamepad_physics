@@ -17,23 +17,19 @@ def _angle(a, b):
     return math.atan2(float(np.linalg.norm(np.cross(a, b))), float(np.dot(a, b)))
 
 
-def derive_smoothing_angle(upstream_mesh, continuity_tolerance_degrees=0.01,
-                           *, edge_domain="geometric"):
-    """Fit a smoothing angle to all upstream interior-edge continuity labels.
+def measure_authored_edge_continuity(upstream_mesh, continuity_tolerance_degrees=0.01,
+                                     *, edge_domain="geometric"):
+    """Measure authored continuity without fitting a smoothing threshold.
 
-    The error is authored-split edges with dihedral < angle plus authored-
-    continuous edges with dihedral >= angle. Ties use the smallest angle.
     Geometric interior edges pair exactly identical endpoint positions across
     imported split records; no welding, rounding, or geometry mutation occurs.
-    The diagnostic topological domain is also available explicitly.
+    An all-sharp source is valid and needs no continuous reference edge.
     """
-    import numpy as np
-
     tolerance = float(continuity_tolerance_degrees)
     if not math.isfinite(tolerance) or not 0 < tolerance < 180:
         raise ValueError("Authored-normal continuity tolerance must be in (0,180) degrees")
     if not upstream_mesh.has_custom_normals:
-        raise ValueError("Smoothing-angle derivation requires upstream authored custom normals")
+        raise ValueError("Authored continuity measurement requires upstream custom normals")
     upstream_mesh.update()
     normals = [tuple(corner.vector) for corner in upstream_mesh.corner_normals]
     adjacency = [[] for _ in upstream_mesh.edges]
@@ -78,6 +74,39 @@ def derive_smoothing_angle(upstream_mesh, continuity_tolerance_degrees=0.01,
                         "dihedral_degrees": math.degrees(dihedral),
                         "maximum_endpoint_authored_mismatch_degrees": mismatch_degrees,
                         "authored_continuous": mismatch_degrees < tolerance})
+    continuous = sum(record["authored_continuous"] for record in records)
+    metadata = {
+        "schema_version": 1,
+        "method": "authored_edge_continuity_measurement",
+        "edge_domain": edge_domain,
+        "continuity_tolerance_degrees": tolerance,
+        "upstream_counts": {
+            "vertices": len(upstream_mesh.vertices), "polygons": len(upstream_mesh.polygons),
+            "edges": len(upstream_mesh.edges), "measured_shared_edges": len(records),
+            "authored_continuous_edges": continuous,
+            "authored_split_edges": len(records)-continuous,
+            "nonmanifold_or_open_edges": sum(len(faces) != 2 for faces in adjacency),
+            "domain_edge_groups": len(groups),
+            "domain_open_groups": sum(len(group) == 1 for group in groups),
+            "domain_nonmanifold_groups": sum(len(group) > 2 or (len(group) == 2 and group[0][0] == group[1][0]) for group in groups),
+            "domain_undefined_measurement_groups": sum(len(group) == 2 and group[0][0] != group[1][0] for group in groups)-len(records),
+        },
+    }
+    return metadata, records
+
+
+def derive_smoothing_angle(upstream_mesh, continuity_tolerance_degrees=0.01,
+                           *, edge_domain="geometric"):
+    """Fit a smoothing threshold to measured upstream continuity labels.
+
+    The error is authored-split edges with dihedral < angle plus authored-
+    continuous edges with dihedral >= angle. Ties use the smallest angle.
+    """
+    import numpy as np
+
+    measurement, records = measure_authored_edge_continuity(
+        upstream_mesh, continuity_tolerance_degrees, edge_domain=edge_domain)
+    tolerance = float(continuity_tolerance_degrees)
     selected = [record for record in records if record["authored_continuous"]]
     if not selected:
         raise ValueError("No upstream shared edges satisfy authored-normal continuity")
@@ -122,17 +151,7 @@ def derive_smoothing_angle(upstream_mesh, continuity_tolerance_degrees=0.01,
         "continuity_tolerance_degrees": tolerance,
         "units": {"angle": "radians", "distribution": "degrees"},
         "selection": "all interior edges in the stated domain; no region mask, outlier trimming, welding, or hand-picked face indices",
-        "upstream_counts": {
-            "vertices": len(upstream_mesh.vertices), "polygons": len(upstream_mesh.polygons),
-            "edges": len(upstream_mesh.edges), "measured_shared_edges": len(records),
-            "authored_continuous_edges": len(selected),
-            "authored_split_edges": len(records)-len(selected),
-            "nonmanifold_or_open_edges": sum(len(faces) != 2 for faces in adjacency),
-            "domain_edge_groups": len(groups),
-            "domain_open_groups": sum(len(group) == 1 for group in groups),
-            "domain_nonmanifold_groups": sum(len(group) > 2 or (len(group) == 2 and group[0][0] == group[1][0]) for group in groups),
-            "domain_undefined_measurement_groups": sum(len(group) == 2 and group[0][0] != group[1][0] for group in groups)-len(records),
-        },
+        "upstream_counts": measurement["upstream_counts"],
         "all_shared_dihedral_degrees": distribution([record["dihedral_degrees"] for record in records]),
         "continuous_shared_dihedral_degrees": distribution([record["dihedral_degrees"] for record in selected]),
         "discontinuous_shared_dihedral_degrees": distribution([record["dihedral_degrees"] for record in records if not record["authored_continuous"]]),
