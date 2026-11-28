@@ -13,7 +13,9 @@ import importlib.metadata
 import importlib.util
 import inspect
 import json
+import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -27,7 +29,8 @@ from xbox_gamepad_physics.asset_versions import (
 from xbox_gamepad_physics.errors import ResourceError
 from xbox_gamepad_physics.builders.recipes import common as shared_recipe
 
-BLENDER = Path('<blender-root>/blender')
+# Maintainers pass --blender or set BLENDER; never record one machine's install path.
+BLENDER = Path(os.environ.get('BLENDER') or shutil.which('blender') or 'blender')
 STAGES = ('shell_textures', 'static_visual', 'visual_meshbase', 'collision_meshbase', 'collision_coacd')
 
 

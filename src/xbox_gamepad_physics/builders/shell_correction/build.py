@@ -26,6 +26,11 @@ def run_blender(blender, script, arguments, log):
     with Path(log).open("w", encoding="utf-8") as stream:
         subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT, check=True,
                        env={**os.environ, "PYTHONHASHSEED": "0"})
+    # Logs are published with the version; Blender prints its add-on library
+    # paths, which would record the maintainer's install location.
+    install = str(Path(shutil.which(str(blender)) or blender).resolve().parent)
+    text = Path(log).read_text(encoding="utf-8")
+    Path(log).write_text(text.replace(install, "<blender-root>"), encoding="utf-8")
 
 
 def build(source, data, output, blender, source_version="upstream", created=None, evidence_dir=None):
