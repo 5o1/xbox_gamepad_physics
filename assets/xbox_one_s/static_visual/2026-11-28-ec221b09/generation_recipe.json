@@ -1,0 +1,20 @@
+{
+  "generator path": "scripts/export_xbox_one_s_visual_parts.py",
+  "generator git blob ids": {
+    "scripts/export_xbox_one_s_visual_parts.py": "271518c582bfb9d03e20e5c721be00ad1da80ef3",
+    "scripts/regenerate_assets.py": "24576abd081666bed056202a12eb7898a3c134f5",
+    "src/xbox_gamepad_physics/asset_versions.py": "b1da27f2f1bf0394238a40240b46ce93c50a605f"
+  },
+  "tool versions": {
+    "python": "3.10.12",
+    "blender": "4.5.9",
+    "gltf_addon": "4.5.51"
+  },
+  "parameters": {
+    "frame": 0,
+    "disable_bone_shape": true
+  },
+  "upstream versions": {
+    "source": "upstream"
+  }
+}
