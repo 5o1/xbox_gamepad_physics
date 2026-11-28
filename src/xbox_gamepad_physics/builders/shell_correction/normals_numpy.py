@@ -152,18 +152,22 @@ def derive_smoothing_angle(positions, normals, triangles, continuity_tolerance_d
 
 def compute_corner_normals(upstream_positions, upstream_normals, upstream_triangles,
                            positions, triangles, *, polygon_provenance=None,
-                           continuity_tolerance_degrees=0.01):
+                           continuity_tolerance_degrees=0.01, method="N2w"):
     """Return normals in exported triangle/corner order, without changing inputs.
 
     Optional provenance keys: polygon_corner_positions (K,3), polygon_offsets
     (F+1,), triangle_corner_to_polygon_corner (T,3), all in exported local basis.
+    N2t explicitly ignores polygon provenance and uses exact float64 triangle
+    geometry/angles. N2w retains its polygon arithmetic and triangle fallback.
     """
+    if method not in ("N2w", "N2t"):
+        raise ValueError("Normal method must be N2w or N2t")
     angle, fit = derive_smoothing_angle(upstream_positions, upstream_normals,
                                        upstream_triangles, continuity_tolerance_degrees)
     positions = np.asarray(positions, dtype=np.float32)
     triangles = np.asarray(triangles, dtype=np.int64).reshape(-1, 3)
     target = positions[triangles]
-    if polygon_provenance is None:
+    if method == "N2t" or polygon_provenance is None:
         points = target.reshape(-1, 3)
         offsets = np.arange(0, len(points)+1, 3, dtype=np.int64)
         corner_map = np.arange(len(points)).reshape(-1, 3)
@@ -181,8 +185,17 @@ def compute_corner_normals(upstream_positions, upstream_normals, upstream_triang
             raise ValueError("Original polygon provenance does not match exported triangle positions exactly")
     if points.ndim != 2 or points.shape[1] != 3 or not np.isfinite(points).all():
         raise ValueError("Finite polygon corner positions are required")
-    points = _arithmetic_basis(points)
-    face_normals = _polygon_normals(points, offsets)
+    if method == "N2t":
+        points = points.astype(np.float64)
+        face_points = points.reshape(-1, 3, 3)
+        face_normals = _normalize(np.cross(face_points[:, 1]-face_points[:, 0],
+                                          face_points[:, 2]-face_points[:, 0]))
+        invalid_faces = np.flatnonzero(np.linalg.norm(face_normals, axis=1) == 0)
+        if len(invalid_faces):
+            raise ValueError(f"Undefined N2t geometric normal at triangle {int(invalid_faces[0])}")
+    else:
+        points = _arithmetic_basis(points)
+        face_normals = _polygon_normals(points, offsets)
     unique, vertex, previous, following, face_index, edges = _domain(points, offsets)
     parent = np.arange(len(points), dtype=np.int64)
 
@@ -196,7 +209,7 @@ def compute_corner_normals(upstream_positions, upstream_normals, upstream_triang
         a, b = root(a), root(b)
         parent[max(a, b)] = min(a, b)
 
-    sharp = interior = nonmanifold = boundary = 0
+    sharp = interior = nonmanifold = boundary = orientation_conflicts = 0
     cosine = np.cos(np.float32(angle))
     for incident in edges.values():
         if len(incident) == 1:
@@ -207,16 +220,30 @@ def compute_corner_normals(upstream_positions, upstream_normals, upstream_triang
             continue
         interior += 1
         left, right = incident
-        dot = np.sum(face_normals[left[0]]*face_normals[right[0]], dtype=np.float32)
         reversed_winding = vertex[left[1]] == vertex[right[2]] and vertex[left[2]] == vertex[right[1]]
-        if dot < cosine or not reversed_winding:
+        orientation_conflicts += int(not reversed_winding)
+        if method == "N2t":
+            edge_sharp = float(_angles(face_normals[left[0]], face_normals[right[0]])) >= angle
+        else:
+            dot = np.sum(face_normals[left[0]]*face_normals[right[0]], dtype=np.float32)
+            edge_sharp = dot < cosine or not reversed_winding
+        if edge_sharp:
             sharp += 1
             continue
-        union(left[1], right[2])
-        union(left[2], right[1])
+        if reversed_winding:
+            union(left[1], right[2])
+            union(left[2], right[1])
+        else:
+            for v in (vertex[left[1]], vertex[left[2]]):
+                a = left[1] if vertex[left[1]] == v else left[2]
+                b = right[1] if vertex[right[1]] == v else right[2]
+                union(a, b)
     direction0 = _normalize(points[previous]-points)
     direction1 = _normalize(points[following]-points)
-    weights = _safe_acos_approx(np.sum(direction0*direction1, axis=1, dtype=np.float32))
+    if method == "N2t":
+        weights = _angles(direction0, direction1)
+    else:
+        weights = _safe_acos_approx(np.sum(direction0*direction1, axis=1, dtype=np.float32))
     fans = defaultdict(list)
     for loop in range(len(points)):
         fans[root(loop)].append(loop)
@@ -239,17 +266,20 @@ def compute_corner_normals(upstream_positions, upstream_normals, upstream_triang
                 fallback.append(int(loop))
         else:
             normals[loops] = normal.astype(np.float32)
-    output = _raw_basis(normals[corner_map])
+    output = normals[corner_map] if method == "N2t" else _raw_basis(normals[corner_map])
     return output, {"method": "numpy_exact_position_proxy_angle_weighted_normals",
+                    "normal_method": method,
                     "polygon_domain": source_kind, "angle_evidence": fit,
                     "polygon_count": len(offsets)-1, "polygon_corner_count": len(points),
                     "exact_position_proxy_vertices": len(unique), "interior_edges": interior,
                     "open_edges": boundary, "nonmanifold_edges": nonmanifold,
                     "sharp_edges": sharp, "smooth_fans": len(fans),
+                    "orientation_conflicting_interior_edges": orientation_conflicts,
                     "fallback_corner_count": len(fallback), "fallback_polygon_corners": fallback,
                     "output_triangle_count": len(triangles),
-                    "arithmetic_basis": "exact glTF Y-up to Blender Z-up sign/permutation; output remains raw glTF local",
-                    "normal_arithmetic": "float32 Newell face normals and Blender 4.5.9 approximate corner angles; canonical float64 fan accumulation"}
+                    "polygon_provenance_policy": "ignored by N2t" if method == "N2t" else "original polygons when supplied; legacy triangle fallback otherwise",
+                    "arithmetic_basis": "raw glTF local float64" if method == "N2t" else "exact glTF Y-up to Blender Z-up sign/permutation; output remains raw glTF local",
+                    "normal_arithmetic": "float64 unit triangle cross products, exact atan2 corner angles and dihedral>=theta; canonical float64 fan accumulation, float32 output" if method == "N2t" else "float32 Newell face normals and Blender 4.5.9 approximate corner angles; canonical float64 fan accumulation"}
 
 
 def transport_tangents(normals, tangents):
@@ -292,7 +322,7 @@ def transport_tangents(normals, tangents):
 
 
 def export_normals(source_glb, upstream_glb, output_glb, *, polygon_provenance=None,
-                   continuity_tolerance_degrees=0.01):
+                   continuity_tolerance_degrees=0.01, method="N2w"):
     """Append only normal/split records, preserving the source BIN byte prefix.
 
     Other body attributes are duplicated losslessly when a corner needs a new
@@ -301,6 +331,8 @@ def export_normals(source_glb, upstream_glb, output_glb, *, polygon_provenance=N
     """
     from .glb import primitive_arrays, read
 
+    if method not in ("N2w", "N2t"):
+        raise ValueError("Normal method must be N2w or N2t")
     output = Path(output_glb)
     if output.exists():
         raise FileExistsError(output)
@@ -311,14 +343,14 @@ def export_normals(source_glb, upstream_glb, output_glb, *, polygon_provenance=N
     primitive = body["primitives"][0]
     arrays, indices = primitive_arrays(document, binary, primitive)
     upstream, upstream_indices = primitive_arrays(upstream_document, upstream_binary, upstream_body["primitives"][0])
-    provenance = polygon_provenance
+    provenance = None if method == "N2t" else polygon_provenance
     if isinstance(provenance, (str, Path)):
         with np.load(provenance, allow_pickle=False) as data:
             provenance = {key: data[key].copy() for key in data.files}
     corner_normals, report = compute_corner_normals(
         upstream["POSITION"], upstream["NORMAL"], upstream_indices,
         arrays["POSITION"], indices, polygon_provenance=provenance,
-        continuity_tolerance_degrees=continuity_tolerance_degrees)
+        continuity_tolerance_degrees=continuity_tolerance_degrees, method=method)
     flat = corner_normals.reshape(-1, 3)
     source_indices = indices.reshape(-1)
     tangent_field = tangent_report = None

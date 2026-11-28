@@ -1,4 +1,8 @@
-"""Coordinate Blender correction, lossless transplant and provenance export."""
+"""Coordinate Blender correction, lossless transplant and provenance export.
+
+The optional top-level parameters.json normal_method is N2w by default;
+N2t selects the experimental triangle-based NumPy normal field.
+"""
 import argparse
 import json
 from pathlib import Path
@@ -30,6 +34,9 @@ def build(source, data, output, blender, source_version="upstream", created=None
         raise FileNotFoundError(f"Missing author GLB: {source}")
     root = Path(__file__).resolve().parents[4]
     parameters = json.loads((data / "parameters.json").read_text(encoding="utf-8"))
+    normal_method = parameters.get("normal_method", "N2w")
+    if normal_method not in ("N2w", "N2t"):
+        raise ValueError(f"Unknown normal_method {normal_method!r}; expected N2w or N2t")
     data_manifest = json.loads((data / "version.json").read_text(encoding="utf-8"))
     source_manifest = source.parent / "version.json"
     if source_manifest.is_file():
@@ -58,7 +65,8 @@ def build(source, data, output, blender, source_version="upstream", created=None
                                           scratch / "body_upstream_roundtrip.glb", pre_normal)}
         tolerance = parameters["parameters"]["AUTHORED_NORMAL_CONTINUITY_DEGREES"]["value"]
         stats["shading_normals"] = export_normals(
-            pre_normal, source, corrected, polygon_provenance=scratch / "body_polygons.npz",
+            pre_normal, source, corrected, method=normal_method,
+            polygon_provenance=scratch / "body_polygons.npz" if normal_method == "N2w" else None,
             continuity_tolerance_degrees=tolerance)
         stats["pre_normal_sha256"] = sha256(pre_normal)
         if evidence_dir is not None:
@@ -80,7 +88,7 @@ def build(source, data, output, blender, source_version="upstream", created=None
         (output / "build.log").write_text((scratch / "build.log").read_text(), encoding="utf-8")
         (output / "verify.log").write_text((scratch / "verify.log").read_text(), encoding="utf-8")
         write_version(output, "corrected_source", version, GENERATOR, commit, tools, upstream,
-                      "Only the Controller Body primitive is replaced. Deterministic NumPy N2w normals follow the historical geometry export. "
+                      f"Only the Controller Body primitive is replaced. Deterministic NumPy {normal_method} normals follow the historical geometry export. "
                       "Tangents are transported to the new normal plane with author-convention handedness. "
                       "UV patches are temporary, independently switchable defaults. Geometry export is not contact validation.", created)
     return output
