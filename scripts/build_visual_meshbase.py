@@ -352,17 +352,24 @@ No author endorsement is claimed.
 
 def build(output, source=None, archive=None, asset_root=None):
     asset_root = Path(asset_root) if asset_root is not None else ROOT / 'assets/xbox_one_s'
-    static = Path(source).resolve().parent if source is not None else resolve_asset(asset_root, 'static_visual').resolve()
+    source_argument = source
+    static = Path(source).resolve().parent if source is not None else resolve_asset(asset_root, 'static_visual')
     inventory_path = static / 'inventory.json'
     inventory = json.loads(inventory_path.read_text())
     source = Path(source) if source is not None else static / inventory['assembled_glb']
+    def reference(path):
+        try:
+            return 'assets/xbox_one_s/' + path.relative_to(asset_root).as_posix()
+        except ValueError:
+            return str(path.resolve())
+    source_reference, inventory_reference = reference(source), reference(inventory_path)
     source, output = source.resolve(), Path(output).resolve()
     if archive is not None:
         raise ValueError('--archive is obsolete; existing version directories are never replaced')
     if output.exists():
         with tempfile.TemporaryDirectory(prefix=f'.{output.name}-', dir=output.parent) as directory:
             staged = Path(directory) / 'candidate'
-            manifest = build(staged, source=source, asset_root=asset_root)
+            manifest = build(staged, source=source_argument, asset_root=asset_root)
             existing_files = {path.relative_to(output) for path in output.rglob('*') if path.is_file()}
             generated_files = {path.relative_to(staged) for path in staged.rglob('*') if path.is_file()}
             if existing_files != generated_files or any(
@@ -387,7 +394,7 @@ def build(output, source=None, archive=None, asset_root=None):
     manifest = dict(
         asset_id='xbox_one_s', stage='visual_meshbase', frozen=False, status='review_candidate',
         author=inventory['author'], license=inventory['license'], source_url=inventory['source_url'],
-        derived_from=dict(source=str(source), inventory=str(inventory_path),
+        derived_from=dict(source=source_reference, inventory=inventory_reference,
                           generator='scripts/build_visual_meshbase.py', algorithm_version=2),
         alpha_rule=ALPHA_RULE, parts=parts,
         specular_texture_field=materials['specular_texture_field'],

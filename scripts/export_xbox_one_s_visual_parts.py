@@ -37,11 +37,13 @@ if args.output is not None or len(args.paths) == 1:
     source_directory = selected_source(args.asset_root)
     sources = list(source_directory.glob('*.glb'))
     require(len(sources) == 1, f'{source_directory}: expected one source GLB')
+    source_reference = 'assets/xbox_one_s/' + sources[0].relative_to(args.asset_root).as_posix()
     source, output = sources[0].resolve(), args.output or args.paths[0]
 else:
     require(len(args.paths) == 2, 'expected --output, OUTPUT, or SOURCE OUTPUT')
     source, output = args.paths
     source = source.resolve()
+    source_reference = str(source)
 digest = hashlib.sha256(source.read_bytes()).hexdigest()
 destination = output
 destination.parent.mkdir(parents=True, exist_ok=True)
@@ -107,7 +109,7 @@ require(len({r['name'] for r in records}) == 16, 'Source mesh names are not uniq
 glb = output / 'Xbox_One_S_BatonyRobson_STATIC_VISUAL_UNCALIBRATED.glb'
 bpy.ops.export_scene.gltf(filepath=str(glb), export_format='GLB', export_animations=False)
 manifest = {
-    'source_sha256': digest, 'source': str(source), 'source_frame': 0,
+    'source_sha256': digest, 'source': source_reference, 'source_frame': 0,
     'source_record': str(SOURCE_RECORD.relative_to(PROJECT_ROOT)),
     'author': 'BatonyRobson', 'license': 'CC-BY-4.0',
     'source_url': 'https://sketchfab.com/3d-models/xbox-one-s-controllergamepad-animated-a62cf7475b7d4ead9fbf1a86e5a2b6a4',
