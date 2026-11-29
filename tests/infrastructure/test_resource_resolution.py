@@ -319,6 +319,21 @@ class ReleaseDownloadTest(unittest.TestCase):
                 with self.assertRaisesRegex(ResourceNotFoundError, "offline inputs missing"):
                     resources._prepare(root, None, offline=True)
 
+    def test_optional_input_patterns_tolerate_only_matching_missing_files(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            files = ["assets/xbox_one_s/README.md", "assets/xbox_one_s/render/reference.png"]
+            lock = {"version": "fixture", "sha256": "fixture", "files": files}
+            (root / ".input-release.json").write_text(json.dumps(lock))
+            (root / "inputs/assets/xbox_one_s").mkdir(parents=True)
+            (root / "inputs/assets/xbox_one_s/README.md").write_text("input fixture")
+            optional = ("assets/xbox_one_s/render/*.png",)
+            with mock.patch.object(resources, "_lock", return_value=lock):
+                self.assertFalse(resources._input_current(root))
+                self.assertTrue(resources._input_current(root, optional_files=optional))
+                (root / "inputs/assets/xbox_one_s/README.md").unlink()
+                self.assertFalse(resources._input_current(root, optional_files=optional))
+
     def test_missing_lock_explains_manual_recovery(self):
         with tempfile.TemporaryDirectory() as directory:
             package, project, _, _ = self._release(Path(directory))

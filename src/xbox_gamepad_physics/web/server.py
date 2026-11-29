@@ -18,7 +18,27 @@ from xbox_gamepad_physics.gpu import gpu_environment
 WEB_DATA = Path(__file__).resolve().parent / "static"
 UI_ROOT = WEB_DATA / "ui"
 REFERENCE_NAME = "boiler_room_vertical_fov35_strength_1p0.png"
-REFERENCE_INPUT = "assets/xbox_one_s/render/" + REFERENCE_NAME
+# Reference images are optional inputs; the page stays usable without them.
+REFERENCE_INPUTS = "assets/xbox_one_s/render/*.png"
+SIDEBAR_REFERENCE_ROUTE = "/sidebar-reference.png"
+
+
+def sidebar_reference(asset_root: Path) -> Path:
+    """The record's current_reference image, else the historical approved one."""
+    record_path = asset_root / "approved_render.json"
+    record = json.loads(record_path.read_text(encoding="utf-8")) if record_path.is_file() else {}
+    current = record.get("current_reference")
+    if current is None:
+        relative = record.get("user_selected_reference", "render/" + REFERENCE_NAME)
+    elif isinstance(current, dict):
+        relative = current.get("file")
+    else:
+        raise ValueError(f"{record_path}: current_reference must be an object")
+    if (not isinstance(relative, str) or not relative or "\\" in relative
+            or Path(relative).is_absolute() or any(part in {"", ".", ".."} for part in Path(relative).parts)):
+        raise ValueError(f"{record_path}: unsafe reference image path {relative!r}")
+    return asset_root / relative
+
 
 def validate_asset_variant(project, assets, variant_id, *, registry_path=None, generated_root=None, viewer_root=None):
     registry_path = registry_path or project / "assets" / "asset_index.json"
@@ -205,9 +225,9 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_response(204)
             self.end_headers()
             return
-        if (urlsplit(self.path).path == "/accepted-reference/" + REFERENCE_NAME
+        if (urlsplit(self.path).path in ("/accepted-reference/" + REFERENCE_NAME, SIDEBAR_REFERENCE_ROUTE)
                 and not Path(self.translate_path(self.path)).is_file()):
-            # Keep the image slot usable even when this optional input is absent.
+            # Keep the image slot usable even when an optional reference input is absent.
             image = ('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="340" '
                      'viewBox="0 0 600 340" role="img" aria-label="Missing input resources">'
                      '<rect width="600" height="340" fill="#252b34"/>'
@@ -268,7 +288,7 @@ def create_viewer_server(*, resources=None, archive=None, offline=False, blender
     """Cycles selects --gpu in the caller's visible list, just like teleop."""
     worker_env = gpu_environment(gpu) if blender else None
     root, inputs = prepare_inputs(resources=resources, archive=archive, offline=offline,
-                                  optional_files=(REFERENCE_INPUT,))
+                                  optional_files=(REFERENCE_INPUTS,))
     from xbox_gamepad_physics.builders.build_resources import build
     # Reuse the same kinematics DAG node; no separate viewer generation tree.
     build(root, inputs=inputs, targets=("kinematics",))
@@ -292,7 +312,8 @@ def create_viewer_server(*, resources=None, archive=None, offline=False, blender
         "/source/": source,
         "/source/xbox_one_s_controllergamepad_animated.glb": source_files[0],
         "/approved/": inputs / "assets/xbox_one_s",
-        "/accepted-reference/": inputs / "assets/xbox_one_s/render", "/generated/": root,
+        "/accepted-reference/": inputs / "assets/xbox_one_s/render",
+        SIDEBAR_REFERENCE_ROUTE: sidebar_reference(inputs / "assets/xbox_one_s"), "/generated/": root,
         "/vendor/": vendor, "/registry/": DATA_ROOT / "assets",
         "/evidence/": DATA_ROOT / "references"}
     cycles = None

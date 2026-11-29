@@ -110,6 +110,51 @@ class ViewerServerTest(unittest.TestCase):
                 else:
                     self.assertEqual(command[-3:], ['--', '--shell-source', str(assets / expected)])
 
+    def test_sidebar_shows_current_reference_else_historical_else_placeholder(self):
+        from functools import partial
+        from http.server import ThreadingHTTPServer
+        from xbox_gamepad_physics.web.server import SIDEBAR_REFERENCE_ROUTE, sidebar_reference
+        with tempfile.TemporaryDirectory() as directory:
+            assets = Path(directory)
+            (assets / 'render').mkdir()
+            (assets / 'render/historical.png').write_bytes(b'historical')
+            (assets / 'render/current.png').write_bytes(b'current')
+            record = {'user_selected_reference': 'render/historical.png'}
+            def fetch():
+                (assets / 'approved_render.json').write_text(json.dumps(record))
+                roots = {'/': assets / 'ui', SIDEBAR_REFERENCE_ROUTE: sidebar_reference(assets)}
+                server = ThreadingHTTPServer(('127.0.0.1', 0), partial(Handler, roots=roots))
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    url = f'http://127.0.0.1:{server.server_port}{SIDEBAR_REFERENCE_ROUTE}'
+                    with urllib.request.urlopen(url) as response:
+                        return response.headers['Content-Type'], response.read()
+                finally:
+                    server.shutdown()
+                    server.server_close()
+                    thread.join()
+            self.assertEqual(fetch()[1], b'historical')
+            record['current_reference'] = {'file': 'render/current.png'}
+            self.assertEqual(fetch()[1], b'current')
+            (assets / 'render/current.png').unlink()
+            kind, body = fetch()
+            self.assertTrue(kind.startswith('image/svg+xml'))
+            self.assertIn(b'Missing input resources', body)
+            for unsafe in ({'file': '../outside.png'}, {'file': '/tmp/outside.png'}, 'render/current.png'):
+                with self.subTest(current_reference=unsafe):
+                    record['current_reference'] = unsafe
+                    (assets / 'approved_render.json').write_text(json.dumps(record))
+                    with self.assertRaises(ValueError):
+                        sidebar_reference(assets)
+
+    def test_page_reference_image_uses_the_sidebar_route(self):
+        from xbox_gamepad_physics.web.server import SIDEBAR_REFERENCE_ROUTE, UI_ROOT
+        page = (UI_ROOT / 'index.html').read_text(encoding='utf-8')
+        self.assertIn(f'<img src="{SIDEBAR_REFERENCE_ROUTE}"', page)
+        # The checkout UI source and the packaged copy are the same page.
+        self.assertEqual(page, (ROOT / 'viewer/index.html').read_text(encoding='utf-8'))
+
     def test_overlay_review_video_supports_partial_reads_for_seeking(self):
         from xbox_gamepad_physics.web.server import create_overlay_server
         with tempfile.TemporaryDirectory() as directory:

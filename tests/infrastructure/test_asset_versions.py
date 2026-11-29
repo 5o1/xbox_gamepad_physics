@@ -180,6 +180,12 @@ class AssetPackageSelectionTests(unittest.TestCase):
                               if path is not None}, expected)
             self.assertEqual(selected_source(user / 'assets/xbox_one_s').relative_to(user),
                              selected_source(root / 'assets/xbox_one_s').relative_to(root))
+            # The viewer sidebar image chosen from approved_render.json ships too.
+            from xbox_gamepad_physics.web.server import sidebar_reference
+            reference = sidebar_reference(user / 'assets/xbox_one_s')
+            self.assertTrue(reference.is_file(), reference)
+            self.assertEqual(reference.relative_to(user),
+                             sidebar_reference(root / 'assets/xbox_one_s').relative_to(root))
 
 
 if __name__ == '__main__':
