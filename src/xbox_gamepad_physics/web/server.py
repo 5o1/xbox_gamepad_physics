@@ -272,13 +272,17 @@ def create_viewer_server(*, resources=None, archive=None, offline=False, blender
     from xbox_gamepad_physics.builders.build_resources import build
     # Reuse the same kinematics DAG node; no separate viewer generation tree.
     build(root, inputs=inputs, targets=("kinematics",))
-    from xbox_gamepad_physics.asset_versions import resolve_asset, selected_source
+    from xbox_gamepad_physics.asset_versions import AssetVersions, resolve_asset, selected_source
     asset_root = inputs / "assets/xbox_one_s"
     assets = resolve_asset(asset_root, "static_visual")
     source = selected_source(asset_root)
     source_files = list(source.glob("*.glb"))
     if len(source_files) != 1:
         raise ResourceError(f"{source}: expected exactly one source GLB")
+    # The packed approved scene holds the upstream shell. Any other selected
+    # source supplies the shell that the Cycles worker renders instead.
+    upstream = AssetVersions(asset_root).resolve("source")
+    shell_source = None if source == upstream else source_files[0]
     _, variant = validate_asset_variant(root, assets, "xbox_one_s",
         registry_path=DATA_ROOT / "assets/asset_index.json", generated_root=root,
         viewer_root=UI_ROOT)
@@ -295,9 +299,12 @@ def create_viewer_server(*, resources=None, archive=None, offline=False, blender
     error = "Cycles unavailable: provide --blender with a Blender 4.5 executable"
     if blender:
         try:
-            cycles = CyclesBridge([str(blender), "--background",
+            command = [str(blender), "--background",
                 str(inputs / "assets/xbox_one_s/render/Xbox_One_S_approved_cycles.blend"),
-                "--python", str(Path(__file__).with_name("cycles_worker.py"))], env=worker_env)
+                "--python", str(Path(__file__).with_name("cycles_worker.py"))]
+            if shell_source is not None:
+                command += ["--", "--shell-source", str(shell_source)]
+            cycles = CyclesBridge(command, env=worker_env)
         except OSError as failure:
             error = f"Cycles unavailable: {failure}; provide --blender with Blender 4.5"
     if cycles is None:

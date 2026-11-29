@@ -62,6 +62,54 @@ class ViewerServerTest(unittest.TestCase):
                 server.server_close()
                 thread.join()
 
+    def test_cycles_worker_receives_the_selected_shell_source(self):
+        from unittest import mock
+        from xbox_gamepad_physics.web import server as module
+        from xbox_gamepad_physics.builders import build_resources as builder
+        cases = {
+            'upstream': ({'corrected_source': 'none', 'static_visual': 'from_source'}, None),
+            'corrected': ({'corrected_source': 'corrected', 'shell_textures': 'none',
+                           'static_visual': 'from_corrected'}, 'corrected_source/corrected/c.glb'),
+            'shell_textures': ({'corrected_source': 'corrected', 'shell_textures': 'textures',
+                                'static_visual': 'from_textures'}, 'shell_textures/textures/t.glb'),
+        }
+        for label, (selection, expected) in cases.items():
+            with self.subTest(selection=label), tempfile.TemporaryDirectory() as directory:
+                inputs = Path(directory) / 'inputs'
+                assets = inputs / 'assets/xbox_one_s'
+                def resource(name, version, upstream, filename):
+                    folder = assets / name / version
+                    folder.mkdir(parents=True)
+                    (folder / filename).write_bytes(b'fixture')
+                    (folder / 'version.json').write_text(json.dumps({
+                        'schema_version': 1, 'resource': name, 'version': version,
+                        'created': '2026-11-29', 'upstream': upstream}))
+                resource('source', 'upstream', {}, 'o.glb')
+                resource('shell_correction_data', 'data', {}, 'parameters.json')
+                resource('corrected_source', 'corrected', {'source': 'upstream', 'shell_correction_data': 'data'}, 'c.glb')
+                resource('shell_textures', 'textures', {'corrected_source': 'corrected', 'shell_correction_data': 'data'}, 't.glb')
+                resource('static_visual', 'from_source', {'source': 'upstream'}, 'inventory.json')
+                resource('static_visual', 'from_corrected', {'corrected_source': 'corrected'}, 'inventory.json')
+                resource('static_visual', 'from_textures', {'shell_textures': 'textures'}, 'inventory.json')
+                versions = {'source': 'upstream', 'shell_correction_data': 'data', **selection}
+                (assets / 'resource_versions.json').write_text(json.dumps({
+                    'schema_version': 1, 'resources': {name: {'version': value} for name, value in versions.items()}}))
+                with mock.patch.object(module, 'prepare_inputs', return_value=(Path(directory) / 'resources', inputs)), \
+                     mock.patch.object(builder, 'build'), \
+                     mock.patch.object(module, 'validate_asset_variant', return_value=({}, {'_validated_viewer_url': '/'})), \
+                     mock.patch.object(module, 'validate_vendor'), \
+                     mock.patch.object(module, 'gpu_environment', return_value={}), \
+                     mock.patch.object(module, 'CyclesBridge') as bridge:
+                    server = module.create_viewer_server(blender='blender', port=0)
+                server.server_close()
+                command = bridge.call_args.args[0]
+                self.assertEqual(command[:2], ['blender', '--background'])
+                self.assertTrue(command[2].endswith('render/Xbox_One_S_approved_cycles.blend'))
+                if expected is None:
+                    self.assertNotIn('--shell-source', command)
+                else:
+                    self.assertEqual(command[-3:], ['--', '--shell-source', str(assets / expected)])
+
     def test_overlay_review_video_supports_partial_reads_for_seeking(self):
         from xbox_gamepad_physics.web.server import create_overlay_server
         with tempfile.TemporaryDirectory() as directory:
