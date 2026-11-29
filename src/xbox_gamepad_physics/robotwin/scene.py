@@ -92,7 +92,7 @@ def create_scene(*, timestep=0.004, render=True, lighting=True):
     ``apply_review_rendering`` is a separate, explicitly global opt-in.
     """
     sapien = require_sapien()
-    with _external_forces_for_creation(sapien.physx) as enable:
+    with _external_forces_for_creation(getattr(sapien, "physx", None)) as enable:
         if render:
             engine = sapien.Engine()
             renderer = sapien.SapienRenderer()
