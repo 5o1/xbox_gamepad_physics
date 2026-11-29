@@ -85,7 +85,15 @@ def readback_usd(artifact, *, motion, physical, appearance, collision_sources):
     visuals=[p for p in stage.Traverse() if p.IsA(UsdGeom.Mesh) and '/Visual/' in str(p.GetPath())]
     shadow=[p for p in visuals if p.GetAttribute('primvars:doNotCastShadows').Get()]
     assert len(visuals)==sum(len(p.groups) for p in appearance.parts)==20
-    assert len(shadow)==4 and all('/BLEND_' in str(p.GetPath()) for p in shadow)
+    # Shadow exceptions are the meshes bound to constant-coverage (BLEND) materials,
+    # whatever the material is named; multi-material visuals rename the groups.
+    from pxr import UsdShade
+    blend={Tf.MakeValidIdentifier(m.name) for m in appearance.materials if m.alpha_mode=='BLEND'}
+    def bound_material(prim):
+        material,_=UsdShade.MaterialBindingAPI(prim).ComputeBoundMaterial()
+        return material.GetPrim().GetName() if material else None
+    assert len(shadow)==4 and all(bound_material(p) in blend for p in shadow)
+    assert {str(p.GetPath()) for p in shadow}=={str(p.GetPath()) for p in visuals if bound_material(p) in blend}
     return {'status':'passed','links':len(bodies),'joints':len(joints),'collision_shapes':len(colliders),
         'visual_shapes':len(visuals),'shadow_exceptions':list(map(lambda p:str(p.GetPath()),shadow)),
         'rtol':3e-6,'comparisons':comparisons}
