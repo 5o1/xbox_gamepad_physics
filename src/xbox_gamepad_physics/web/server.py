@@ -23,21 +23,44 @@ REFERENCE_INPUTS = "assets/xbox_one_s/render/*.png"
 SIDEBAR_REFERENCE_ROUTE = "/sidebar-reference.png"
 
 
-def sidebar_reference(asset_root: Path) -> Path:
-    """The record's current_reference image, else the historical approved one."""
+REFERENCE_VERSION_KEYS = ("corrected_source", "shell_textures", "static_visual")
+
+
+def sidebar_reference(asset_root: Path) -> Path | None:
+    """The owner-approved reference image for the selected asset versions, or None.
+
+    current_reference applies only when its asset_versions equal the resolved
+    selection; the historical reference applies to the upstream source.
+    """
+    from xbox_gamepad_physics.asset_versions import AssetVersions, selected_source
     record_path = asset_root / "approved_render.json"
     record = json.loads(record_path.read_text(encoding="utf-8")) if record_path.is_file() else {}
     current = record.get("current_reference")
-    if current is None:
-        relative = record.get("user_selected_reference", "render/" + REFERENCE_NAME)
-    elif isinstance(current, dict):
-        relative = current.get("file")
-    else:
+    if current is not None and not isinstance(current, dict):
         raise ValueError(f"{record_path}: current_reference must be an object")
+    versions = AssetVersions(asset_root)
+    resolved = {name: versions.resolve(name) for name in REFERENCE_VERSION_KEYS}
+    selection = {name: path.name if path is not None else "none" for name, path in resolved.items()}
+    if current is not None and current.get("asset_versions") == selection:
+        relative = current.get("file")
+    elif selected_source(asset_root) == versions.resolve("source"):
+        relative = record.get("user_selected_reference", "render/" + REFERENCE_NAME)
+    else:
+        return None
     if (not isinstance(relative, str) or not relative or "\\" in relative
             or Path(relative).is_absolute() or any(part in {"", ".", ".."} for part in Path(relative).parts)):
         raise ValueError(f"{record_path}: unsafe reference image path {relative!r}")
     return asset_root / relative
+
+
+def placeholder_image(*lines: str) -> bytes:
+    """A 600 x 340 SVG that keeps the image slot usable and states why."""
+    text = "".join(f'<text x="300" y="{170 + 36 * (index - (len(lines) - 1) / 2):.0f}" text-anchor="middle" '
+                   f'fill="#f5c97b" font-family="sans-serif" font-size="26">{line}</text>'
+                   for index, line in enumerate(lines))
+    return ('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="340" viewBox="0 0 600 340" '
+            f'role="img" aria-label="{" ".join(lines)}"><rect width="600" height="340" fill="#252b34"/>'
+            f'{text}</svg>').encode("utf-8")
 
 
 def validate_asset_variant(project, assets, variant_id, *, registry_path=None, generated_root=None, viewer_root=None):
@@ -225,14 +248,15 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_response(204)
             self.end_headers()
             return
-        if (urlsplit(self.path).path in ("/accepted-reference/" + REFERENCE_NAME, SIDEBAR_REFERENCE_ROUTE)
+        path = urlsplit(self.path).path
+        image = None
+        if path == SIDEBAR_REFERENCE_ROUTE and path not in self.roots:
+            image = placeholder_image("No owner-approved reference", "for this asset selection")
+        elif (path in ("/accepted-reference/" + REFERENCE_NAME, SIDEBAR_REFERENCE_ROUTE)
                 and not Path(self.translate_path(self.path)).is_file()):
             # Keep the image slot usable even when an optional reference input is absent.
-            image = ('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="340" '
-                     'viewBox="0 0 600 340" role="img" aria-label="Missing input resources">'
-                     '<rect width="600" height="340" fill="#252b34"/>'
-                     '<text x="300" y="170" text-anchor="middle" fill="#f5c97b" '
-                     'font-family="sans-serif" font-size="28">Missing input resources</text></svg>').encode("utf-8")
+            image = placeholder_image("Missing input resources")
+        if image is not None:
             self.send_response(200)
             self.send_header("Content-Type", "image/svg+xml; charset=utf-8")
             self.send_header("Content-Length", str(len(image)))
@@ -312,10 +336,12 @@ def create_viewer_server(*, resources=None, archive=None, offline=False, blender
         "/source/": source,
         "/source/xbox_one_s_controllergamepad_animated.glb": source_files[0],
         "/approved/": inputs / "assets/xbox_one_s",
-        "/accepted-reference/": inputs / "assets/xbox_one_s/render",
-        SIDEBAR_REFERENCE_ROUTE: sidebar_reference(inputs / "assets/xbox_one_s"), "/generated/": root,
+        "/accepted-reference/": inputs / "assets/xbox_one_s/render", "/generated/": root,
         "/vendor/": vendor, "/registry/": DATA_ROOT / "assets",
         "/evidence/": DATA_ROOT / "references"}
+    reference = sidebar_reference(asset_root)
+    if reference is not None:
+        roots[SIDEBAR_REFERENCE_ROUTE] = reference
     cycles = None
     error = "Cycles unavailable: provide --blender with a Blender 4.5 executable"
     if blender:

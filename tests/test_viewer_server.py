@@ -110,19 +110,44 @@ class ViewerServerTest(unittest.TestCase):
                 else:
                     self.assertEqual(command[-3:], ['--', '--shell-source', str(assets / expected)])
 
-    def test_sidebar_shows_current_reference_else_historical_else_placeholder(self):
+    def test_sidebar_reference_matches_the_resolved_asset_selection(self):
         from functools import partial
         from http.server import ThreadingHTTPServer
         from xbox_gamepad_physics.web.server import SIDEBAR_REFERENCE_ROUTE, sidebar_reference
         with tempfile.TemporaryDirectory() as directory:
             assets = Path(directory)
+            def resource(name, version, upstream):
+                folder = assets / name / version
+                folder.mkdir(parents=True)
+                (folder / 'version.json').write_text(json.dumps({
+                    'schema_version': 1, 'resource': name, 'version': version,
+                    'created': '2026-11-29', 'upstream': upstream}))
+            resource('source', 'upstream', {})
+            resource('shell_correction_data', 'data', {})
+            resource('corrected_source', 'corrected', {'source': 'upstream', 'shell_correction_data': 'data'})
+            resource('shell_textures', 'textures', {'corrected_source': 'corrected', 'shell_correction_data': 'data'})
+            resource('static_visual', 'from_source', {'source': 'upstream'})
+            resource('static_visual', 'from_corrected', {'corrected_source': 'corrected'})
+            resource('static_visual', 'from_textures', {'shell_textures': 'textures'})
+            resource('static_visual', 'from_textures_rerun', {'shell_textures': 'textures'})
             (assets / 'render').mkdir()
             (assets / 'render/historical.png').write_bytes(b'historical')
             (assets / 'render/current.png').write_bytes(b'current')
-            record = {'user_selected_reference': 'render/historical.png'}
-            def fetch():
+            record = {'user_selected_reference': 'render/historical.png',
+                      'current_reference': {'file': 'render/current.png', 'asset_versions': {
+                          'corrected_source': 'corrected', 'shell_textures': 'textures',
+                          'static_visual': 'from_textures'}}}
+            def select(corrected, textures, static):
+                (assets / 'resource_versions.json').write_text(json.dumps({'schema_version': 1, 'resources': {
+                    'source': {'version': 'upstream'}, 'shell_correction_data': {'version': 'data'},
+                    'corrected_source': {'version': corrected}, 'shell_textures': {'version': textures},
+                    'static_visual': {'version': static}}}))
                 (assets / 'approved_render.json').write_text(json.dumps(record))
-                roots = {'/': assets / 'ui', SIDEBAR_REFERENCE_ROUTE: sidebar_reference(assets)}
+            def fetch():
+                roots = {'/': assets / 'ui'}
+                reference = sidebar_reference(assets)
+                if reference is not None:
+                    roots[SIDEBAR_REFERENCE_ROUTE] = reference
                 server = ThreadingHTTPServer(('127.0.0.1', 0), partial(Handler, roots=roots))
                 thread = threading.Thread(target=server.serve_forever, daemon=True)
                 thread.start()
@@ -134,19 +159,36 @@ class ViewerServerTest(unittest.TestCase):
                     server.shutdown()
                     server.server_close()
                     thread.join()
-            self.assertEqual(fetch()[1], b'historical')
-            record['current_reference'] = {'file': 'render/current.png'}
+            # 1. The recorded versions equal the resolved selection: current_reference.
+            select('corrected', 'textures', 'from_textures')
             self.assertEqual(fetch()[1], b'current')
+            # 2. Upstream source selected: the historical reference.
+            select('none', 'none', 'from_source')
+            self.assertEqual(fetch()[1], b'historical')
+            # 3. Any other selection: a placeholder that says no reference exists.
+            for selection in (('corrected', 'textures', 'from_textures_rerun'),
+                              ('corrected', 'none', 'from_corrected')):
+                with self.subTest(selection=selection):
+                    select(*selection)
+                    kind, body = fetch()
+                    self.assertTrue(kind.startswith('image/svg+xml'))
+                    self.assertIn(b'No owner-approved reference', body)
+            # A selected reference whose file is absent keeps the missing-input placeholder.
+            select('corrected', 'textures', 'from_textures')
             (assets / 'render/current.png').unlink()
             kind, body = fetch()
             self.assertTrue(kind.startswith('image/svg+xml'))
             self.assertIn(b'Missing input resources', body)
-            for unsafe in ({'file': '../outside.png'}, {'file': '/tmp/outside.png'}, 'render/current.png'):
-                with self.subTest(current_reference=unsafe):
-                    record['current_reference'] = unsafe
-                    (assets / 'approved_render.json').write_text(json.dumps(record))
+            for unsafe in ('../outside.png', '/tmp/outside.png'):
+                with self.subTest(file=unsafe):
+                    record['current_reference']['file'] = unsafe
+                    select('corrected', 'textures', 'from_textures')
                     with self.assertRaises(ValueError):
                         sidebar_reference(assets)
+            record['current_reference'] = 'render/current.png'
+            select('corrected', 'textures', 'from_textures')
+            with self.assertRaises(ValueError):
+                sidebar_reference(assets)
 
     def test_page_reference_image_uses_the_sidebar_route(self):
         from xbox_gamepad_physics.web.server import SIDEBAR_REFERENCE_ROUTE, UI_ROOT
