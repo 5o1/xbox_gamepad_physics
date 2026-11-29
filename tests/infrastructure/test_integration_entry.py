@@ -237,6 +237,11 @@ class EntryPointTest(unittest.TestCase):
         unbound = FakeScenePhysx(tgs=True, bound=False)
         self.assertEqual(self._create_with_fake_physx(unbound), [None])
         self.assertEqual(unbound.calls, [])
+        # A sapien module without a physx submodule (as in render-only fakes) is unbound too.
+        sapien = mock.MagicMock(spec=["Scene", "Engine", "SapienRenderer", "SceneConfig"])
+        with mock.patch.object(public_scene, "require_sapien", return_value=sapien):
+            public_scene.create_scene(render=False, lighting=False)
+        sapien.Scene.assert_called_once_with()
 
     def test_guide_documents_external_forces_option(self):
         for token in ("enable_external_forces_every_iteration=True", "recommended_scene_config",
