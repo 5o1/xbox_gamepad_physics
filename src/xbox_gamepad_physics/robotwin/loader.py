@@ -43,6 +43,7 @@ from .errors import (
     SceneCompatibilityError,
 )
 from .physical import joint_friction_params, require_native_cone_engine, viscous_mapping, solver_iteration_points, select_solver_iterations
+from .scene_flags import read_scene_flags, warn_if_external_forces_off
 
 
 _BACKEND = "robotwin"
@@ -446,6 +447,39 @@ def _load_sdf(loader, description, physx):
         physx.set_sdf_config(previous)
 
 
+def _installed_sapien_version() -> str | None:
+    try:
+        return metadata.version("sapien")
+    except metadata.PackageNotFoundError:
+        return None
+
+
+def recommended_scene_config(timestep_s: float, profile: str = "full_controls") -> dict[str, Any]:
+    """Return, never apply, the scene settings validated for this gamepad.
+
+    ``enable_tgs`` and ``enable_external_forces_every_iteration`` are
+    ``sapien.physx.set_scene_config`` options; set them before the PhysX
+    system (scene) is created, because PhysX fixes the second at creation and
+    it requires TGS. ``timestep_s`` is echoed for ``scene.set_timestep``.
+    ``solver_iterations`` (position, velocity) and ``solver_policy_source`` are
+    what ``load_into_scene`` selects for this timestep from the resource policy;
+    they are informational, because loading applies them to the gamepad.
+    Evidence: docs/reports/2026-11-19-snap-prototype/README.md (protocol v3).
+    """
+
+    if timestep_s is None:
+        raise ValueError("timestep_s is required (seconds)")
+    description = _validated_description(profile)
+    selection = select_solver_iterations(description.backend_options or {}, timestep_s)
+    return {
+        "enable_tgs": True,
+        "enable_external_forces_every_iteration": True,
+        "timestep_s": timestep_s,
+        "solver_iterations": selection.iterations,
+        "solver_policy_source": selection.source,
+    }
+
+
 def load_into_scene(
     scene: Any,
     pose: Any,
@@ -472,6 +506,13 @@ def load_into_scene(
     ``solver_iterations=(position, velocity)`` explicitly overrides the resource
     policy. The caller must reselect/configure iterations if it later changes
     the scene timestep; see ``handle.solver_policy`` for the load-time record.
+
+    The scene should be created with the SAPIEN a4 option
+    ``enable_external_forces_every_iteration=True`` (see
+    ``recommended_scene_config``). Loading reads it back once from
+    ``scene.physx_system`` into ``handle.scene_flags`` and emits a
+    ``SceneFlagWarning`` when it is False or cannot be read back. It never
+    blocks loading and never changes the scene.
     """
 
     if collision not in ("coacd", "sdf"):
@@ -492,6 +533,8 @@ def load_into_scene(
             raise SceneCompatibilityError(str(error)) from error
     physx = _sdf_physx() if collision == "sdf" else None
     resolved_scene = _resolve_scene(scene)
+    scene_flags = read_scene_flags(resolved_scene, _installed_sapien_version())
+    warn_if_external_forces_off(scene_flags, stacklevel=2)
     try:
         selected_solver = select_solver_iterations(description.backend_options or {},
                                                    getattr(resolved_scene, "timestep", None), solver_iterations)
@@ -555,6 +598,7 @@ def load_into_scene(
             wrapper.configuration_id = configured["configuration_id"]
     wrapper.profile = profile
     wrapper._solver_policy = selected_solver
+    wrapper._scene_flags = scene_flags
     wrapper._passive_targets = {item.name: item.target for item in description.joint_dynamics}
     options = description.backend_options or {}
     from .mappings import apply_preload, attach_shaft_limits

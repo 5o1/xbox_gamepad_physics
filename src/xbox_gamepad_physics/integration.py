@@ -14,6 +14,9 @@ GUIDE = """Xbox One S integration guide
    gamepad = load_into_scene(scene, pose=[0, 0, 0.8, 1, 0, 0, 0], fixed_root=True)
    print(gamepad.gamepad_state().channel('left_x'))
    For a new standalone scene use the public robotwin.create_scene().
+   Create your own scene with the SAPIEN a4 option enable_external_forces_every_iteration=True
+   (sapien.physx.set_scene_config before creating it; see robotwin.recommended_scene_config()).
+   load_into_scene warns (SceneFlagWarning) when the option is off or cannot be read back.
    Do not import internal examples modules. Export runnable examples with:
      xbox-gamepad-physics example export ./gamepad_example
 
@@ -175,5 +178,5 @@ Use CPU PhysX; GPU rendering is supported. CPU load_into_scene adds persistent
 cap applies only to the spring drive. Later set_qf overwrites remove preload;
 compose caller loads with the existing qf. native_d6_cone full-controls defaults
 require the approved sapien==3.0.3+concon.physx5.6.1.a3 port; the validated a2
-build is also supported. Stock/a1 do not enable the required swing limits.
+and a4 builds are also supported. Stock/a1 do not enable the required swing limits.
 """

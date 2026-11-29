@@ -322,3 +322,48 @@ python3 -m tests.acceptance.robotwin.timestep_suite \
 输出目录需为新目录。指定节点运行时用 `taskset -c 8`，只用 CPU、无 renderer。入口通过公共资源解析和默认加载器运行，不传求解器 override；每个病例归档实际步长、选中策略和原生迭代读回，`summary.json` 列出完整通过集合、T4 原通过项退化及 `accepted`，不满足预期时返回非零退出码。
 
 4 ms 冻结协议 JSON 保持原样；1 ms 在内存中按相同物理时长换算：圆锥共 2000 步、加载 1000 步；T3v2 各阶段 1000/500/1000/500/500；T4 稳态窗口 500 样本，阻塞窗口 100 个间隔，40 s 预算 40000 步，返中计时使用实际协议步长。T1/T2 原有秒时钟同步取 1 ms。球体半径仍 4 mm、质量 50 g，力学参数和评分阈值不变。换算表见 `tests/acceptance/robotwin/timestep_protocol.py`。
+
+## 场景选项：每迭代施加外力（SAPIEN a4，2026-11-29）
+
+负责人 2026-11-22 采用的生产配置：SAPIEN 场景选项 `enable_external_forces_every_iteration=True`；迭代数策略不变（1 ms 10/1，4 ms 64/16），不提高迭代数，CFM 保持默认。
+
+**原因。** PhysX TGS 默认把外力和关节力（`set_qf`、`add_force` 等）在每一步开头作为一次冲量施加，不分摊到各个位置迭代，弹簧力平衡因此偏离。弹片按键研究中，在项目迭代策略下静平衡误差最高达行程的 76.7%；A 键在 1 ms 下从 12.8% 行程降到开启后的 6e-6 %。开启该选项后，协议 v3 的单点力 184/184、关节体指尖 32/32 全部通过；整手柄冻结套件 1 ms 与 4 ms 都是 59/60，没有新失败，唯一失败是历史已知的 Pair。证据见[弹片原型报告](reports/2026-11-19-snap-prototype/README.md)的"根因与阶梯表"RC1、"协议 v3"和"负责人对 v3 的决定"。
+
+**要求。**
+- 需要 SAPIEN `3.0.3+concon.physx5.6.1.a4`。a4 等于 a3 加上这个场景选项的绑定和读回：默认值为 False，与上游一致；PhysX 补丁与 a3 逐字节相同；不包含 CFM 绑定。构建配方见 `experiments/robotwin/sapien_a4/README.md`。a4 wheel 目前没有发布，发布由负责人决定。
+- PhysX 只在创建场景时读取这个选项，场景创建后不能再改。它要求 TGS：`enable_tgs=False` 时同时打开该选项，会在创建 PhysX 系统之前抛出 `ValueError`。
+- 由创建场景的一方打开（RoboTwin fork、采集台各自在场景配置中打开，属于其他仓库）。本包的 `robotwin.create_scene` 也是创建场景的一方：在 a4 且全局配置为 TGS 时，只在这一次创建期间打开该选项，创建后（包括出错时）恢复原来的全局 PhysX 场景配置；其他版本和 PGS 配置不变。`load_into_scene` 不修改全局配置和场景。
+
+```python
+import sapien
+from xbox_gamepad_physics.robotwin import load_into_scene, recommended_scene_config
+
+config = recommended_scene_config(0.001)   # 只返回值，不应用
+# {'enable_tgs': True, 'enable_external_forces_every_iteration': True,
+#  'timestep_s': 0.001, 'solver_iterations': (10, 1), 'solver_policy_source': 'timestep_policy'}
+sapien.physx.set_scene_config(              # 全局设置，影响之后创建的所有场景
+    enable_tgs=config["enable_tgs"],
+    enable_external_forces_every_iteration=config["enable_external_forces_every_iteration"],
+)
+scene = sapien.Scene()                      # 选项在这里固定
+scene.set_timestep(config["timestep_s"])
+pad = load_into_scene(scene, pose, fixed_root=True)
+print(pad.scene_flags)
+# SceneFlags(enable_external_forces_every_iteration=True, source='physx_scene_readback',
+#            sapien_version='3.0.3+concon.physx5.6.1.a4')
+```
+
+`recommended_scene_config(timestep_s)` 中的 `solver_iterations` 只是说明：它是加载器按资源中的步长策略为这个步长选择的迭代数，加载时自动应用到手柄上。
+
+**加载器的行为。** `load_into_scene` 在加载前从 `scene.physx_system` 读回一次这个选项，结果存入只读的 `pad.scene_flags`：
+- 读回为 True：不提示。
+- 读回为 False：发出 `SceneFlagWarning`（`RuntimeWarning` 的子类），写明后果和打开方法。
+- 安装的 SAPIEN 没有读回接口（a3 或上游 3.0.3）：同样发出 `SceneFlagWarning`，说明无法确认；`scene_flags.enable_external_forces_every_iteration` 为 None，`source="unavailable"`。
+
+三种情况都继续加载，不修改场景。调用方可以按类别过滤这条警告。手柄的原生圆锥版本检查接受 a2、a3 和 a4。
+
+**其他后端。**
+- Isaac Lab：设置 `PhysxCfg.enable_external_forces_every_iteration=True`。Isaac Lab 2.3.2 中它默认为 False，3.0 起默认为 True。本包的 Isaac preview 目前不检查这个设置。
+- MuJoCo：不适用。MuJoCo 的按键限位问题是另一个根因（RC3），见弹片原型报告。
+
+**已知风险和未验证范围。** [PhysX #607](https://github.com/NVIDIA-Omniverse/PhysX/issues/607)报告，开启该选项并施加关节力时，入射关节力读数可能出错；本包不使用这个读数。a4 只在 CPU PhysX 上验证过（默认值、读回、PGS 拒绝、RC1 单自由度平衡）；GPU PhysX 下的行为未验证。

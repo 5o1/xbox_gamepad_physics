@@ -192,6 +192,51 @@ Call `set_root_fixed(bool)` only between completed physics steps; it supports
 CPU PhysX, including GPU rendering, and rejects GPU/batched PhysX. Full
 integration details are in [RoboTwin backend documentation](docs/robotwin_backend.md).
 
+### Scene option: external forces every iteration
+
+Create the SAPIEN scene with `enable_external_forces_every_iteration=True`
+(production configuration since 2026-11-22; iteration policy unchanged).
+Without it, PhysX TGS applies joint and external forces (`set_qf`, `add_force`)
+as one impulse at the start of each step instead of spreading them over the
+position iterations. In the snap-button study this biased static button
+equilibria by up to 76.7% of travel at the project iteration policy; with the
+option, the registered protocol v3 passed every case. Evidence:
+[snap-prototype report](docs/reports/2026-11-19-snap-prototype/README.md)
+(RC1, protocol v3).
+
+- The option needs SAPIEN `3.0.3+concon.physx5.6.1.a4` (a3 plus this option's
+  binding and readback; default False, as upstream). The a4 wheel is not
+  published yet.
+- PhysX reads it only when the scene is created, and it requires TGS. Whoever
+  creates the scene enables it. `robotwin.create_scene` does so for the scenes it
+  creates (on a4 with TGS): it sets the option only for that creation and then
+  restores the previous global PhysX scene config. `load_into_scene` never changes
+  global settings or your scene.
+- `load_into_scene` reads the created scene back into `pad.scene_flags` and
+  emits `SceneFlagWarning` (a `RuntimeWarning`) when the option is False or the
+  installed SAPIEN has no readback (a3, upstream 3.0.3). Loading always continues.
+- `recommended_scene_config(timestep_s)` returns the validated values
+  (`enable_tgs`, `enable_external_forces_every_iteration`, and the iterations the
+  loader selects for that timestep) without applying them.
+- Isaac Lab: set `PhysxCfg.enable_external_forces_every_iteration=True`.
+
+```python
+import sapien
+from xbox_gamepad_physics.robotwin import load_into_scene, recommended_scene_config
+
+config = recommended_scene_config(0.001)
+sapien.physx.set_scene_config(  # global: affects scenes created afterwards
+    enable_tgs=config["enable_tgs"],
+    enable_external_forces_every_iteration=config["enable_external_forces_every_iteration"],
+)
+scene = sapien.Scene()
+scene.set_timestep(config["timestep_s"])
+pad = load_into_scene(scene, pose=[0, 0, 0.8, 1, 0, 0, 0], fixed_root=True)
+assert pad.scene_flags.enable_external_forces_every_iteration is True
+```
+
+Details: [scene option section](docs/robotwin_backend.md#场景选项每迭代施加外力sapien-a42026-11-29).
+
 ## Integration checklist
 
 1. Use Linux x86_64 with compatible graphics, Python 3.10 and the supplied SAPIEN build

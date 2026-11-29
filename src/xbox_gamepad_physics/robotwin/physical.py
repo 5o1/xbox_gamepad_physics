@@ -9,12 +9,14 @@ from ..backends.common.model import Parameter
 # Distribution dependency, not an asset readiness flag. a1 exports the same
 # setter name but does not enable the native swing motions.
 NATIVE_D6_SAPIEN_VERSION = "3.0.3+concon.physx5.6.1.a3"
-NATIVE_D6_COMPATIBLE_VERSIONS = ("3.0.3+concon.physx5.6.1.a2", NATIVE_D6_SAPIEN_VERSION)
+# a4 = a3 sources plus only the scene-creation external-force option binding.
+NATIVE_D6_COMPATIBLE_VERSIONS = ("3.0.3+concon.physx5.6.1.a2", NATIVE_D6_SAPIEN_VERSION,
+                                 "3.0.3+concon.physx5.6.1.a4")
 
 
 def require_native_cone_engine(policy, installed):
     if policy.get("mechanism") == "native_d6_cone" and installed not in NATIVE_D6_COMPATIBLE_VERSIONS:
-        raise ValueError(f"native_d6_cone requires sapien=={NATIVE_D6_SAPIEN_VERSION} (validated a2 also supported) with the swing-motion fix; installed {installed}. a1/stock set_limit_cone is incompatible.")
+        raise ValueError(f"native_d6_cone requires sapien=={NATIVE_D6_SAPIEN_VERSION} (validated a2 and a4 also supported) with the swing-motion fix; installed {installed}. a1/stock set_limit_cone is incompatible.")
 
 
 def viscous_mapping(options):
