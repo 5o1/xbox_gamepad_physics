@@ -41,6 +41,12 @@ v2 已落地：`GamepadSignalController` 对每个数字键（含 D-pad 每个�
 | dpad_* | ABS_HAT0X = 右−左，ABS_HAT0Y = 下−上 | −1…1 |
 
 所有轴 fuzz = flat = resolution = 0，不在设备层加死区或平滑。Pair 不上报。
+
+Guide 的交付：设备始终把 guide 作为 BTN_MODE 发送，与其他按键相同，不改成键盘键。
+各消费者能否看到它（SDL、Steam、Proton 等可能被系统或 Steam 接管）在实测后逐个记录。
+负责人 2026-11-29 选择这一方案（调研列出的选项 (a)），原话：“2. a”。
+Windows 上公开的 XInputGetState 和 Windows.Gaming.Input 标准 gamepad 都没有 Guide 通道；
+Windows 后端尚未实现，届时另议。
 Y 方向：规范通道沿用 SDL 语义（Y 向下为正），与 evdev 一致，直接透传；
 控制器的机械符号是否与该约定一致，属于尚未验证的独立问题（调研 H-C1）。
 
