@@ -49,6 +49,7 @@ class Button:
     com: tuple
     inertia_com: tuple
     inertia_evidence: str
+    curve: tuple | None = None  # v4: (u_p, u_v, u_r, u_a, f_v, f_rel, f0); None = v1-v3 placeholder
 
 
 def _rpy_rotation(rpy):
@@ -77,6 +78,15 @@ def button(name, urdf_path=None):
     axis /= np.linalg.norm(axis)
     inertia = mass if d['type'] == 'prismatic' else float(axis @ I @ axis + mass * (com@com - (axis@com)**2))
     T = d['T']
+    if _V4 is not None and name in _V4:
+        c = _V4[name]
+        curve = tuple(float(c[k]) for k in ('u_p', 'u_v', 'u_r', 'u_a', 'f_v', 'f_rel', 'f0'))
+        u_p, u_v, u_r, u_a = curve[:4]
+        return Button(name, joint, d['type'], T, inertia, d['damping'], float(c['Fp']),
+                      .01 if name == 'Dpad_up' else None, u_p*T, u_v*T, u_r*T, u_a*T, (u_p+u_v)/2*T,
+                      mass, tuple(com), tuple(map(tuple, I)),
+                      'built robotwin/full_controls/mobility.urdf: child COM tensor rotated into link frame; I_axis = a^T I_COM a + m*(|r|^2-(a.r)^2); revolute up reverses axis, invariant inertia',
+                      curve)
     return Button(name, joint, d['type'], T, inertia, d['damping'], d['Fp'],
                   .01 if name == 'Dpad_up' else None, .45*T, .65*T, .30*T, .15*T, .55*T,
                   mass, tuple(com), tuple(map(tuple, I)),
@@ -84,6 +94,9 @@ def button(name, urdf_path=None):
 
 
 def branch_linear(btn, z):
+    if btn.curve is not None:
+        law = v4_law(btn)
+        return (law.k_released, law.target_released) if z == 0 else (law.k_pressed, law.target_pressed)
     if z == 0:
         k = btn.Fp*.70/(.45*btn.T)
         return k, -.30*btn.Fp/k
@@ -105,6 +118,8 @@ def branch_potential(btn, z, q):
     return _value(np.where(np.asarray(z) == 0, .5*k0*(np.asarray(q)-s0)**2, .5*k1*(np.asarray(q)-s1)**2))
 
 def ref_force(btn, m, q):
+    if btn.curve is not None:
+        return _v4_ref_force(btn, m, q)
     u = np.asarray(q)/btn.T
     unload = np.asarray(m) == 'unload'
     a = np.where(unload, .15, .45)
@@ -116,6 +131,8 @@ def ref_force(btn, m, q):
 
 def ref_potential(btn, m, q):
     """Analytic antiderivative, continuous at both joins, U(0)=0."""
+    if btn.curve is not None:
+        return _v4_ref_potential(btn, m, q)
     u = np.asarray(q)/btn.T
     unload = np.asarray(m) == 'unload'
     a = np.where(unload, .15, .45)
@@ -132,7 +149,16 @@ def ref_potential(btn, m, q):
 class Relay:
     def __init__(self, btn, z0=0):
         self.btn, self.z = btn, z0
+        if btn.curve is not None:
+            from xbox_gamepad_physics.robotwin import snap
+            self._snap, self._law = snap, v4_law(btn)
+            self._state, self._side = (snap.ARMED if z0 else snap.RELEASED), 1
     def update(self, q):
+        if self.btn.curve is not None:
+            # The production relay rule (src/xbox_gamepad_physics/robotwin/snap.py).
+            self._state, self._side = self._snap.advance(self._law, self._state, self._side, q)
+            self.z = int(self._snap.pressed_branch(self._state))
+            return self.z
         if self.z == 0 and q >= self.btn.q_p:
             self.z = 1
         elif self.z == 1 and q <= self.btn.q_r:
@@ -258,3 +284,70 @@ def dpad_probe_pose(s, radius_m, lever_m=.01, *, axis=(-1., 0., 0.),
                 + np.sin(angle)*cross)
     center = p + np.einsum('...ij,j->...i', rotation, r + radius_m*normal)
     return center, rotation
+
+
+# --- Protocol v4 (owner 2026-11-29): per-family curves, production armed relay -------------
+_V4 = None
+
+
+def activate_v4(curves):
+    """curves: button name -> dict(u_p, u_v, u_r, u_a, f_v, f_rel, f0, Fp). None restores v1-v3."""
+    global _V4
+    _V4 = None if curves is None else {name: dict(values) for name, values in curves.items()}
+    v4_law.cache_clear()
+
+
+def release_fraction(btn):
+    return .35 if btn.curve is None else btn.curve[5]
+
+
+from functools import lru_cache  # noqa: E402
+
+
+@lru_cache(maxsize=None)
+def v4_law(btn):
+    """The production SnapLaw for a v4 fixture button (one-sided travel [0, T])."""
+    from types import SimpleNamespace
+    from xbox_gamepad_physics.robotwin import snap
+    u_p, u_v, u_r, u_a, f_v, f_rel, f0 = btn.curve
+    par = lambda value: {'value': value}
+    record = {'families': {'v4': {'joints': [btn.joint], 'u_p_peak': par(u_p), 'u_v_valley': par(u_v),
+                                  'u_r_release': par(u_r), 'u_a_unload_rejoin': par(u_a), 'f_valley': par(f_v),
+                                  'f_release': par(f_rel), 'f_preload': par(f0)}},
+              'peak_force': {btn.joint: par(btn.Fp)}}
+    production = {btn.joint: SimpleNamespace(stiffness=0.0, damping=btn.damping, force_limit=1e6)}
+    return snap.snap_laws(record, {btn.joint: (0.0, btn.T)}, production)[0]
+
+
+def _v4_segments(btn, m):
+    u_p, u_v, u_r, u_a, f_v, f_rel, f0 = btn.curve
+    s_l = (f_v - f_rel)/(u_v - u_r)
+    H = lambda x: f0 + (1 - f0)*x/u_p
+    L = lambda x: f_v + s_l*(x - u_v)
+    unload = np.asarray(m) == 'unload'
+    a = np.where(unload, u_a, u_p)
+    b = np.where(unload, u_r, u_v)
+    # load: 1 -> f_v by base + amp cos; unload: f_H(u_a) -> f_rel by base + amp (1 + cos)
+    base = np.where(unload, f_rel, (1 + f_v)/2)
+    amp = np.where(unload, (H(u_a) - f_rel)/2, (1 - f_v)/2)
+    return H, L, s_l, unload, a, b, base, amp, (f0, u_p, f_v, u_v)
+
+
+def _v4_ref_force(btn, m, q):
+    u = np.asarray(q)/btn.T
+    H, L, s_l, unload, a, b, base, amp, _ = _v4_segments(btn, m)
+    s = (u - a)/(b - a)
+    mid = np.where(unload, base + amp*(1 + np.cos(np.pi*s)), base + amp*np.cos(np.pi*s))
+    return _value(btn.Fp*np.where(u <= a, H(u), np.where(u >= b, L(u), mid)))
+
+
+def _v4_ref_potential(btn, m, q):
+    """Analytic antiderivative of _v4_ref_force, continuous at both joins, U(0)=0."""
+    u = np.asarray(q)/btn.T
+    H, L, s_l, unload, a, b, base, amp, (f0, u_p, f_v, u_v) = _v4_segments(btn, m)
+    level = np.where(unload, base + amp, base)
+    UH = lambda x: f0*x + (1 - f0)/u_p*x*x/2
+    UL = lambda x: (f_v - s_l*u_v)*x + s_l*x*x/2
+    mid = UH(a) + level*(u - a) + amp*(b - a)/np.pi*np.sin(np.pi*(u - a)/(b - a))
+    end = UH(a) + level*(b - a)
+    return _value(btn.Fp*btn.T*np.where(u <= a, UH(u), np.where(u >= b, end + UL(u) - UL(b), mid)))

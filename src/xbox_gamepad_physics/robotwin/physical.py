@@ -10,13 +10,14 @@ from ..backends.common.model import Parameter
 # setter name but does not enable the native swing motions.
 # a4 = a3 sources plus only the scene-creation external-force option binding.
 NATIVE_D6_SAPIEN_VERSION = "3.0.3+concon.physx5.6.1.a4"
+# a5 = a4 plus only the default-inert pre-step callback hook and step counter.
 NATIVE_D6_COMPATIBLE_VERSIONS = ("3.0.3+concon.physx5.6.1.a2", "3.0.3+concon.physx5.6.1.a3",
-                                 NATIVE_D6_SAPIEN_VERSION)
+                                 NATIVE_D6_SAPIEN_VERSION, "3.0.3+concon.physx5.6.1.a5")
 
 
 def require_native_cone_engine(policy, installed):
     if policy.get("mechanism") == "native_d6_cone" and installed not in NATIVE_D6_COMPATIBLE_VERSIONS:
-        raise ValueError(f"native_d6_cone requires sapien=={NATIVE_D6_SAPIEN_VERSION} (validated a2 and a3 also supported) with the swing-motion fix; installed {installed}. a1/stock set_limit_cone is incompatible.")
+        raise ValueError(f"native_d6_cone requires sapien=={NATIVE_D6_SAPIEN_VERSION} (validated a2, a3 and a5 also supported) with the swing-motion fix; installed {installed}. a1/stock set_limit_cone is incompatible.")
 
 
 def viscous_mapping(options):

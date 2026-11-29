@@ -117,6 +117,32 @@ def compare(args):
     return 0 if result["passed"] else 1
 
 
+def compare_builds(args):
+    """Two builds that both bind the option: every trace must be bitwise equal."""
+    import numpy as np
+
+    reference = json.loads((args.reference / "summary.json").read_text())
+    candidate = json.loads((args.candidate / "summary.json").read_text())
+    traces = {}
+    for case in ("flag_off", "flag_on"):
+        for name in ("q", "v", "P_meas"):
+            x = np.load(args.reference / f"{case}.npz")[name]
+            y = np.load(args.candidate / f"{case}.npz")[name]
+            traces[f"{case}.{name}"] = bool(x.shape == y.shape and np.array_equal(x, y))
+    cases = lambda s: {row["case"]: row for row in s["cases"]}
+    r, c = cases(reference), cases(candidate)
+    gates = dict(
+        same_urdf=reference["urdf_sha256"] == candidate["urdf_sha256"],
+        both_bind_the_option=reference["has_option_binding"] and candidate["has_option_binding"],
+        readbacks_match=all(r[k]["scene_flag_readback"] == c[k]["scene_flag_readback"] for k in ("flag_off", "flag_on")),
+        all_traces_bitwise_equal=all(traces.values()),
+    )
+    result = dict(reference=reference, candidate=candidate, traces=traces, gates=gates, passed=all(gates.values()))
+    args.output.write_text(json.dumps(result, indent=2) + "\n")
+    print(json.dumps(dict(gates=gates, traces=traces), indent=2))
+    return 0 if result["passed"] else 1
+
+
 def main():
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="command", required=True)
@@ -127,7 +153,13 @@ def main():
     two.add_argument("--a3", type=Path, required=True)
     two.add_argument("--a4", type=Path, required=True)
     two.add_argument("--output", type=Path, required=True)
+    three = sub.add_parser("compare-builds", help="a4 vs a5 and later: both bind the option")
+    three.add_argument("--reference", type=Path, required=True)
+    three.add_argument("--candidate", type=Path, required=True)
+    three.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.command == "compare-builds":
+        return compare_builds(args)
     if args.command == "run":
         run(args)
         return 0

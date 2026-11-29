@@ -1,0 +1,101 @@
+"""Snap relay on the built pad (SAPIEN a5): A and D-pad up contact-flip regression.
+
+CPU PhysX, 1 ms, option on, no renderer. A quasi-static joint-force ramp 0 -> 2 Fp -> 0
+(0.001 Fp per step) on each control must give the relay sequence released -> pressing ->
+pressed -> releasing -> released, exactly two contact flips, and transitions at the loads
+of the snap law: pressing when the load reaches the peak (1.0 Fp at u_p), releasing when it
+falls to f_release (0.35 Fp). The tolerance (0.05 Fp = 50 ramp steps) covers the dynamic lag.
+"""
+from importlib import metadata
+from pathlib import Path
+import sys
+import unittest
+import warnings
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
+
+A5_VERSION = "3.0.3+concon.physx5.6.1.a5"
+try:
+    INSTALLED = metadata.version("sapien")
+except metadata.PackageNotFoundError:
+    INSTALLED = None
+
+SEQUENCE = ["released", "pressing", "pressed", "releasing", "released"]
+RAMP = 2000  # steps from 0 to 2 Fp and back
+TOLERANCE_FP = 0.05
+
+
+@unittest.skipUnless(INSTALLED == A5_VERSION, "requires the SAPIEN a5 wheel")
+class PadSnapFlipTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from xbox_gamepad_physics.errors import ResourceNotFoundError
+        from xbox_gamepad_physics.resources import resource_path
+        try:
+            resource_path("robotwin", "full_controls", "mobility.urdf", prepare=False)
+        except ResourceNotFoundError as error:
+            raise unittest.SkipTest(f"built full_controls resources are unavailable: {error}")
+        import numpy as np
+        import sapien
+        from xbox_gamepad_physics.robotwin import load_into_scene
+        cls.np = np
+        sapien.physx.set_scene_config(enable_tgs=True, enable_external_forces_every_iteration=True)
+        try:
+            scene = sapien.Scene([sapien.physx.PhysxCpuSystem()])
+        finally:
+            sapien.physx.set_scene_config()
+        scene.set_timestep(0.001)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            cls.pad = load_into_scene(scene, sapien.Pose([0, 0, 0.1]), True, attach_visual=False)
+        cls.scene = scene
+        from xbox_gamepad_physics.robotwin.snap import packaged_snap_record
+        cls.record = packaged_snap_record()
+
+    def _ramp(self, joint, channel, sign, peak_key):
+        np, pad, art = self.np, self.pad, self.pad.articulation
+        fp = float(self.record["peak_force"][peak_key]["value"])
+        index = pad._binding(joint).qpos_offset
+        base = np.asarray(art.get_qf(), dtype=np.float32).copy()
+        states, contacts, levels, travel = [], [], [], []
+        for i in range(2 * RAMP):
+            level = 2.0 * (i / RAMP if i < RAMP else (2 * RAMP - i) / RAMP)
+            qf = base.copy()
+            qf[index] += sign * level * fp
+            art.set_qf(qf)
+            self.scene.step()
+            states.append(pad.snap_states()[joint])
+            contacts.append(pad.gamepad_state().channel(channel))
+            levels.append(level)
+            travel.append(pad.travel()[channel])
+        art.set_qf(base)
+        for _ in range(200):
+            self.scene.step()
+        changes = [i for i in range(len(states)) if i == 0 or states[i] != states[i - 1]]
+        return states, changes, contacts, levels, travel
+
+    def _check(self, joint, channel, sign, peak_key, family):
+        states, changes, contacts, levels, travel = self._ramp(joint, channel, sign, peak_key)
+        self.assertEqual([states[i] for i in changes], SEQUENCE)
+        flips = sum(1 for a, b in zip(contacts, contacts[1:]) if a != b)
+        self.assertEqual(flips, 2)
+        self.assertEqual(contacts[-1], 0.0)
+        self.assertGreaterEqual(max(travel), 0.99)
+        f_release = float(self.record["families"][family]["f_release"]["value"])
+        self.assertAlmostEqual(levels[changes[1]], 1.0, delta=TOLERANCE_FP)       # pressing at the peak
+        self.assertAlmostEqual(levels[changes[3]], f_release, delta=TOLERANCE_FP)  # releasing at f_release
+        # The contact closes while the key is pressed and opens only after the release began.
+        on = next(i for i in range(1, len(contacts)) if contacts[i] != contacts[i - 1])
+        off = next(i for i in range(on + 1, len(contacts)) if contacts[i] != contacts[i - 1])
+        self.assertIn(states[on], ("pressing", "pressed"))
+        self.assertGreaterEqual(off, changes[3])
+
+    def test_a_button(self):
+        self._check("a_press", "south", 1.0, "a_press", "rubber_dome_v1")
+
+    def test_dpad_up(self):
+        self._check("dpad_vertical", "dpad_up", -1.0, "dpad_vertical", "dpad_metal_dome_v1")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

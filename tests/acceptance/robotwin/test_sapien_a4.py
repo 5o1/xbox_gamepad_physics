@@ -14,13 +14,15 @@ import warnings
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
 
 A4_VERSION = "3.0.3+concon.physx5.6.1.a4"
+A5_VERSION = "3.0.3+concon.physx5.6.1.a5"
+OPTION_VERSIONS = (A4_VERSION, A5_VERSION)
 try:
     INSTALLED = metadata.version("sapien")
 except metadata.PackageNotFoundError:
     INSTALLED = None
 
 
-@unittest.skipUnless(INSTALLED == A4_VERSION, "requires the SAPIEN a4 wheel")
+@unittest.skipUnless(INSTALLED in OPTION_VERSIONS, "requires the SAPIEN a4 or a5 wheel")
 class SapienA4BindingsTest(unittest.TestCase):
     def setUp(self):
         from sapien import physx
@@ -94,6 +96,127 @@ class SapienA4BindingsTest(unittest.TestCase):
         with _external_forces_for_creation(p):
             self.assertFalse(p.get_scene_config().enable_external_forces_every_iteration)
             self.assertFalse(p.PhysxCpuSystem().get_enable_external_forces_every_iteration())
+
+
+@unittest.skipUnless(INSTALLED == A5_VERSION, "requires the SAPIEN a5 wheel")
+class SapienA5HookTest(unittest.TestCase):
+    """Pre-step callback hook and step counter; inert unless a callback is registered."""
+
+    def setUp(self):
+        import sapien
+        self.sapien = sapien
+        self.addCleanup(sapien.physx.set_scene_config)
+
+    def _scene(self):
+        sapien = self.sapien
+        system = sapien.physx.PhysxCpuSystem()
+        scene = sapien.Scene([system])
+        scene.set_timestep(0.001)
+        builder = scene.create_actor_builder()
+        builder.add_box_collision(half_size=[0.05, 0.05, 0.05])
+        box = builder.build(name="box")
+        return scene, system, box
+
+    def test_callbacks_run_in_order_before_each_step(self):
+        scene, system, _ = self._scene()
+        seen = []
+        first = system.register_pre_step_callback(lambda: seen.append(("a", system.step_count)))
+        system.register_pre_step_callback(lambda: seen.append(("b", system.get_step_count())))
+        scene.step()
+        scene.step()
+        self.assertEqual(seen, [("a", 0), ("b", 0), ("a", 1), ("b", 1)])
+        self.assertEqual(system.step_count, 2)
+        system.unregister_pre_step_callback(first)
+        scene.step()
+        self.assertEqual(seen[-1], ("b", 2))
+        self.assertEqual(len(seen), 5)
+        with self.assertRaises(ValueError):
+            system.unregister_pre_step_callback(first)
+
+    def test_exception_propagates_before_simulation(self):
+        scene, system, box = self._scene()
+        before = [float(v) for v in box.pose.p]
+
+        def fail():
+            raise RuntimeError("callback failed")
+
+        handle = system.register_pre_step_callback(fail)
+        with self.assertRaisesRegex(RuntimeError, "callback failed"):
+            scene.step()
+        self.assertEqual([float(v) for v in box.pose.p], before)
+        self.assertEqual(system.step_count, 0)
+        system.unregister_pre_step_callback(handle)
+        scene.step()
+        self.assertEqual(system.step_count, 1)
+        self.assertNotEqual([float(v) for v in box.pose.p], before)
+
+    def test_mutation_during_callbacks_is_rejected(self):
+        scene, system, _ = self._scene()
+        errors = []
+
+        def mutate():
+            for action in (lambda: system.register_pre_step_callback(lambda: None),
+                           lambda: system.unregister_pre_step_callback(handle)):
+                try:
+                    action()
+                except RuntimeError as error:
+                    errors.append(str(error))
+
+        handle = system.register_pre_step_callback(mutate)
+        scene.step()
+        self.assertEqual(len(errors), 2)
+        self.assertTrue(all("while callbacks run" in message for message in errors))
+
+    def _slider(self):
+        sapien = self.sapien
+        scene, system, _ = self._scene()
+        builder = scene.create_articulation_builder()
+        root = builder.create_link_builder()
+        root.set_name("root")
+        child = builder.create_link_builder(root)
+        child.set_name("slider")
+        child.set_joint_name("slide")
+        child.set_joint_properties("prismatic", [[-1.0, 1.0]], sapien.Pose(), sapien.Pose(), 0.0, 0.0)
+        child.add_box_collision(half_size=[0.01, 0.01, 0.01])
+        return scene, system, builder.build(fix_root_link=True)
+
+    def test_band_callback_runs_only_outside_its_band(self):
+        import numpy as np
+        scene, system, art = self._slider()
+        band = lambda lo, hi: (np.array([lo], np.float32), np.array([hi], np.float32))
+        calls = []
+        handle = system.register_pre_step_band_callback(art, *band(-0.5, 0.5), lambda: calls.append(system.step_count))
+        for _ in range(3):
+            scene.step()
+        self.assertEqual(calls, [])  # q = 0 lies inside (-0.5, 0.5)
+        system.set_pre_step_bands(handle, *band(0.1, np.inf))  # q (about 0) <= lower: outside
+        scene.step()
+        scene.step()
+        self.assertEqual(calls, [3, 4])
+
+        def widen():
+            calls.append("widen")
+            system.set_pre_step_bands(handle, *band(-np.inf, np.inf))  # allowed inside callbacks
+
+        system.unregister_pre_step_callback(handle)
+        handle = system.register_pre_step_band_callback(art, *band(0.1, np.inf), widen)
+        scene.step()
+        scene.step()
+        self.assertEqual(calls[-2:], [4, "widen"])
+        self.assertEqual(calls.count("widen"), 1)
+        with self.assertRaises(ValueError):
+            system.set_pre_step_bands(handle, np.zeros(2, np.float32), np.zeros(2, np.float32))
+        with self.assertRaises(ValueError):
+            system.register_pre_step_band_callback(art, np.zeros(2, np.float32), np.ones(2, np.float32), lambda: None)
+        plain = system.register_pre_step_callback(lambda: None)
+        with self.assertRaises(ValueError):
+            system.set_pre_step_bands(plain, *band(0.0, 1.0))
+
+    def test_counter_without_callbacks(self):
+        scene, system, _ = self._scene()
+        for _ in range(3):
+            scene.step()
+        self.assertEqual(system.step_count, 3)
 
 
 @unittest.skipUnless(util.find_spec("sapien"), "SAPIEN is not installed")

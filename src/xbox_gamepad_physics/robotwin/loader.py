@@ -609,6 +609,16 @@ def load_into_scene(
     if "shaft_tilt_limit" in options:
         wrapper._native_shaft_limits, wrapper._shaft_limit_mapping = attach_shaft_limits(
             resolved_scene, articulation, load_motion_contract(profile), options["shaft_tilt_limit"])
+    from .snap import attach as attach_snap, packaged_snap_record, snap_laws
+    production = {item.name: item for item in description.joint_dynamics}
+    limits = {item.name: (item.lower, item.upper) for item in description.joint_motion if item.name in production}
+    laws = snap_laws(packaged_snap_record(), limits, production)
+    wrapper._snap = None
+    if laws:
+        native = {joint_name(joint): joint for joint in articulation.get_active_joints()}
+        offsets = {law.joint: wrapper._binding(law.joint).qpos_offset for law in laws}
+        wrapper._snap = attach_snap(resolved_scene, articulation, laws, native, offsets, production,
+                                    sapien_version=scene_flags.sapien_version)
     from .diagnostics import _mark_loaded
     _mark_loaded(resolved_scene, articulation, profile=profile, collision=collision,
                  attach_visual=attach_visual, generalized_preload=preload)
