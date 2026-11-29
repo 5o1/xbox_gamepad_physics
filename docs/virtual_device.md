@@ -43,7 +43,13 @@ v2 已落地：`GamepadSignalController` 对每个数字键（含 D-pad 每个�
 所有轴 fuzz = flat = resolution = 0，不在设备层加死区或平滑。Pair 不上报。
 
 Guide 的交付：设备始终把 guide 作为 BTN_MODE 发送，与其他按键相同，不改成键盘键。
-各消费者能否看到它（SDL、Steam、Proton 等可能被系统或 Steam 接管）在实测后逐个记录。
+各消费者能否看到它（SDL、Steam、Proton 等可能被系统或 Steam 接管）在实测后逐个记录：
+
+| 消费者 | 结果 | 依据 |
+|---|---|---|
+| Linux evdev（内核） | 可见，BTN_MODE | 2026-11-30 真机集成测试 |
+| SDL 2.32.10（evdev 路径，隔离命名空间，无 Steam） | 可见，SDL_CONTROLLER_BUTTON_GUIDE | 2026-11-30 真机集成测试 |
+| Steam、Proton、真实游戏 | 未测 | — |
 负责人 2026-11-29 选择这一方案（调研列出的选项 (a)），原话：“2. a”。
 Windows 上公开的 XInputGetState 和 Windows.Gaming.Input 标准 gamepad 都没有 Guide 通道；
 Windows 后端尚未实现，届时另议。
