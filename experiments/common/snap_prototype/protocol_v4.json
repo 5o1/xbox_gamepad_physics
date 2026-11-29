@@ -1,0 +1,72 @@
+{
+  "protocol_id": "snap-prototype-20261129-v4",
+  "registered": "2026-11-29",
+  "base": "protocol_v3.json: buttons A, Guide, LB, Dpad_up; 1 and 4 ms; 184 point-force cases (C1-C4, 23 per button and dt) and 32 articulated sphere-probe cases (C5r/C5t at radii 4 and 7 mm); K1-K6 and their thresholds unchanged except as listed in changes.",
+  "status": "registered before any v4 run; frozen; validates the productized snap law (owner decisions 2026-11-29)",
+  "owner_decisions": [
+    "2026-11-29 parameters: derived modeling choices per mechanism family (references/full_controls.json snap_switch_model)",
+    "2026-11-29 D2 = d: SAPIEN a5 pre-step hook with a C++ band gate; the relay stays in Python (src/xbox_gamepad_physics/robotwin/snap.py)"
+  ],
+  "changes": {
+    "curves": {
+      "A": {
+        "u_p": 0.35,
+        "u_v": 0.75,
+        "u_r": 0.6,
+        "u_a": 0.25,
+        "f_v": 0.5,
+        "f_rel": 0.35,
+        "f0": 0.3,
+        "Fp": 0.867
+      },
+      "Guide": {
+        "u_p": 0.35,
+        "u_v": 0.75,
+        "u_r": 0.6,
+        "u_a": 0.25,
+        "f_v": 0.5,
+        "f_rel": 0.35,
+        "f0": 0.3,
+        "Fp": 0.867
+      },
+      "LB": {
+        "u_p": 0.35,
+        "u_v": 0.75,
+        "u_r": 0.6,
+        "u_a": 0.25,
+        "f_v": 0.5,
+        "f_rel": 0.35,
+        "f0": 0.3,
+        "Fp": 2.18
+      },
+      "Dpad_up": {
+        "u_p": 0.4,
+        "u_v": 0.75,
+        "u_r": 0.6,
+        "u_a": 0.25,
+        "f_v": 0.55,
+        "f_rel": 0.35,
+        "f0": 0.0,
+        "Fp": 0.0144
+      }
+    },
+    "curve_source": "references/full_controls.json snap_switch_model (A, Guide: rubber_dome_v1; LB: tact_switch_v1; Dpad_up: dpad_metal_dome_v1 on the fixture's one-sided up half). Fp from snap_switch_model.peak_force. T, inertia and damping unchanged from protocol.json.",
+    "relay": "The production armed four-state relay: snap.advance (src/xbox_gamepad_physics/robotwin/snap.py) evaluated on q at the start of each step, branch = pressed for 'pressing'/'pressed', released for 'released'/'releasing'; branch drive values from snap.snap_laws (the production law). Reached through experiments/common/snap_prototype/protocol.py activate_v4.",
+    "reference_curve": "The continuous reference model of protocol.json reference_continuous_model with the v4 values: load f_H on [0,u_p], 0.5(1+f_v) + 0.5(1-f_v)cos(pi s) on [u_p,u_v], f_L on [u_v,1]; unload f_H on [0,u_a], f_rel + 0.5(f_H(u_a)-f_rel)(1+cos(pi s)) on [u_a,u_r], f_L on [u_r,1]; memory switches unchanged (load->unload at q >= q_v, unload->load at q <= q_a).",
+    "K3_release_reference": "f_release * Fp (0.35 Fp, the same value as v3)",
+    "hold_state": "C2b/C2d/C2e 'down' means q >= q_r (the stable pressed region of the armed relay) instead of q > q_v. Reason: with u_r above u_p, a hold force below f_valley rests stably between q_r and q_v (D-pad: 0.5 Fp rests at u = 0.71 < u_v = 0.75); q > q_v was tied to the placeholder curve, where the valley hold rested exactly at q_v. 'up' (C2a/C2c) is unchanged (q < q_p)."
+  },
+  "fingertip_presser": "Unchanged from protocol_v3.json: separate fixed-root one-link articulation with a sphere; PhysX joint position drive (k = 1e7, critical damping) whose target and velocity target are set each step and solved implicitly by the solver; no explicit per-step force loop (set_qf([0]) once at setup).",
+  "configuration_under_test": {
+    "wheel": "3.0.3+concon.physx5.6.1.a5",
+    "scene_flag": "enable_external_forces_every_iteration = True",
+    "iterations": "1 ms 10/1, 4 ms 64/16",
+    "cfm": "default"
+  },
+  "report_only": [
+    "per case: relay branch switch count, contact (q >= r_on) flips, maximum per-step jump of the measured generalized load (force spikes)",
+    "1 ms and 4 ms side by side"
+  ],
+  "go_no_go_rule": "All K1-K6 pass in every case at 1 and 4 ms. Any failure is reported with values; nothing is tuned. If 4 ms chatters (switch counts above the case's expected count), stop and report.",
+  "reproduction_gate": "Critical, before the matrix: with activate_v4(None) the parameterized harness reproduces two v3 fingertip cells (A 1 ms C5r@r4, Guide 4 ms C5t@r7) metric for metric (rtol 1e-9, atol 1e-12) on the a5 wheel, as protocol v3 did on l2dev1 (a5 = l2dev1 flag physics; bitwise equal to a4 by default)."
+}

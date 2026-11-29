@@ -20,7 +20,7 @@ class SnapSwitchModelRecordTest(unittest.TestCase):
             for key in SHAPE:
                 parameter = Parameter.from_dict(record[key])
                 self.assertIsNotNone(parameter.value, (family, key))
-                self.assertTrue(parameter.evidence[0].derivation.startswith("Modeling choice (owner 2026-11-29)"),
+                self.assertTrue(parameter.evidence[0].derivation.startswith("Modeling choice (owner 2026-11-29"),
                                 (family, key))
         for joint, record in MODEL["peak_force"].items():
             parameter = Parameter.from_dict(record)
@@ -45,11 +45,27 @@ class SnapSwitchModelRecordTest(unittest.TestCase):
             r_on = (v["u_p_peak"] + v["u_v_valley"]) / 2
             self.assertTrue(0 < v["u_a_unload_rejoin"] < v["u_p_peak"] < r_on < v["u_r_release"]
                             < v["u_v_valley"] < 1, family)
-            self.assertTrue(0 < v["f_preload"] < 1 and 0 < v["f_release"] < v["f_valley"] < 1, family)
+            self.assertTrue(0 <= v["f_preload"] < 1 and 0 < v["f_release"] < v["f_valley"] < 1, family)
             released_at_rejoin = v["f_preload"] + (1 - v["f_preload"]) * v["u_a_unload_rejoin"] / v["u_p_peak"]
             self.assertGreater(released_at_rejoin, v["f_release"], family)
             slope = (v["f_valley"] - v["f_release"]) / (v["u_v_valley"] - v["u_r_release"])
-            self.assertGreater(v["f_valley"] + slope * (1 - v["u_v_valley"]), 1, family)
+            pressed = lambda u: v["f_valley"] + slope * (u - v["u_v_valley"])
+            # No pull-in: the pressed branch is positive on (u_p, 1] (linear, so check u_p).
+            self.assertGreater(pressed(v["u_p_peak"]), 0, family)
+            # Two linear branches cannot keep a 1 Fp press off the stop; the records say so.
+            self.assertLess(pressed(1.0), 1, family)
+            curve = REFERENCES["signal_policy"]["contact_closure"]["curves"][family]
+            self.assertEqual({k: curve[k] for k in ("u_p_peak", "u_v_valley", "u_r_release", "u_a_unload_rejoin")},
+                             {k: v[k] for k in ("u_p_peak", "u_v_valley", "u_r_release", "u_a_unload_rejoin")}, family)
+
+    def test_dpad_has_no_net_center_preload(self):
+        families = MODEL["families"]
+        self.assertEqual(families["dpad_metal_dome_v1"]["f_preload"]["value"], 0.0)
+        for family in ("rubber_dome_v1", "tact_switch_v1"):
+            self.assertEqual(families[family]["f_preload"]["value"], 0.3)
+        channels = REFERENCES["signal_policy"]["contact_closure"]["channels"]
+        self.assertEqual(channels["dpad_up"]["r_on"], 0.575)
+        self.assertEqual(channels["south"]["r_on"], 0.55)
 
 
 if __name__ == "__main__":

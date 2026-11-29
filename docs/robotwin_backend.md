@@ -332,7 +332,7 @@ python3 -m tests.acceptance.robotwin.timestep_suite \
 **要求。**
 - 需要 SAPIEN `3.0.3+concon.physx5.6.1.a4`。a4 等于 a3 加上这个场景选项的绑定和读回：默认值为 False，与上游一致；PhysX 补丁与 a3 逐字节相同；不包含 CFM 绑定。构建配方见 `experiments/robotwin/sapien_a4/README.md`。a4 已作为[引擎 Release](https://github.com/5o1/xbox_gamepad_physics/releases/tag/sapien-3.0.3-concon.physx5.6.1.a4)发布，`robotwin` extra 安装它。
 - PhysX 只在创建场景时读取这个选项，场景创建后不能再改。它要求 TGS：`enable_tgs=False` 时同时打开该选项，会在创建 PhysX 系统之前抛出 `ValueError`。
-- 由创建场景的一方打开（RoboTwin fork、采集台各自在场景配置中打开，属于其他仓库）。本包的 `robotwin.create_scene` 也是创建场景的一方：在 a4 且全局配置为 TGS 时，只在这一次创建期间打开该选项，创建后（包括出错时）恢复原来的全局 PhysX 场景配置；其他版本和 PGS 配置不变。`load_into_scene` 不修改全局配置和场景。
+- 由创建场景的一方打开（RoboTwin fork、采集台各自在场景配置中打开，属于其他仓库）。本包的 `robotwin.create_scene` 也是创建场景的一方：在 a4 或 a5 且全局配置为 TGS 时，只在这一次创建期间打开该选项，创建后（包括出错时）恢复原来的全局 PhysX 场景配置；其他版本和 PGS 配置不变。`load_into_scene` 不修改全局配置和场景。
 
 ```python
 import sapien
@@ -360,10 +360,52 @@ print(pad.scene_flags)
 - 读回为 False：发出 `SceneFlagWarning`（`RuntimeWarning` 的子类），写明后果和打开方法。
 - 安装的 SAPIEN 没有读回接口（a3 或上游 3.0.3）：同样发出 `SceneFlagWarning`，说明无法确认；`scene_flags.enable_external_forces_every_iteration` 为 None，`source="unavailable"`。
 
-三种情况都继续加载，不修改场景。调用方可以按类别过滤这条警告。手柄的原生圆锥版本检查接受 a2、a3 和 a4。
+三种情况都继续加载，不修改场景。调用方可以按类别过滤这条警告。手柄的原生圆锥版本检查接受 a2、a3、a4 和 a5。
 
 **其他后端。**
 - Isaac Lab：设置 `PhysxCfg.enable_external_forces_every_iteration=True`。Isaac Lab 2.3.2 中它默认为 False，3.0 起默认为 True。本包的 Isaac preview 目前不检查这个设置。
 - MuJoCo：不适用。MuJoCo 的按键限位问题是另一个根因（RC3），见弹片原型报告。
 
 **已知风险和未验证范围。** [PhysX #607](https://github.com/NVIDIA-Omniverse/PhysX/issues/607)报告，开启该选项并施加关节力时，入射关节力读数可能出错；本包不使用这个读数。a4 只在 CPU PhysX 上验证过（默认值、读回、PGS 拒绝、RC1 单自由度平衡）；GPU PhysX 下的行为未验证。
+
+## 弹片按键继电器（SAPIEN a5，2026-11-29）
+
+负责人 2026-11-29 决定（D2 = d，原话："d，但是为什么要等上游？"）：翻转逻辑留在本包的 Python 里，由 `load_into_scene` 注册；SAPIEN a5 只提供通用、默认无作用的步前回调。曲线参数是按机构分组推导的建模选择，不是 1708 实测，见[弹片按键参数](reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md)和 `references/full_controls.json` 的 `snap_switch_model`。
+
+**范围。**
+- 12 个关节使用翻转模型：硅胶圆顶 A/B/X/Y/View/Menu/Xbox，轻触开关 LB/RB/Pair，十字键两个摇板（双向，两侧镜像）。
+- L3/R3 保持线性预压模型（负责人原话："保持线性模型"）。
+- MuJoCo 后端和 Isaac preview 没有翻转模型。
+
+**模型。** 每个键有两条线性驱动分支：未按下分支 H（行程 0 处为预压 f_preload·Fp，u_peak 处为峰值 Fp）；按下分支 L（u_valley 处为 f_valley·Fp，u_release 处为 f_release·Fp）。四状态继电器在每步开头按关节位置切换分支：
+- released → pressing：q ≥ q_peak，切到 L；pressing 中回到 q < q_peak 是中止的按压，回到 H。
+- pressing → pressed：q ≥ q_release（上膛），分支不变。
+- pressed → releasing：q ≤ q_release，切到 H。
+- releasing → released：q < q_peak；releasing 中再按到 q ≥ q_valley 回到 pressed。
+
+只在分支改变时写驱动。弹片键的驱动力上限取 max(生产值, 1.05 × max(f_H(u_release), f_L(1)) × Fp)，保证两条分支在全行程内不被截断。
+
+**运行方式。**
+- SAPIEN `3.0.3+concon.physx5.6.1.a5`，CPU PhysX：每个手柄注册一个 C++ 区间门（`PhysxSystem.register_pre_step_band_callback`）。C++ 每步读一次关节位置，与当前区间比较；只有某个键离开区间时才调用 Python，由 Python 换状态、写驱动、更新区间。无需调用方做任何事。
+- a3、a4 和上游 SAPIEN：没有步前回调，加载时发出 `SnapUpdateWarning`（`RuntimeWarning` 的子类）。调用方需要在每次 `scene.step()` 之前调用 `xbox_gamepad_physics.robotwin.update_snap(scene)`。不调用时按键停在当前分支，相当于普通线性弹簧，信号仍按行程输出。
+- GPU PhysX：不支持，发出 `SnapUpdateWarning`；按键保持未按下分支，不会翻转。加载继续。
+
+a5 的构建配方、接口和验证见 `experiments/robotwin/sapien_a5/README.md`。a5 尚未发布，`robotwin` extra 仍安装 a4。
+
+**脚本模式。**
+- `set_joint_target(name, target)`（`set_gamepad_targets` 也经过它）把该弹片键切到脚本模式：恢复生产线性驱动，继电器不再改它。脚本按压不检验翻转模型。
+- `restore_passive_targets()` 让所有弹片键回到翻转模型，并按当前位置重新同步状态。
+- 直接写位置（`set_gamepad_state`、`set_joint_positions`）不改模式；下一步开头继电器按新位置更新。
+- `pad.snap_modes()` 读回每个键的模式（"snap" 或 "scripted"），`pad.snap_states()` 读回状态（"released"、"pressing"、"pressed" 或 "releasing"）。
+
+**开销。** 安静节点（负载约 1）上，CPU 1 ms、没有切换的步，每个手柄的额外开销中位数为 0.40 / 0.34 / 0.27 µs（1 / 2 / 8 个手柄），p99 不超过 0.76 µs；负责人预算是每手柄 2 µs。发生切换的步，单手柄约多 27 µs。负载 9–10 的节点上，2 个手柄的 p99 为 2.16 µs，各段之间的 p99 差值在 −0.36 到 3.8 µs 之间波动，以噪声为主。采集台实时率基准需要采集台的包，本轮没有运行。
+
+**验证（2026-11-29，a5，CPU）。**
+- 协议 v4（`experiments/common/snap_prototype/protocol_v4.json`，运行前登记）：单点力 184/184、关节体球形指尖 32/32，1 ms 与 4 ms 全部通过。每个用例的分支切换和触点翻转次数都等于用例预期（最多 2 次），4 ms 没有抖动。复现门：不启用 v4 曲线时，两个 v3 指尖用例逐项复现。
+- 整手柄：A、LB、RB 和十字键上的准静态关节力 0 → 2 Fp → 0。按压发生在 0.999–1.003 Fp，松开发生在 0.343–0.347 Fp，触点各翻转 2 次。回归测试：`tests/acceptance/robotwin/test_snap_relay_pad.py`（A 与十字键上）。
+- 冻结套件 T1/T2/圆锥/T3v2/T4：1 ms 与 4 ms 的通过集合与 a4 基线相同（1 ms：圆锥 5/6、T4 25/26，Pair 失败；4 ms：T4 23/26，Pair、L3、R3 失败），没有退化。不加继电器时，a5 与 a4 的结果逐项相同。加继电器后，面键 T4 按到信号目标时球的受力从约 1.07 N 降到约 0.15 N（翻转后键体脱离压球），十字键从约 1.23 N 降到约 0.89 N；LB/RB 只增加 1–4%，原因未核实。
+
+**已知局限。**
+- "只在翻转时穿过 `r_on`" 只对力驱动成立。位置控制的压头（伺服）可以把键停在任意位置，包括 `r_on` 附近。
+- 松开时驱动从 L 分支切到 H 分支。H 在 u_release = 0.60 处为 1.5 Fp；连续参考曲线的卸载段在这里是 f_release = 0.35 Fp，再平滑升到 u_a 处的 0.8 Fp。因此位置控制的压头在松开那一步会感到约 1.1 Fp 的回弹力跃变（v3 占位曲线约 0.57 Fp）。v4 的 K 判据仍全部通过；这是双分支模型的性质，不是实测。
+- 只在 CPU PhysX 上验证；没有做 RL 或实物标定。

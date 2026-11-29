@@ -513,7 +513,7 @@
         "rubber_dome_v1": {
           "u_p_peak": 0.35,
           "u_v_valley": 0.75,
-          "u_r_release": 0.7,
+          "u_r_release": 0.6,
           "u_a_unload_rejoin": 0.25,
           "unit": "normalized joint travel u = q/T (dimensionless)",
           "source": "snap_switch_model.families.rubber_dome_v1 (this file)",
@@ -524,7 +524,7 @@
         "tact_switch_v1": {
           "u_p_peak": 0.35,
           "u_v_valley": 0.75,
-          "u_r_release": 0.7,
+          "u_r_release": 0.6,
           "u_a_unload_rejoin": 0.25,
           "unit": "normalized joint travel u = q/T (dimensionless)",
           "source": "snap_switch_model.families.tact_switch_v1 (this file)",
@@ -535,7 +535,7 @@
         "dpad_metal_dome_v1": {
           "u_p_peak": 0.4,
           "u_v_valley": 0.75,
-          "u_r_release": 0.7,
+          "u_r_release": 0.6,
           "u_a_unload_rejoin": 0.25,
           "unit": "normalized joint travel u = q/T (dimensionless)",
           "source": "snap_switch_model.families.dpad_metal_dome_v1 (this file)",
@@ -614,7 +614,7 @@
       "physical_contact_position_reason": "No per-button Xbox One S 1708 electrical closure measurement exists, and the owner said none will be made (2026-11-19).",
       "physical_release_position": null,
       "physical_release_position_reason": "No 1708 electrical opening measurement. u_r_release is the snap prototype's mechanical release point, not an electrical opening threshold.",
-      "uncertainty": "Family curves are modeling choice (owner 2026-11-29) inside vendor force-stroke windows (docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md), shared within each mechanism family and not measured on a 1708. For them u_p_peak < r_on < u_r_release < u_v_valley: no stable rest lies in (u_p_peak, u_r_release), so under the registered snap model r_on is crossed only during the loading and the unloading snap. This holds only once the snap law is productized: current production dynamics have no snap law (the native relay is a pending follow-up), so until then a key under steady force can rest near r_on. Caveat for L3/R3: their mechanics are the owner's preloaded linear drive with no snap, so a steady force near the force at r_on can hold a stick click at r_on while pressing or releasing; their threshold is a retained placeholder value (curve snap_prototype_placeholder_v3), not a drop midpoint of the stick's own curve. Real elastomer and dome switches close near the post-peak valley (vendor guides); r_on here follows the owner's midpoint rule.",
+      "uncertainty": "Family curves are modeling choice (owner 2026-11-29) inside vendor force-stroke windows (docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md), shared within each mechanism family and not measured on a 1708. For them u_p_peak < r_on < u_r_release < u_v_valley with an armed release: under the registered snap model and force-driven loads no stable rest lies in (u_p_peak, u_r_release), so r_on is crossed only during the loading and the unloading snap; a position-servo can still hold a key at r_on, where the stateless rule can flicker; presses near 1 Fp reach the hard stop. This holds on RoboTwin, where load_into_scene registers the snap relay (src/xbox_gamepad_physics/robotwin/snap.py; automatic on SAPIEN a5 CPU scenes, manual update_snap(scene) per step on a3/a4, no snap on GPU PhysX); MuJoCo and the Isaac preview have no snap law, so there a key under steady force can rest near r_on. Caveat for L3/R3: their mechanics are the owner's preloaded linear drive with no snap, so a steady force near the force at r_on can hold a stick click at r_on while pressing or releasing; their threshold is a retained placeholder value (curve snap_prototype_placeholder_v3), not a drop midpoint of the stick's own curve. Real elastomer and dome switches close near the post-peak valley (vendor guides); r_on here follows the owner's midpoint rule.",
       "calibration": "Replace the curve with per-button evidence (force-travel curve plus electrical continuity on repeated press/release cycles, including D-pad diagonals) when a representative measurement of a similar structure is adopted."
     },
     "superseded_dpad_contact_closure": {
@@ -630,14 +630,14 @@
     }
   },
   "snap_switch_model": {
-    "status": "Modeling choice (owner 2026-11-29); not hardware calibrated. Registered for the native snap model (docs/reports/2026-11-19-snap-prototype/PRODUCTIZATION_PLAN.md item 4). The current production button dynamics (control_groups.*.reference_force_n linear drives, sticks.click_*) are unchanged.",
+    "status": "Modeling choice (owner 2026-11-29); not hardware calibrated. Used by the RoboTwin snap relay (src/xbox_gamepad_physics/robotwin/snap.py, 2026-11-29; validated by snap protocol v4, CPU PhysX). The linear drives in control_groups.*.reference_force_n remain the RoboTwin scripted-mode drive and the MuJoCo and Isaac button dynamics; sticks.click_* are unchanged.",
     "owner_decision": {
       "date": "2026-11-29",
       "verbatim": "\u6ca1\u6709\u5b9e\u6d4b\u503c\uff0c\u8bf7\u4f60\u63a8\u7406\u51fa\u4e00\u4e2a\u5408\u9002\u7684\u503c\uff08\u7ed3\u5408\u5b9e\u9645\u4ee5\u53ca\u9002\u5e94\u6211\u4eec\u9700\u8981\u7684\u4eff\u771f\u4efb\u52a1\u7684\u6309\u94ae\u884c\u4e3a\uff09",
       "rendering": "There are no measured values; reason out suitable values that combine real devices with the button behavior our simulation tasks need."
     },
-    "model": "Dual-branch relay (snap protocol v3 reduced model), u = q/T, forces in units of Fp. Released branch f_H(u) = f_preload + (1 - f_preload) u / u_p_peak; pressed branch f_L(u) = f_valley + s_L (u - u_v_valley) with s_L = (f_valley - f_release) / (u_v_valley - u_r_release); relay 0 -> 1 when u >= u_p_peak and 1 -> 0 when u <= u_r_release. u_a_unload_rejoin is used only by the continuous reference curve for scoring.",
-    "structure": "u_p_peak < r_on < u_r_release < u_v_valley, so no stable rest lies in (u_p_peak, u_r_release) and r_on is crossed only during the loading and unloading snaps",
+    "model": "Dual-branch armed relay (snap protocol v3 reduced model generalized), u = q/T, forces in units of Fp. Released branch f_H(u) = f_preload + (1 - f_preload) u / u_p_peak; pressed branch f_L(u) = f_valley + s_L (u - u_v_valley) with s_L = (f_valley - f_release) / (u_v_valley - u_r_release). Relay on the position read at the start of each step: released -> pressed (unarmed) when u >= u_p_peak; unarmed -> armed when u >= u_r_release; unarmed -> released when u < u_p_peak (aborted press); armed -> releasing (released branch) when u <= u_r_release; releasing -> released when u < u_p_peak; releasing -> armed (pressed branch) when u >= u_v_valley. The pressed branch is active in unarmed and armed, the released branch in released and releasing. When u_r_release <= u_p_peak arming is immediate, releasing ends at once, and this equals the classic two-state relay. D-pad rocker joints are two-sided (mirrored for q < 0). u_a_unload_rejoin is used only by the continuous reference curve for scoring.",
+    "structure": "u_p_peak < r_on < u_r_release < u_v_valley with an armed release (see model): for force-driven loads no stable rest lies in (u_p_peak, u_r_release), so r_on is crossed only during the loading and the unloading snap. A position-servo (for example a robot fingertip held in place) can hold the key anywhere, including r_on, where the stateless contact rule can flicker. Presses near 1 Fp reach the hard stop (f_L(1) < 1).",
     "derivation_record": "docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md",
     "families": {
       "rubber_dome_v1": {
@@ -676,7 +676,7 @@
               "source": "https://www.diamondhmi.co.uk/wp-content/uploads/2025/10/Rubber-keypad-design-guide-2025.pdf",
               "locator": "p.8 Fig. 3: S2 contact stroke at the post-peak valley, steep rise after it",
               "applicability": "Generic silicone rubber keypad design guidance; not a 1708 measurement; also used for the rubber-dome family",
-              "derivation": "Modeling choice (owner 2026-11-29). Real closure is at the valley near the end of the contact stroke; the post-contact overstroke to the hard stop is not documented. 0.75 leaves 0.25 T of overstroke so r_on stays mid-travel (owner: no contact near the bottom) and leaves room for the steep pressed-branch rise. See docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md.",
+              "derivation": "Modeling choice (owner 2026-11-29). Real closure is at the valley near the end of the contact stroke; the post-contact overstroke to the hard stop is not documented. 0.75 keeps r_on mid-travel (owner: no contact near the bottom). See docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md.",
               "category": "simulation_estimate",
               "uncertainty": null,
               "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
@@ -685,14 +685,14 @@
           "missing_reason": null
         },
         "u_r_release": {
-          "value": 0.7,
+          "value": 0.6,
           "unit": "1",
           "evidence": [
             {
               "source": "https://www.diamondhmi.co.uk/wp-content/uploads/2025/10/Rubber-keypad-design-guide-2025.pdf",
               "locator": "p.8 Fig. 3: return curve minimum FR near the contact stroke S2",
               "applicability": "Generic silicone rubber keypad design guidance; not a 1708 measurement; metal domes rebound near closure (Nicomatic datasheet p.3); also used for the rubber-dome family",
-              "derivation": "Modeling choice (owner 2026-11-29). The return snap happens near the valley in real domes. Placed above r_on with at least 0.125 T margin: u_p_peak < r_on < u_r_release < u_v_valley, so no stable rest lies in (u_p_peak, u_r_release) and r_on is crossed only during the loading and unloading snaps. See docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md.",
+              "derivation": "Modeling choice (owner 2026-11-29; corrected 2026-11-29 from 0.70). Real return minima lie near the contact stroke, so u_r is placed above r_on. Two constraints bound it: (1) with u_r above u_p_peak the release must be armed (only after u >= u_r), otherwise a slow position-driven press chatters between branches between u_p and u_r (a 1-DOF relay simulation gave 1146 switches with u_r 0.70); (2) the pressed branch must not pull the key in above u_p_peak, i.e. f_L(u_p_peak) > 0, which requires s_L < f_valley / (u_v_valley - u_p_peak) and hence u_r below 0.63 (buttons) and 0.62 (D-pad); with 0.70 an aborted press stayed pressed at zero force. 0.60 satisfies both with u_r - r_on = 0.05 T (buttons) and 0.025 T (D-pad). See docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md.",
               "category": "simulation_estimate",
               "uncertainty": null,
               "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
@@ -797,7 +797,7 @@
               "source": "https://www.diamondhmi.co.uk/wp-content/uploads/2025/10/Rubber-keypad-design-guide-2025.pdf",
               "locator": "p.8 Fig. 3: S2 contact stroke at the post-peak valley, steep rise after it",
               "applicability": "Generic silicone rubber keypad design guidance; not a 1708 measurement; also used for the tact-switch family",
-              "derivation": "Modeling choice (owner 2026-11-29). Real closure is at the valley near the end of the contact stroke; the post-contact overstroke to the hard stop is not documented. 0.75 leaves 0.25 T of overstroke so r_on stays mid-travel (owner: no contact near the bottom) and leaves room for the steep pressed-branch rise. See docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md.",
+              "derivation": "Modeling choice (owner 2026-11-29). Real closure is at the valley near the end of the contact stroke; the post-contact overstroke to the hard stop is not documented. 0.75 keeps r_on mid-travel (owner: no contact near the bottom). See docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md.",
               "category": "simulation_estimate",
               "uncertainty": null,
               "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
@@ -806,14 +806,14 @@
           "missing_reason": null
         },
         "u_r_release": {
-          "value": 0.7,
+          "value": 0.6,
           "unit": "1",
           "evidence": [
             {
               "source": "https://www.diamondhmi.co.uk/wp-content/uploads/2025/10/Rubber-keypad-design-guide-2025.pdf",
               "locator": "p.8 Fig. 3: return curve minimum FR near the contact stroke S2",
               "applicability": "Generic silicone rubber keypad design guidance; not a 1708 measurement; metal domes rebound near closure (Nicomatic datasheet p.3); also used for the tact-switch family",
-              "derivation": "Modeling choice (owner 2026-11-29). The return snap happens near the valley in real domes. Placed above r_on with at least 0.125 T margin: u_p_peak < r_on < u_r_release < u_v_valley, so no stable rest lies in (u_p_peak, u_r_release) and r_on is crossed only during the loading and unloading snaps. See docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md.",
+              "derivation": "Modeling choice (owner 2026-11-29; corrected 2026-11-29 from 0.70). Real return minima lie near the contact stroke, so u_r is placed above r_on. Two constraints bound it: (1) with u_r above u_p_peak the release must be armed (only after u >= u_r), otherwise a slow position-driven press chatters between branches between u_p and u_r (a 1-DOF relay simulation gave 1146 switches with u_r 0.70); (2) the pressed branch must not pull the key in above u_p_peak, i.e. f_L(u_p_peak) > 0, which requires s_L < f_valley / (u_v_valley - u_p_peak) and hence u_r below 0.63 (buttons) and 0.62 (D-pad); with 0.70 an aborted press stayed pressed at zero force. 0.60 satisfies both with u_r - r_on = 0.05 T (buttons) and 0.025 T (D-pad). See docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md.",
               "category": "simulation_estimate",
               "uncertainty": null,
               "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
@@ -918,7 +918,7 @@
               "source": "https://www.diamondhmi.co.uk/wp-content/uploads/2025/10/Rubber-keypad-design-guide-2025.pdf",
               "locator": "p.8 Fig. 3: S2 contact stroke at the post-peak valley, steep rise after it",
               "applicability": "Generic silicone rubber keypad design guidance; not a 1708 measurement; also used for the D-pad metal-dome family",
-              "derivation": "Modeling choice (owner 2026-11-29). Real closure is at the valley near the end of the contact stroke; the post-contact overstroke to the hard stop is not documented. 0.75 leaves 0.25 T of overstroke so r_on stays mid-travel (owner: no contact near the bottom) and leaves room for the steep pressed-branch rise. See docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md.",
+              "derivation": "Modeling choice (owner 2026-11-29). Real closure is at the valley near the end of the contact stroke; the post-contact overstroke to the hard stop is not documented. 0.75 keeps r_on mid-travel (owner: no contact near the bottom). See docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md.",
               "category": "simulation_estimate",
               "uncertainty": null,
               "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
@@ -927,14 +927,14 @@
           "missing_reason": null
         },
         "u_r_release": {
-          "value": 0.7,
+          "value": 0.6,
           "unit": "1",
           "evidence": [
             {
               "source": "https://www.diamondhmi.co.uk/wp-content/uploads/2025/10/Rubber-keypad-design-guide-2025.pdf",
               "locator": "p.8 Fig. 3: return curve minimum FR near the contact stroke S2",
               "applicability": "Generic silicone rubber keypad design guidance; not a 1708 measurement; metal domes rebound near closure (Nicomatic datasheet p.3); also used for the D-pad metal-dome family",
-              "derivation": "Modeling choice (owner 2026-11-29). The return snap happens near the valley in real domes. Placed above r_on with at least 0.125 T margin: u_p_peak < r_on < u_r_release < u_v_valley, so no stable rest lies in (u_p_peak, u_r_release) and r_on is crossed only during the loading and unloading snaps. See docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md.",
+              "derivation": "Modeling choice (owner 2026-11-29; corrected 2026-11-29 from 0.70). Real return minima lie near the contact stroke, so u_r is placed above r_on. Two constraints bound it: (1) with u_r above u_p_peak the release must be armed (only after u >= u_r), otherwise a slow position-driven press chatters between branches between u_p and u_r (a 1-DOF relay simulation gave 1146 switches with u_r 0.70); (2) the pressed branch must not pull the key in above u_p_peak, i.e. f_L(u_p_peak) > 0, which requires s_L < f_valley / (u_v_valley - u_p_peak) and hence u_r below 0.63 (buttons) and 0.62 (D-pad); with 0.70 an aborted press stayed pressed at zero force. 0.60 satisfies both with u_r - r_on = 0.05 T (buttons) and 0.025 T (D-pad). See docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md.",
               "category": "simulation_estimate",
               "uncertainty": null,
               "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
@@ -991,14 +991,14 @@
           "missing_reason": null
         },
         "f_preload": {
-          "value": 0.3,
+          "value": 0.0,
           "unit": "1",
           "evidence": [
             {
               "source": "https://www.diamondhmi.co.uk/wp-content/uploads/2025/10/Rubber-keypad-design-guide-2025.pdf",
-              "locator": "p.8 Fig. 3: free-part push curve starts near zero force",
+              "locator": "p.8 Fig. 3 (free dome starts near zero force); rocker geometry: no center stop",
               "applicability": "Assembled keypad preload is not documented in the sources reviewed",
-              "derivation": "Modeling choice (owner 2026-11-29). A definite preload keeps the released cap on its top stop against contact noise; the protocol-v3 validated value is kept.",
+              "derivation": "Modeling choice (owner 2026-11-29; corrected 2026-11-29 from 0.30). Net preload 0: the D-pad rocker has no center stop, so a preload toward 0 from both sides would need a drive target that flips with sign(q) every step at rest (writes and jitter). A rocker on four preloaded domes has a net restoring force continuous through the center, as the current production D-pad drive. f_H(u_a_unload_rejoin) = 0.625 > f_release, so the unloading segment keeps negative stiffness.",
               "category": "simulation_estimate",
               "uncertainty": null,
               "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."

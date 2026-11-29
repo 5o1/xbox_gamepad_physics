@@ -261,15 +261,41 @@ class XboxOneSArticulation(SignalHandleMixin):
         set_qpos(copied)
 
     def set_joint_target(self, name: str, target: float) -> None:
+        """Write a drive target. On a snap button this switches the joint to scripted
+        mode (production linear drive, snap law off) until ``restore_passive_targets()``;
+        scripted presses do not exercise the snap law."""
         number = float(target)
         if not math.isfinite(number):
             raise ValueError(f"joint target for {name!r} must be finite")
+        snap = getattr(self, "_snap", None)
+        if snap is not None:
+            snap.script(name)
+        self._write_target(name, number)
+
+    def _write_target(self, name: str, number: float) -> None:
         setter = getattr(self._binding(name).joint, "set_drive_target", None)
         if not callable(setter):
             raise JointConfigurationError(
                 f"joint {name!r} does not expose set_drive_target()"
             )
         setter(number)
+
+    def snap_modes(self) -> dict[str, str]:
+        """Read-only per-joint relay mode of the snap buttons: "snap" or "scripted"."""
+        snap = getattr(self, "_snap", None)
+        return snap.modes() if snap is not None else {}
+
+    def snap_states(self) -> dict[str, str]:
+        """Read-only relay state per snap button: "released", "pressing", "pressed" or "releasing"."""
+        snap = getattr(self, "_snap", None)
+        return snap.states() if snap is not None else {}
+
+    def update_snap(self) -> None:
+        """Advance this pad's snap relay once; needed before every ``scene.step()`` only on
+        SAPIEN builds without the pre-step hook (see ``robotwin.update_snap``)."""
+        snap = getattr(self, "_snap", None)
+        if snap is not None:
+            snap.check()
 
 
     def root_pose(self) -> Pose:
@@ -281,8 +307,14 @@ class XboxOneSArticulation(SignalHandleMixin):
                 tuple(float(v) for v in self._articulation.get_root_angular_velocity()))
 
     def restore_passive_targets(self) -> None:
+        """Restore passive targets; snap buttons return to the snap law, re-synced from q."""
+        snap = getattr(self, "_snap", None)
+        snapped = set(snap.joint_names()) if snap is not None else set()
         for name, value in self._passive_targets.items():
-            self.set_joint_target(name, value)
+            if name not in snapped:
+                self._write_target(name, float(value))
+        if snap is not None:
+            snap.restore()
 
     def reset(self, request: ResetRequest) -> None:
         """Apply an explicit state reset between caller-owned physics steps."""

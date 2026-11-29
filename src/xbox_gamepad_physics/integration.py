@@ -17,6 +17,10 @@ GUIDE = """Xbox One S integration guide
    Create your own scene with the SAPIEN a4 option enable_external_forces_every_iteration=True
    (sapien.physx.set_scene_config before creating it; see robotwin.recommended_scene_config()).
    load_into_scene warns (SceneFlagWarning) when the option is off or cannot be read back.
+   Snap buttons: on SAPIEN a5 CPU scenes the loader's relay runs automatically. On a3/a4
+   it warns (SnapUpdateWarning); call robotwin.update_snap(scene) before every
+   scene.step(). GPU PhysX scenes do not snap. set_joint_target/set_gamepad_targets
+   switch snap keys to scripted mode until restore_passive_targets().
    Do not import internal examples modules. Export runnable examples with:
      xbox-gamepad-physics example export ./gamepad_example
 
@@ -178,6 +182,7 @@ Use CPU PhysX; GPU rendering is supported. CPU load_into_scene adds persistent
 cap applies only to the spring drive. Later set_qf overwrites remove preload;
 compose caller loads with the existing qf. native_d6_cone full-controls defaults
 require the approved sapien==3.0.3+concon.physx5.6.1.a4 port; the validated a2
-and a3 builds are also supported (a3 lacks the external-forces scene option).
+and a3 builds and a5 are also supported (a3 lacks the external-forces scene option;
+only a5 runs the snap relay automatically).
 Stock/a1 do not enable the required swing limits.
 """

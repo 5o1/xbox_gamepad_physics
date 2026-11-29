@@ -210,7 +210,7 @@ option, the registered protocol v3 passed every case. Evidence:
   [engine release](https://github.com/5o1/xbox_gamepad_physics/releases/tag/sapien-3.0.3-concon.physx5.6.1.a4).
 - PhysX reads it only when the scene is created, and it requires TGS. Whoever
   creates the scene enables it. `robotwin.create_scene` does so for the scenes it
-  creates (on a4 with TGS): it sets the option only for that creation and then
+  creates (on a4 or a5 with TGS): it sets the option only for that creation and then
   restores the previous global PhysX scene config. `load_into_scene` never changes
   global settings or your scene.
 - `load_into_scene` reads the created scene back into `pad.scene_flags` and
@@ -237,6 +237,35 @@ assert pad.scene_flags.enable_external_forces_every_iteration is True
 ```
 
 Details: [scene option section](docs/robotwin_backend.md#场景选项每迭代施加外力sapien-a42026-11-29).
+
+### Snap buttons (RoboTwin)
+
+`load_into_scene` registers a snap relay for the 12 snap joints (A/B/X/Y/View/Menu/Xbox,
+LB/RB/Pair, both D-pad rockers; L3/R3 keep the linear model). Each joint switches
+between a released and a pressed linear drive branch with a four-state relay
+(released, pressing, pressed, releasing) evaluated from the joint position at the
+start of each step; the curves are per-family modeling choices, not 1708
+measurements (`references/full_controls.json` `snap_switch_model`).
+
+- SAPIEN `3.0.3+concon.physx5.6.1.a5` with CPU PhysX runs the relay automatically:
+  a C++ band check per pad calls Python only when a key leaves its band. On a quiet
+  node the cost on steps without a switch was 0.27-0.40 µs per pad (median; p99 at
+  most 0.76 µs). a5 is not published yet; the recipe is in
+  `experiments/robotwin/sapien_a5/README.md`.
+- On a3 or a4 the loader warns (`SnapUpdateWarning`); call
+  `xbox_gamepad_physics.robotwin.update_snap(scene)` before every `scene.step()`.
+  Without it the keys stay on their current branch as linear springs.
+- GPU PhysX is not supported: the keys keep the released branch and do not snap.
+- `set_joint_target` / `set_gamepad_targets` put snap keys in scripted mode (the
+  production linear drive) until `restore_passive_targets()`. `pad.snap_modes()` and
+  `pad.snap_states()` read the mode and relay state back.
+- Under position control the release step makes the restoring force jump by about
+  1.1 Fp (from f_release on the pressed branch to the released branch at u_release),
+  a property of the two-branch model.
+
+Validation (CPU, 1 and 4 ms): protocol v4 184/184 point-force and 32/32 sphere-probe
+cases, no chatter; the frozen T1/T2/cone/T3v2/T4 pass sets equal the a4 baseline.
+Details: [snap relay section](docs/robotwin_backend.md#弹片按键继电器sapien-a52026-11-29).
 
 ## Integration checklist
 
@@ -340,7 +369,7 @@ in `references/full_controls.json`). The curves are per mechanism family, modeli
 choices from vendor force-stroke windows (owner 2026-11-29), not 1708 measurements:
 r_on is 0.55 for the rubber-dome and tact buttons and 0.575 for the D-pad. L3/R3
 keep the owner's linear stick-click model (no snap) and a retained threshold of 0.55. Real domes close near the post-peak valley;
-r_on follows the owner's midpoint rule. The rule is stateless; any hysteresis comes from the physical snap model once it is productized. Until then a key under steady force can rest near r_on.
+r_on follows the owner's midpoint rule. The rule is stateless; the hysteresis comes from the physical snap model. On RoboTwin the loader registers the snap relay (below), so a key under a steady force does not rest between the peak and the release point and crosses r_on only during a snap; a position-controlled presser can still hold a key at r_on. MuJoCo and the Isaac preview have no snap model yet, so there a key under steady force can rest near r_on.
 `encode_travel()` / a handle's `travel()` return the pre-closure travel as physical
 telemetry for acceptance scoring. The browser's 21-value W3C layout is a
 boundary adapter. See [full controls](docs/full_controls.md) for the interface and

@@ -8,6 +8,9 @@ the cached a3 SDK source before its binaries are reused. No previous SAPIEN
 binary build directory is reused.
 
     python3 prepare_a4.py --root BUILD_ROOT --cache A3_CACHE --patch sapien-a4-flag.patch
+    # a5 and later: list every SAPIEN delta after a3 in order, and name the version.
+    python3 prepare_a4.py --root BUILD_ROOT --cache A3_CACHE --version a5 \
+        --patch sapien-a4-flag.patch --patch ../sapien_a5/sapien-a5-hook.patch
 
 BUILD_ROOT must already contain `a3-bundle.tar.gz` and `a3-reconstructed.tar.gz`.
 """
@@ -28,7 +31,6 @@ A3 = {
     "source_bundle/patches/PhysX.patch": "c72d1f07c33549bfe692c0eee637ab1188e7f814d4bb61efe60f62e403337394",
 }
 A3_WHEEL = "sapien-3.0.3+concon.physx5.6.1.a3-"
-A4_WHEEL = "sapien-3.0.3+concon.physx5.6.1.a4-"
 
 
 def run(*args, **kwargs):
@@ -47,9 +49,13 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--cache", type=Path, required=True)
-    parser.add_argument("--patch", type=Path, required=True)
+    parser.add_argument("--patch", type=Path, action="append", required=True,
+                        help="SAPIEN delta applied after a3's SAPIEN.patch; repeat in order")
+    parser.add_argument("--version", default="a4", help="local version suffix, e.g. a4 or a5")
     args = parser.parse_args()
-    root, cache, patch = args.root.resolve(), args.cache.resolve(), args.patch.resolve()
+    root, cache = args.root.resolve(), args.cache.resolve()
+    patches = [patch.resolve() for patch in args.patch]
+    new_wheel = f"sapien-3.0.3+concon.physx5.6.1.{args.version}-"
     for name in ("a3-bundle.tar.gz", "a3-reconstructed.tar.gz"):
         assert sha(root / name) == A3[name], name
     with tarfile.open(root / "a3-bundle.tar.gz") as archive:
@@ -82,22 +88,25 @@ def main():
     for name in ("INPUTS.json", "DEPENDENCIES.json", "CUDA_INPUTS.json"):
         shutil.copy2(bundle / name, root / name)
     run("python3", str(bundle / "scripts/fetch_dependencies.py"), "--root", str(root), "--check-only")
-    run("git", "-C", str(root / "SAPIEN"), "apply", "--check", str(patch))
-    run("git", "-C", str(root / "SAPIEN"), "apply", str(patch))
+    for patch in patches:
+        run("git", "-C", str(root / "SAPIEN"), "apply", "--check", str(patch))
+        run("git", "-C", str(root / "SAPIEN"), "apply", str(patch))
     script = root / "scripts/build_sapien.sh"
     text = script.read_text()
     assert text.count(A3_WHEEL) == 1
-    script.write_text(text.replace(A3_WHEEL, A4_WHEEL))
+    script.write_text(text.replace(A3_WHEEL, new_wheel))
     manifest = {name: sha(root / name) for name in A3}
-    manifest["sapien-a4-flag.patch"] = sha(patch)
+    for patch in patches:
+        manifest[patch.name] = sha(patch)
     manifest["sdk_binaries"] = {
         str(path.relative_to(physx)): sha(path)
         for path in sorted((physx / "physx/bin/linux.x86_64/release").glob("*"))
         if path.is_file()
     }
-    manifest["build_script_change"] = f"{A3_WHEEL} -> {A4_WHEEL} in scripts/build_sapien.sh (repair filename only)"
+    manifest["build_script_change"] = f"{A3_WHEEL} -> {new_wheel} in scripts/build_sapien.sh (repair filename only)"
     (root / "prepare-provenance.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    print("Fresh a3 sources + a4 flag patch; PhysX patch unchanged; cached SDK/dependencies verified")
+    print(f"Fresh a3 sources + {len(patches)} SAPIEN delta(s) for {args.version}; PhysX patch unchanged; "
+          "cached SDK/dependencies verified")
 
 
 if __name__ == "__main__":

@@ -53,6 +53,8 @@
 
 ### 4. 原生弹片模型
 
+更新（2026-11-29）：负责人决定 D2 = d，继电器留在本包 Python 中，由 SAPIEN a5 的通用步前回调和 C++ 区间门驱动，不在 C++ 里实现 Relay。RoboTwin 部分已实现，并通过协议 v4（184 + 32，1 ms 与 4 ms），见 [RoboTwin 文档](../../robotwin_backend.md#弹片按键继电器sapien-a52026-11-29)。Isaac 与 MuJoCo 未开始；下面是原计划。
+
 - SAPIEN：在 a4 的 C++ 里实现 Relay 和分支更新，替换现在每步 Python 更新驱动目标的做法。
   - 单步开销基准沿用 Phase 1：Python 每步约 7.2–7.6 µs，其中参数写入约 3.0–3.4 µs。
 - Isaac：用 actuator 实现同一个弹片模型。

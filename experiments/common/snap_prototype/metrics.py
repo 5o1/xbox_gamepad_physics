@@ -5,7 +5,7 @@ of C1 release and C2a/b/c/d hold components. No single trace can certify a suite
 """
 from __future__ import annotations
 import numpy as np
-from .protocol import branch_force, branch_potential, ref_potential, load_profile, probe_profile
+from .protocol import branch_force, branch_potential, ref_potential, load_profile, probe_profile, release_fraction
 
 
 def _criterion(applicable, reason='', **values):
@@ -74,7 +74,7 @@ def evaluate(trace, btn, case_id, dt, meta=None, protocol_version=2):
             release = _first((np.arange(len(q))>(press if press is not None else len(q)))&(q<btn.q_r))
         else:
             release = next((int(i) for i in releases if press is not None and i>press),None)
-        value = None if release is None else float(P[release]/(.35*btn.Fp))
+        value = None if release is None else float(P[release]/(release_fraction(btn)*btn.Fp))
         result['K3'] = _criterion(True,component='release',release_P_over_Fr=value,release_P_over_Fp=None if release is None else float(P[release]/btn.Fp),press_P_over_Fp=None if press is None else float(P[press]/btn.Fp),**{'pass':value is not None and .95<=value<=1.05})
     elif case_id[:3] in ('C2a','C2b','C2c','C2d'):
         a,b = phases['hold']
@@ -84,7 +84,8 @@ def evaluate(trace, btn, case_id, dt, meta=None, protocol_version=2):
         end = a+2
         mask = (t>=start)&(t<end)
         full = (t>=max(start,a))&(t<b)
-        state = q<btn.q_p if case_id[:3] in ('C2a','C2c') else q>btn.q_v
+        # v4: the stable pressed region is [q_r, T] (protocol_v4.json changes.hold_state).
+        state = q<btn.q_p if case_id[:3] in ('C2a','C2c') else (q>=btn.q_r if btn.curve is not None else q>btn.q_v)
         ok = bool(mask.any() and np.all(state[mask]))
         result['K3'] = _criterion(True,component='hold',expected=profile.expected['hold_state'],first_2s=ok,full_10s=bool(full.any() and np.all(state[full])),window_start=start,window_end=end,**{'pass':ok})
     else:

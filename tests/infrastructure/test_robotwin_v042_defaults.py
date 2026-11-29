@@ -61,7 +61,7 @@ class RoboTwinDefaultsTest(unittest.TestCase):
         self.assertIn('3.0.3+concon.physx5.6.1.a3',NATIVE_D6_COMPATIBLE_VERSIONS)
         for version in NATIVE_D6_COMPATIBLE_VERSIONS:
             require_native_cone_engine(policy,version)
-        for version in ['3.0.3','3.0.3+concon.physx5.6.1.a1','3.0.3+concon.physx5.6.1.a3.l2dev1','3.0.3+concon.physx5.6.1.a5']:
+        for version in ['3.0.3','3.0.3+concon.physx5.6.1.a1','3.0.3+concon.physx5.6.1.a3.l2dev1','3.0.3+concon.physx5.6.1.a6']:
             with self.subTest(version=version),self.assertRaises(ValueError):
                 require_native_cone_engine(policy,version)
         require_native_cone_engine({'mechanism':'native_distance_upper_bound'},'3.0.3')
