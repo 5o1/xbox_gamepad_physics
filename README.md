@@ -252,10 +252,13 @@ measurements (`references/full_controls.json` `snap_switch_model`).
   node the cost on steps without a switch was 0.27-0.40 µs per pad (median; p99 at
   most 0.76 µs). a5 is published on the 5o1/SAPIEN fork; the recipe is in
   `experiments/robotwin/sapien_a5/README.md`.
-- On a3 or a4 the loader warns (`SnapUpdateWarning`); call
-  `xbox_gamepad_physics.robotwin.update_snap(scene)` before every `scene.step()`.
-  Without it the keys stay on their current branch as linear springs.
-- GPU PhysX is not supported: the keys keep the released branch and do not snap.
+- On a3, a4 or upstream SAPIEN (no pre-step hook) the snap law is disabled: the keys
+  keep the production linear drive, `pad.snap_modes()` reports `"production"`, and the
+  loader warns (`SnapUpdateWarning`). To use the snap law there, call
+  `pad.enable_snap(manual=True)`; from then on
+  `xbox_gamepad_physics.robotwin.update_snap(scene)` is required before every
+  `scene.step()`, otherwise the keys stay on their last snap branch.
+- GPU PhysX: the snap law is disabled (production linear drive) and cannot be enabled.
 - `set_joint_target` / `set_gamepad_targets` put snap keys in scripted mode (the
   production linear drive) until `restore_passive_targets()`. `pad.snap_modes()` and
   `pad.snap_states()` read the mode and relay state back.

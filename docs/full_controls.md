@@ -45,7 +45,7 @@ Gamepad 对轴做线性归一化。因此游戏侧 dead-zone 将作为独立策�
 `references/full_controls.json` 的 `signal_policy.contact_closure`。
 
 分组曲线满足 u_peak < `r_on` < u_release < u_valley：在登记的翻转模型下，(u_peak, u_release) 里没有稳定静止点，按下和松开
-两个方向都只在翻转时穿过 `r_on`。RoboTwin 后端从 2026-11-29 起由加载器注册翻转继电器（SAPIEN a5 的 CPU 场景自动运行；a3/a4 需每步调用 `robotwin.update_snap(scene)`；GPU 场景不翻转），协议 v4 的 216 个用例在 1 ms 与 4 ms 下每例只翻转预期次数，见 [RoboTwin 文档](robotwin_backend.md#弹片按键继电器sapien-a52026-11-29)。这一点只对力驱动成立：位置控制的压头可以把键停在 `r_on` 附近。MuJoCo 后端和 Isaac preview 还没有翻转模型，持续施力的键仍可能停在 `r_on` 附近。
+两个方向都只在翻转时穿过 `r_on`。RoboTwin 后端从 2026-11-29 起由加载器注册翻转继电器（SAPIEN a5 的 CPU 场景自动运行；a3/a4 与 GPU 场景默认关闭、保持生产线性驱动，a3/a4 可用 `pad.enable_snap(manual=True)` 加每步 `robotwin.update_snap(scene)` 开启），协议 v4 的 216 个用例在 1 ms 与 4 ms 下每例只翻转预期次数，见 [RoboTwin 文档](robotwin_backend.md#弹片按键继电器sapien-a52026-11-29)。这一点只对力驱动成立：位置控制的压头可以把键停在 `r_on` 附近。MuJoCo 后端和 Isaac preview 还没有翻转模型，持续施力的键仍可能停在 `r_on` 附近。
 
 已知局限（L3/R3）：摇杆按下是线性预压模型，没有翻转，按住接近阈值的力时，键在按下和松开两个方向
 都可能停在 `r_on` 附近。2026-11-29 以前所有键使用占位曲线时的局限：按压时行程穿过 `r_on` 落在
