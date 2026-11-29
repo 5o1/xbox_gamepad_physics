@@ -1,8 +1,13 @@
 """One persistent Blender/Cycles renderer; one JSON request per stdin line.
 
-Start with the packaged approved .blend open. Render settings and materials
-come from that scene; only part poses, camera and viewport size change.
+Start with the packaged approved .blend open. Camera, world, render settings
+and the controls come from that scene. With ``-- --shell-source GLB`` the
+shell (Controller Body) mesh and material come from that selected source GLB,
+imported into the approved scene as in the R7 review renders; without it the
+packed shell is used unchanged. Requests change only part poses, camera and
+viewport size.
 """
+import argparse
 import base64
 import json
 import math
@@ -17,17 +22,41 @@ from mathutils import Matrix, Quaternion
 if bpy.app.version[:2] != (4, 5):
     raise RuntimeError("viewer requires Blender 4.5")
 
+SHELL_PREFIX = 'Controller Body'
+parser = argparse.ArgumentParser(description='Viewer Cycles worker')
+parser.add_argument('--shell-source', type=Path,
+                    help='Selected source GLB whose shell replaces the packed shell')
+args = parser.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])
+
 scene = bpy.context.scene
 assert scene.render.engine == 'CYCLES'
 scene.frame_set(0)
-graph = bpy.context.evaluated_depsgraph_get()
 originals = list(scene.objects)
 helpers = {p.custom_shape for o in originals if o.type == 'ARMATURE' for p in o.pose.bones if p.custom_shape}
 objects = sorted((o for o in originals if o.type == 'MESH' and o not in helpers), key=lambda o:o.name)
 assert len(objects) == 16
+sources = {obj: obj for obj in objects}
+imported = []
+if args.shell_source is not None:
+    shells = [obj for obj in objects if obj.name.startswith(SHELL_PREFIX)]
+    if len(shells) != 1:
+        raise RuntimeError(f'approved scene has {len(shells)} {SHELL_PREFIX} parts; expected one')
+    world, camera, lights = scene.world, scene.camera, {o for o in originals if o.type == 'LIGHT'}
+    previous = set(scene.objects)
+    bpy.ops.import_scene.gltf(filepath=str(args.shell_source), disable_bone_shape=True)
+    scene.frame_set(0)
+    imported = [o for o in scene.objects if o not in previous]
+    if scene.world != world or scene.camera != camera or {o for o in scene.objects if o.type == 'LIGHT'} != lights:
+        raise RuntimeError('shell source import changed the approved camera, world or lights')
+    replacements = [o for o in imported if o.type == 'MESH' and o.name.startswith(SHELL_PREFIX)]
+    if len(replacements) != 1:
+        raise RuntimeError(f'{args.shell_source}: {len(replacements)} {SHELL_PREFIX} meshes; expected one')
+    sources[shells[0]] = replacements[0]
+graph = bpy.context.evaluated_depsgraph_get()
 parts = {}
 for index, obj in enumerate(objects):
-    evaluated = obj.evaluated_get(graph)
+    # Name and index stay those of the approved part, which the browser poses.
+    evaluated = sources[obj].evaluated_get(graph)
     mesh = bpy.data.meshes.new_from_object(evaluated, preserve_all_data_layers=True, depsgraph=graph)
     transform = evaluated.matrix_world.copy()
     mesh.transform(transform)
@@ -38,9 +67,16 @@ for index, obj in enumerate(objects):
     static = bpy.data.objects.new(name, mesh)
     scene.collection.objects.link(static)
     parts[name] = static
+    if obj.name.startswith(SHELL_PREFIX):
+        print('XGP_SHELL ' + json.dumps({
+            'part': name, 'source': str(args.shell_source) if args.shell_source else None,
+            'vertices': len(mesh.vertices),
+            'materials': [material.name for material in mesh.materials if material]}), flush=True)
 for obj in originals:
     if obj.type in ('MESH', 'ARMATURE'):
         bpy.data.objects.remove(obj, do_unlink=True)
+for obj in imported:
+    bpy.data.objects.remove(obj, do_unlink=True)
 
 prefs = bpy.context.preferences.addons['cycles'].preferences
 try:

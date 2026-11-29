@@ -312,7 +312,8 @@ xbox-gamepad-physics overlay
 xbox-gamepad-physics overlay --trace-dir ./my_traces
 ```
 
-The viewer is a kinematic inspector using the approved Blender/Cycles scene.
+The viewer is a kinematic inspector using the approved Blender/Cycles scene,
+with the shell taken from the selected asset versions.
 Without Blender, the page opens but Cycles rendering is unavailable. The overlay
 prints a URL with a synthetic canonical demo trace. For your own trace, use the
 printed address with `trace=/traces/<file>.json&autoplay=1`. See

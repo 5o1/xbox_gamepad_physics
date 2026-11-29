@@ -47,5 +47,23 @@
     "reference_sha256_role": "Historical approved PNG identity before private text-metadata removal; retained as scene approval binding. reference_file_sha256 identifies the current pixel-identical PNG.",
     "changes": "Only four path metadata fields cleaned, including stale bytes after string terminators; all mesh/UV/topology and packed image bytes unchanged.",
     "validation": "Ruling 4: five fresh interleaved renders per file; 10 old-old and 25 new-old comparisons pass level, median-ratio and heatmap criteria."
+  },
+  "current_reference": {
+    "file": "render/boiler_room_vertical_fov35_strength_1p0_r7.png",
+    "sha256": "d73c9db691f515a7cbd025fb461d66f78807912cd27619976ef4c8ff6d6d3504",
+    "role": "Viewer sidebar reference for the corrected shell with re-baked textures (R7). The keys above remain the historical approval of the upstream shell and the packed scene.",
+    "asset_versions": {
+      "corrected_source": "2026-11-29-cc244bab",
+      "shell_textures": "2026-11-29-0af89466",
+      "static_visual": "2026-11-29-eacb24fb"
+    },
+    "recipe": "Viewer Cycles worker (src/xbox_gamepad_physics/web/cycles_worker.py) on the packed scene above with the shell from the selected shell_textures GLB, driven by experiments/viewer/render_review.py: approved camera, rest pose, 1600x900, 64 samples, denoising, Standard view, Blender 4.5.9, CPU.",
+    "comparison": "Against the owner-reviewed E-8 R7-corr Cycles frame at the same camera: mean absolute difference 0.0035 of 255 levels; 1 of 1,440,000 pixels differs by more than 8 levels.",
+    "metadata_revision": "The render's File text chunk, which named a host path, was removed; IDAT bytes and decoded pixels are unchanged.",
+    "owner_approval": {
+      "date": "2026-11-29",
+      "r7_shell": {"quote": "审阅通过", "meaning": "review passed"},
+      "viewer": {"quote": "合并，并更新侧栏", "meaning": "merge, and update the sidebar"}
+    }
   }
 }

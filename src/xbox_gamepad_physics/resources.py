@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from contextlib import nullcontext
+from fnmatch import fnmatchcase
 import hashlib
 from importlib.metadata import version, PackageNotFoundError
 import json
@@ -160,6 +161,7 @@ def _lock() -> dict:
 
 
 def _input_current(root: Path, *, optional_files: tuple[str, ...] = ()) -> bool:
+    """optional_files are input names or fnmatch patterns that may be absent."""
     marker = root / ".input-release.json"
     if not marker.is_file():
         return False
@@ -168,7 +170,8 @@ def _input_current(root: Path, *, optional_files: tuple[str, ...] = ()) -> bool:
         lock = _lock()
         return (receipt["version"] == lock["version"] and receipt["sha256"] == lock["sha256"]
                 and receipt["files"] == lock["files"]
-                and all((root / "inputs" / name).is_file() for name in receipt["files"] if name not in optional_files))
+                and all((root / "inputs" / name).is_file() for name in receipt["files"]
+                        if not any(fnmatchcase(name, pattern) for pattern in optional_files)))
     except (OSError, ValueError, KeyError):
         return False
 
@@ -261,7 +264,10 @@ def _prepare(root: Path, repo: Path | None, *, archive: Path | None = None,
 
 def prepare_inputs(*, resources: Path | None = None, archive: Path | None = None,
                    offline: bool = False, optional_files: tuple[str, ...] = ()) -> tuple[Path, Path]:
-    """Acquire reviewed inputs; a viewer may tolerate its optional reference image missing."""
+    """Acquire reviewed inputs; a viewer may tolerate its optional reference images missing.
+
+    optional_files holds input names or fnmatch patterns.
+    """
     root, _, repo = _resolve_root() if resources is None else (Path(resources).expanduser().resolve(), "explicit", _repository())
     _acquire_inputs(root, repo, archive=archive, offline=offline, optional_files=optional_files)
     return root, _inputs(root, repo)

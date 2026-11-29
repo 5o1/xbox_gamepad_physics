@@ -9,7 +9,7 @@ import unittest
 from datetime import date
 from unittest import mock
 
-from xbox_gamepad_physics.asset_versions import AssetVersions, publish_version, version_id
+from xbox_gamepad_physics.asset_versions import AssetVersions, publish_version, selected_source, version_id
 from xbox_gamepad_physics.errors import ResourceError
 
 
@@ -152,13 +152,43 @@ class AssetPackageSelectionTests(unittest.TestCase):
         spec.loader.exec_module(packager)
         names = {name for _, name in packager.input_files(root)}
         versions = AssetVersions(root / 'assets/xbox_one_s')
-        for resource in ('source', 'static_visual', 'visual_meshbase',
-                         'collision_meshbase', 'collision_coacd'):
-            selected = versions.resolve(resource)
+        selected_resources = {name: path for name, path in versions.resolve_all().items()
+                              if path is not None}
+        for resource, selected in selected_resources.items():
             prefix = f'assets/xbox_one_s/{resource}/'
             self.assertIn(selected.relative_to(root).as_posix() + '/version.json', names)
             self.assertTrue(all(name.startswith(selected.relative_to(root).as_posix() + '/')
                                 for name in names if name.startswith(prefix)))
+
+    def test_packaged_inputs_resolve_the_selected_chain(self):
+        # A user root built only from the packaged inputs must resolve every
+        # selected resource, including the source the viewer and builders read.
+        root = Path(__file__).resolve().parents[2]
+        spec = importlib.util.spec_from_file_location(
+            'package_release_resources', root / 'scripts/package_release_resources.py')
+        packager = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(packager)
+        expected = {name: path.relative_to(root) for name, path in
+                    AssetVersions(root / 'assets/xbox_one_s').resolve_all().items() if path is not None}
+        with tempfile.TemporaryDirectory() as directory:
+            user = Path(directory)
+            for path, name in packager.input_files(root):
+                (user / name).parent.mkdir(parents=True, exist_ok=True)
+                (user / name).symlink_to(path)
+            resolved = AssetVersions(user / 'assets/xbox_one_s').resolve_all()
+            self.assertEqual({name: path.relative_to(user) for name, path in resolved.items()
+                              if path is not None}, expected)
+            self.assertEqual(selected_source(user / 'assets/xbox_one_s').relative_to(user),
+                             selected_source(root / 'assets/xbox_one_s').relative_to(root))
+            # The viewer sidebar image for the selection ships too.
+            from xbox_gamepad_physics.web.server import sidebar_reference
+            checkout = sidebar_reference(root / 'assets/xbox_one_s')
+            reference = sidebar_reference(user / 'assets/xbox_one_s')
+            if checkout is None:
+                self.assertIsNone(reference)
+            else:
+                self.assertTrue(reference.is_file(), reference)
+                self.assertEqual(reference.relative_to(user), checkout.relative_to(root))
 
 
 if __name__ == '__main__':

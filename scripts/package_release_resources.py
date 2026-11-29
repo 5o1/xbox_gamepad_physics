@@ -18,11 +18,11 @@ def input_files(root: Path = ROOT) -> list[tuple[Path,str]]:
     names=[asset+'README.md',asset+'approved_render.json',asset+'resource_versions.json',
            asset+'render/README.md',
            asset+'render/Xbox_One_S_approved_cycles.blend',
-           asset+'render/boiler_room_vertical_fov35_strength_1p0.png','LICENSE']
+           asset+'render/boiler_room_vertical_fov35_strength_1p0.png',
+           asset+'render/boiler_room_vertical_fov35_strength_1p0_r7.png','LICENSE']
     versions=AssetVersions(root/asset)
-    resources=['source','static_visual','visual_meshbase','collision_meshbase','collision_coacd']
-    if versions.resolve('corrected_source') is not None:
-        resources += ['corrected_source','shell_correction_data']
+    # Every resource the resolver selects, so a new stage cannot be left out.
+    resources=[name for name,path in versions.resolve_all().items() if path is not None]
     # Ship only the selected versions. Old versions remain available in the
     # checkout for rollback, but are not copied into a release input archive.
     for resource in resources:

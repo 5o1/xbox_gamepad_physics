@@ -46,3 +46,4 @@ class CyclesBridge:
             self.process.wait(timeout=10)
         except subprocess.TimeoutExpired:
             self.process.terminate()
+        self.process.stdout.close()
