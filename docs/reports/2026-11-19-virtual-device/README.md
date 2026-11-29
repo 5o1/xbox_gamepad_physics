@@ -2,31 +2,42 @@
 
 ## 结论
 
-- **已完成：** `src/xbox_gamepad_physics/vdev/` 把 `GamepadState` 校验、量化、打包为 Xbox 360 兼容报告，并通过 Linux uinput 发送。设备层不做阈值、死区或平滑；数字通道必须已经是 0/1（v2 语义），否则抛出 `StateValidationError`，从不二值化。
-- **软件回归：** fast 回归全部通过（unittest 383 个运行、346 通过、37 跳过；MuJoCo pytest 30 通过；Node 35/35），见“回归结果”。设备层的单元测试使用假 evdev，验证映射、量化、限速和边沿保留、力反馈记录与拆除顺序。
-- **真机 uinput 集成测试尚未运行：** 共享采集站节点上 `/dev/uinput` 为 `root:root 0600`，普通用户无读写权限。按所有者决定（“你用 sudo 跑一条命令(推荐)”），节点上已准备好隔离环境和 `run_check.sh`，需所有者亲自执行一次 `sudo bash ~/xgp_vdev_check_20261119/run_check.sh`。截至 2026-11-21 尚未执行，因此每个按键/轴的期望值与实际值、X/Y 不互换、设备拆除，都还没有在内核上得到证实。
-- **未验证：** Windows（本阶段不做）；v2 落地后与实时仿真器的端到端联调（当前控制器按键仍输出连续值，设备层会按设计拒绝）；SDL/Steam/Proton 的实际识别；端到端延迟；控制器 Y 轴符号（H-C1）。
+- **已完成：** `src/xbox_gamepad_physics/vdev/` 把 `GamepadState` 校验、量化、打包为 Xbox 360 兼容报告，并通过 Linux uinput 发送。设备层不做阈值、死区或平滑；数字通道必须已经是 0/1（契约 v2），否则抛出 `StateValidationError`，从不二值化。
+- **真机内核集成测试通过（2026-11-30）：** 所有者在共享采集站上用 sudo 以 root 运行检查（`/dev/uinput` 为 `root:root 0600`）。第三次运行 188 PASS、0 FAIL、0 SKIP，代码为分支 `fix/uinput-ff-check` 的 087fbfa。覆盖内核身份与能力位、每个按键单独按下/释放、X/Y 不互换、各轴取值与隔离、9 种十字键组合、边沿保留与时序、力反馈完整生命周期、隔离命名空间内的 SDL 2.32.10 回读，以及设备拆除。拆除后没有残留设备、进程或 root 文件。
+- **测试中发现并修复：** 同一 Python 进程内用 python-evdev 上传力反馈会因 GIL 卡住应答线程直到内核 30 秒超时；检查改为由子进程发出力反馈请求（与游戏一致）。设备层改为报告真实 errno，单个请求失败后继续服务。检查里两处期望改为符合内核与 SDL 的实际行为（擦除前内核先停止效果；SDL 用自带名称 “Xbox 360 Controller” 命名 045e:028e）。
+- **未验证：** Windows（本阶段不做）；与实时仿真器的端到端联调；Steam/Proton 与真实游戏的识别；端到端延迟；控制器 Y 轴符号（H-C1）。
+
+## 真机内核集成测试（2026-11-30）
+
+所有者在共享采集站上执行 `sudo bash ~/xgp_vdev_check_20261119/run_check.sh`。节点目录里的 24 个源文件与 `source_manifest.json` 记录的提交逐一核对一致。所有者决定去掉运行前的空闲门禁（原话：“不要加门禁了”），脚本只记录时间。
+
+| 运行 | 代码 | 结果 | 说明 |
+|---|---|---|---|
+| 1 | 5c95edc | 83 PASS、1 FAIL | 力反馈上传卡住 30 秒后超时：检查在设备所在的同一进程里调用 python-evdev `upload_effect`，其 C 实现在 ioctl 期间不释放 GIL，应答线程无法运行；超时后应答线程的 `begin_upload` 因请求已释放而失败，旧代码把 ioctl 的 -1 误报为 errno 1，并让应答线程永久退出。SDL 回读排在力反馈之后，没有执行。 |
+| 2 | c237d71 | 87 PASS、2 FAIL | 力反馈改由子进程发出后完整通过（上传、播放、停止、擦除的字段全部正确）。两处失败都是检查的期望错误：擦除前内核先停止效果（ff-core `erase_effect` 先调用 `playback(id, 0)`），所以显式停止后再擦除会记录两次停止；SDL 对 045e:028e 使用自带名称，按名称比对的身份检查因此拒绝读取。 |
+| 3 | 087fbfa | **188 PASS、0 FAIL、0 SKIP** | 全部通过。 |
+
+第三次运行的要点（root，uid 0；设备节点 `/dev/input/event22`）：
+
+- 内核身份：名称 `Xbox 360 Compatible Virtual Gamepad (xbox_gamepad_physics)`，bustype 3（USB），vendor 1118（0x045e），product 654（0x028e），version 272（0x0110）。
+- 能力位：事件类型 [0, 1, 3, 21]；11 个按键码；8 个轴；FF_RUMBLE；16 个效果槽。ABS 配置 8 行全部符合。
+- 按键：11 个按键各自单独按下/释放；X 为 BTN_X 0x133（307），Y 为 BTN_Y 0x134（308），不互换。
+- 轴与十字键：26 行轴取值与隔离、双扳机同时（LT=0.5→128，RT=1→255）、9 种十字键组合全部通过。
+- 边沿：4 ms 内先按后放的两个边沿都送达，内核时间戳间隔 4.056 ms（要求 ≥3.8 ms）；连续提交耗时 0.071 ms。
+- 力反馈：生命周期 upload、play、stop、stop、erase；字段 effect 0、strong 12345、weak 23456、250 ms、延迟 10 ms 全部一致。
+- SDL（2.32.10，PySDL2 0.9.17）：在私有挂载命名空间中运行，`/dev/input` 只有 `event22`；SDL 枚举到唯一一个手柄，vendor/product 045e:028e、路径 `/dev/input/event22`；SDL 自带名称 “Xbox 360 Controller”；`SDL_IsGameController` 为真，使用 SDL 内置的 X360 Controller 映射（GUID 030016045e0400008e02000010010000）。通过 SDL 读到的 48 行按键（含 X、Y 不互换，Guide 可见）与 48 行轴全部符合。
+- 拆除：事件节点与 sysfs 名称都已消失；没有残留检查进程；目录里没有 root 拥有的文件。
 
 ## uinput 权限要求（准确表述）
 
 集成测试需要以下任一条件，本项目不修改系统配置：
 
-1. 所有者以 root 运行一次检查（已准备，推荐）：`sudo bash ~/xgp_vdev_check_20261119/run_check.sh`。进程退出即销毁设备，不留下系统改动。
+1. 所有者以 root 运行一次检查（本次采用）：进程退出即销毁设备，不留下系统改动。
 2. 或由主机管理员让测试用户对 `/dev/uinput` 拥有读写权限（例如 udev 规则加组，示例见 `docs/virtual_device.md`，未应用）。
 
-节点上的现状（普通用户检查，2026-11-20 09:22 CST）：
+## 采集站空闲检查（历史，2026-11-30 起取消）
 
-```text
-/dev/uinput: crw------- root root (mode 0o600, uid 0, gid 0)
-effective uid/gid 1000/1000; read=false, write=false
-check | channel | evdev code name | expected | actual | PASS/FAIL
-uinput prerequisite | - | - | available prerequisite | /dev/uinput is not readable and writable for this user | SKIP
-Summary: 0 PASS, 0 FAIL, 1 SKIP
-```
-
-这一步证明节点上的复制源码和 Python 3.10.12 环境能干净导入（evdev 1.9.3、PySDL2 0.9.17、pysdl2-dll 2.32.10，SDL2 2.32.10 可加载），不证明设备创建或回读。
-
-## 采集站空闲检查
+所有者 2026-11-30 决定不再设空闲门禁（“不要加门禁了”）：采集服务多次重启，按 PID 排除反复失效。以下为此前的记录。
 
 规则：测试前确认没有采集或遥操作会话。进程命令行匹配（不区分大小写）
 `collection_server|teleop|camera_service|realsense2_camera|ros2 (launch|run)|candump|--mode shadow|dexstation_<node>|s0_run` 即视为繁忙。
@@ -82,6 +93,6 @@ python-evdev 1.9.3 的 `begin_upload`/`begin_erase` 把请求号写到不存在�
 
 ## 后续
 
-1. 所有者在采集站空闲时执行 `sudo bash ~/xgp_vdev_check_20261119/run_check.sh`；之后取回 `result_root.json`/`result_root.log`，逐行核对，并删除节点上的 `~/xgp_vdev_check_20261119`（普通用户即可删除）。
-2. 按键阈值模型 v2 落地后，用实时仿真器输出做端到端联调。
-3. 在 Steam/Proton 与 SDL 游戏中确认识别与映射，并测量延迟。
+1. 与实时仿真器输出做端到端联调。
+2. 在 Steam/Proton 与 SDL 游戏中确认识别与映射（包括 Guide 是否被系统或 Steam 接管），并测量延迟。
+3. 控制器 Y 轴机械符号核对（H-C1）。

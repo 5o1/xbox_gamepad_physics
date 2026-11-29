@@ -3,6 +3,7 @@
 from collections import namedtuple
 import ctypes
 import importlib
+import json
 import os
 import sys
 import threading
@@ -202,6 +203,31 @@ class UinputTests(unittest.TestCase):
         self.assertEqual(records[2]["play_count"], 0)
         self.assertEqual(records[3]["gain"], 123)
         self.assertEqual(len(logs.output), 5)
+
+    def test_failed_request_reports_errno_and_service_continues(self):
+        import errno as errno_codes
+        module = importlib.import_module("xbox_gamepad_physics.vdev.linux_uinput")
+        sink = self.sink()
+        ui = self.evdev.instances[-1]
+        good = ui.dll._uinput_begin_upload
+        calls = []
+        def begin(fd, pointer):
+            calls.append(pointer._obj.request_id)
+            return -1 if len(calls) == 1 else good(fd, pointer)
+        ui.dll = SimpleNamespace(_uinput_begin_upload=begin, _uinput_begin_erase=ui.erase)
+        with patch.object(module.ctypes, "get_errno", return_value=errno_codes.EINVAL), \
+                self.assertLogs("xbox_gamepad_physics.vdev", level="WARNING"):
+            ui.feed(0x101, 1, 3)
+            wait_for(lambda: any(r["kind"] == "error" for r in sink.feedback_log))
+        error = next(r for r in sink.feedback_log if r["kind"] == "error")
+        self.assertEqual((error["event_type"], error["event_code"], error["event_value"]), (0x101, 1, 3))
+        self.assertIn("Errno 22", error["error"])
+        self.assertNotIn("Errno 1]", error["error"])
+        self.assertTrue(sink._thread.is_alive())
+        ui.feed(0x101, 1, 4)
+        wait_for(lambda: any(r["kind"] == "upload" for r in sink.feedback_log))
+        self.assertEqual(ui.acks, [("upload", 4, 0)])
+        self.assertEqual(calls, [3, 4])
 
     def test_bounded_log_snapshot_and_callback_isolation(self):
         entered, release = threading.Event(), threading.Event()
@@ -403,6 +429,7 @@ class AcceptanceLogicTests(unittest.TestCase):
                 module.instances[-1].feed(kind, code, value)
             def erase_effect(self, effect_id):
                 ui = module.instances[-1]
+                ui.feed(0x15, effect_id, 0)  # ff-core stops an effect before erasing it
                 ui.feed(0x101, 2, 41)
                 wait_for(lambda: len(ui.acks) == 2)
             def close(self):
@@ -412,7 +439,23 @@ class AcceptanceLogicTests(unittest.TestCase):
             events.clear()
             return captured
         module.InputDevice = Consumer
+        class InProcessFFConsumer:
+            """Stands in for check.FFConsumer's child process (fake kernel only)."""
+            writable = True
+            def __init__(self, node):
+                self.device = Consumer(node)
+            def upload_rumble(self, strong, weak, length_ms, delay_ms):
+                ff = module.ff
+                return self.device.upload_effect(ff.Effect(0x50, -1, 0, ff.Trigger(0, 0), ff.Replay(length_ms, delay_ms),
+                                                           ff.EffectType(ff_rumble_effect=ff.Rumble(strong, weak))))
+            def play(self, effect_id, count):
+                self.device.write(0x15, effect_id, count)
+            def erase(self, effect_id):
+                self.device.erase_effect(effect_id)
+            def close(self):
+                pass
         with patch.dict(sys.modules, {"evdev": module}), \
+                patch.object(check, "open_ff_consumer", InProcessFFConsumer), \
                 patch.object(check, "prerequisite_reason", return_value=None), \
                 patch.object(check, "matching_names", return_value=[]), \
                 patch.object(check, "drain", side_effect=drain), \
@@ -425,6 +468,92 @@ class AcceptanceLogicTests(unittest.TestCase):
         self.assertGreater(document["summary"]["PASS"], 80)
         self.assertEqual(document["summary"]["SKIP"], 1)
         self.assertEqual(module.instances[-1].destroyed, 1)
+
+    def test_ff_child_answers_each_request_and_reports_errors(self):
+        from io import StringIO
+        from tests.acceptance.linux_uinput import check
+        module = fake_evdev()
+        module.ecodes.FF_RUMBLE, module.ecodes.EV_FF = 0x50, 0x15
+        module.ff.Rumble = lambda strong, weak: (strong, weak)
+        module.ff.Replay = lambda length, delay: (length, delay)
+        module.ff.Trigger = lambda button, interval: (button, interval)
+        module.ff.EffectType = lambda **kwargs: kwargs
+        module.ff.Effect = lambda *args: args
+        calls = []
+        class Device:
+            fd = -1
+            def __init__(self, path):
+                calls.append(("open", path))
+            def upload_effect(self, effect):
+                calls.append(("upload", effect))
+                return 7
+            def write(self, kind, code, value):
+                calls.append(("write", kind, code, value))
+            def erase_effect(self, effect_id):
+                raise OSError(19, "No such device")
+            def close(self):
+                calls.append(("close",))
+        module.InputDevice = Device
+        requests = [dict(op="upload", strong=1, weak=2, length_ms=3, delay_ms=4),
+                    dict(op="play", effect_id=7, count=1), dict(op="erase", effect_id=7),
+                    dict(op="nope"), dict(op="quit"), dict(op="play", effect_id=7, count=0)]
+        replies = []
+        with patch.dict(sys.modules, {"evdev": module}), \
+                patch.object(check.fcntl, "fcntl", return_value=os.O_RDWR), \
+                patch.object(check, "child_send", side_effect=replies.append), \
+                patch.object(check.sys, "stdin", StringIO("".join(json.dumps(r) + "\n" for r in requests))):
+            self.assertEqual(check.ff_child("/dev/input/event-fake"), 0)
+        self.assertEqual(replies[0], dict(kind="ready", writable=True))
+        self.assertEqual(replies[1], dict(kind="upload", effect_id=7))
+        self.assertEqual(replies[2], dict(kind="play"))
+        self.assertEqual(replies[3]["kind"], "erase")
+        self.assertIn("No such device", replies[3]["error"])
+        self.assertIn("unknown op", replies[4]["error"])
+        self.assertEqual(len(replies), 5, "requests after quit must not run")
+        self.assertEqual(calls[0], ("open", "/dev/input/event-fake"))
+        self.assertEqual(calls[1], ("upload", (0x50, -1, 0, (0, 0), (3, 4), {"ff_rumble_effect": (1, 2)})))
+        self.assertEqual(calls[2], ("write", 0x15, 7, 1))
+        self.assertEqual(calls[-1], ("close",))
+
+    def test_ff_consumer_is_a_separate_process_and_raises_child_errors(self):
+        from tests.acceptance.linux_uinput import check
+        script = ("import json,os,sys\n"
+                  "print(json.dumps(dict(kind='ready', writable=True, pid=os.getpid())), flush=True)\n"
+                  "for line in sys.stdin:\n"
+                  "    r = json.loads(line)\n"
+                  "    if r['op'] == 'quit': break\n"
+                  "    print(json.dumps(dict(kind=r['op'], error='OSError: [Errno 22] Invalid argument')), flush=True)\n")
+        consumer = check.FFConsumer("/dev/input/event-fake", command=[sys.executable, "-c", script])
+        try:
+            self.assertTrue(consumer.writable)
+            self.assertNotEqual(consumer.process.pid, os.getpid())
+            with self.assertRaisesRegex(RuntimeError, "upload: OSError: \\[Errno 22\\]"):
+                consumer.upload_rumble(1, 2, 3, 4)
+        finally:
+            consumer.close()
+        self.assertIsNotNone(consumer.process.returncode)
+
+    def test_rumble_failure_is_recorded_and_does_not_abort_later_checks(self):
+        from tests.acceptance.linux_uinput import check
+        class FailingConsumer:
+            writable = True
+            closed = False
+            def __init__(self, node):
+                FailingConsumer.node = node
+            def upload_rumble(self, **kwargs):
+                raise RuntimeError("force-feedback consumer upload: OSError: [Errno 110] Connection timed out")
+            def close(self):
+                FailingConsumer.closed = True
+        results = check.Results()
+        sink = SimpleNamespace(feedback_log=())
+        with patch.object(check, "open_ff_consumer", FailingConsumer), patch("builtins.print"):
+            check.rumble_checks(results, sink, "/dev/input/event-fake")
+        document = results.document()
+        self.assertEqual(document["summary"]["FAIL"], 1)
+        self.assertEqual(document["rows"][0]["check"], "rumble lifecycle")
+        self.assertIn("Errno 110", document["rows"][0]["actual"])
+        self.assertTrue(FailingConsumer.closed)
+        self.assertEqual(FailingConsumer.node, "/dev/input/event-fake")
 
     def test_sdl_refuses_parent_namespace_before_node_access(self):
         from tests.acceptance.linux_uinput import check
@@ -470,20 +599,35 @@ class AcceptanceLogicTests(unittest.TestCase):
 
     def test_sdl_wrong_enumeration_or_identity_reads_nothing(self):
         from tests.acceptance.linux_uinput import check
-        for count, name in ((2, DEVICE_IDENTITY.name), (1, "unrelated")):
+        node = "/dev/input/event-fake"
+        good = (DEVICE_IDENTITY.vendor, DEVICE_IDENTITY.product, node)
+        cases = ((2, good, "expected exactly one"),
+                 (1, (DEVICE_IDENTITY.vendor, 0x02ea, node), "identity mismatch"),
+                 (1, (DEVICE_IDENTITY.vendor, DEVICE_IDENTITY.product, "/dev/input/event9"), "identity mismatch"),
+                 # SDL renames 045e:028e itself; identity still passes, so the next gate is reached.
+                 (1, good, "SDL_IsGameController"))
+        for count, (vendor, product, path), reason in cases:
             module = ModuleType("sdl2")
             module.SDL_INIT_JOYSTICK, module.SDL_INIT_GAMECONTROLLER = 1, 2
             module.SDL_Init = lambda flags: 0
             module.SDL_NumJoysticks = lambda: count
-            module.SDL_JoystickNameForIndex = lambda index: name.encode()
-            module.SDL_JoystickGetDeviceVendor = lambda index: DEVICE_IDENTITY.vendor
-            module.SDL_JoystickGetDeviceProduct = lambda index: DEVICE_IDENTITY.product
+            module.SDL_JoystickNameForIndex = lambda index: b"Xbox 360 Controller"
+            module.SDL_JoystickGetDeviceVendor = lambda index, v=vendor: v
+            module.SDL_JoystickGetDeviceProduct = lambda index, p=product: p
+            module.SDL_JoystickPathForIndex = lambda index, d=path: d.encode()
+            module.SDL_JoystickGetDeviceGUID = lambda index: None
+            module.SDL_JoystickGetGUIDString = lambda guid, buffer, size: None
+            module.SDL_IsGameController = lambda index: False
             module.SDL_Quit = unittest.mock.Mock()
             module.SDL_GameControllerGetButton = unittest.mock.Mock(side_effect=AssertionError("must not read"))
-            with self.subTest(count=count, name=name), patch.dict(sys.modules, {"sdl2": module}), \
+            with self.subTest(count=count, identity=(vendor, product, path)), \
+                    patch.dict(sys.modules, {"sdl2": module}), \
+                    patch.dict(os.environ, {"SDL_JOYSTICK_DEVICE": node}), \
                     patch.object(check, "child_send") as send:
                 check.sdl_read_loop()
-            self.assertEqual(send.call_args.args[0]["kind"], "fail")
+            message = send.call_args.args[0]
+            self.assertEqual(message["kind"], "fail")
+            self.assertIn(reason, message["reason"])
             module.SDL_GameControllerGetButton.assert_not_called()
             module.SDL_Quit.assert_called_once()
 

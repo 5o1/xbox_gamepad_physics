@@ -43,7 +43,13 @@ v2 已落地：`GamepadSignalController` 对每个数字键（含 D-pad 每个�
 所有轴 fuzz = flat = resolution = 0，不在设备层加死区或平滑。Pair 不上报。
 
 Guide 的交付：设备始终把 guide 作为 BTN_MODE 发送，与其他按键相同，不改成键盘键。
-各消费者能否看到它（SDL、Steam、Proton 等可能被系统或 Steam 接管）在实测后逐个记录。
+各消费者能否看到它（SDL、Steam、Proton 等可能被系统或 Steam 接管）在实测后逐个记录：
+
+| 消费者 | 结果 | 依据 |
+|---|---|---|
+| Linux evdev（内核） | 可见，BTN_MODE | 2026-11-30 真机集成测试 |
+| SDL 2.32.10（evdev 路径，隔离命名空间，无 Steam） | 可见，SDL_CONTROLLER_BUTTON_GUIDE | 2026-11-30 真机集成测试 |
+| Steam、Proton、真实游戏 | 未测 | — |
 负责人 2026-11-29 选择这一方案（调研列出的选项 (a)），原话：“2. a”。
 Windows 上公开的 XInputGetState 和 Windows.Gaming.Input 标准 gamepad 都没有 Guide 通道；
 Windows 后端尚未实现，届时另议。
@@ -76,7 +82,13 @@ Xbox 360 布局没有位置的通道（misc、背键、触摸板）若非零则�
 设备声明 `EV_FF`/`FF_RUMBLE`（16 个效果槽）。后台线程及时应答上传与删除请求，
 并把上传、删除、播放、停止、增益记录到 `feedback_log` 和
 `logging.getLogger("xbox_gamepad_physics.vdev")`。FF_RUMBLE 的强/弱两路幅值不能表示
-One S 的扳机马达；反馈不会转发给任何设备、仿真或电机。
+One S 的扳机马达；反馈不会转发给任何设备、仿真或电机。单个请求应答失败（例如请求方已超时）
+记为 `error` 并继续服务后续请求；只有读取 uinput 句柄失败才停止后台线程。
+
+内核在应答前会阻塞请求方最多 30 秒，应答线程需要拿到 Python GIL 才能运行。python-evdev 的
+`upload_effect`/`erase_effect` 在 ioctl 期间不释放 GIL，所以不能在创建设备的同一 Python 进程里
+用它们上传效果：那样应答线程无法运行，请求会在 30 秒后超时。游戏等消费者本来就在别的进程，
+验收检查也改为在子进程里发出力反馈请求。
 
 ## 安装与权限
 

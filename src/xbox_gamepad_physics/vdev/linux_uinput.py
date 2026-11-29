@@ -53,10 +53,21 @@ def _owned_uinput_class(evdev):
         def _begin(self, request_id, structure, native_name):
             request = structure()
             request.request_id = request_id
-            result = getattr(self.dll, native_name)(self.fd, ctypes.byref(request))
+            result = getattr(self._errno_dll(), native_name)(self.fd, ctypes.byref(request))
             if result:
-                raise OSError(abs(result), f"{native_name} failed")
+                # The native bridge returns ioctl's -1; the cause is in errno.
+                code = ctypes.get_errno() or errno.EIO
+                raise OSError(code, f"{native_name} failed ({os.strerror(code)})")
             return request
+
+        def _errno_dll(self):
+            # python-evdev loads its bridge without use_errno; reload it with it.
+            dll = getattr(self, "_ff_dll", None)
+            if dll is None:
+                name = getattr(self.dll, "_name", None)
+                dll = ctypes.CDLL(name, use_errno=True) if name else self.dll
+                self._ff_dll = dll
+            return dll
 
         def begin_upload(self, request_id):
             return self._begin(request_id, evdev.ff.UInputUpload, "_uinput_begin_upload")
@@ -231,15 +242,22 @@ class UinputXbox360Sink:
         while not self._stop.is_set():
             try:
                 ready, _, _ = select.select([self._ui.fd], [], [], 0.05)
-                if ready:
-                    for event in self._ui.read():
-                        self._service_feedback(event)
+                events = list(self._ui.read()) if ready else ()
             except BlockingIOError:
                 continue
             except (OSError, self._evdev.UInputError):
                 if not self._stop.is_set():
                     _LOG.exception("uinput feedback service failed")
                 return
+            for event in events:
+                try:
+                    self._service_feedback(event)
+                except (OSError, self._evdev.UInputError) as exc:
+                    # One request can fail (e.g. the requester already timed
+                    # out); keep serving later requests.
+                    self._record("error", event_type=event.type, event_code=event.code,
+                                 event_value=event.value, error=f"{type(exc).__name__}: {exc}")
+                    _LOG.warning("uinput feedback request failed: %s", exc)
 
     def close(self) -> None:
         with self._lock:

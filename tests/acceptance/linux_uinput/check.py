@@ -232,35 +232,131 @@ def input_checks(results, evdev, driver):
     results.metadata["edge_timing"] = dict(submit_duration_ms=submit_gap_ms, kernel_gap_ms=gap_ms)
 
 
-def rumble_checks(results, evdev, device, sink):
-    writable = (fcntl.fcntl(device.fd, fcntl.F_GETFL) & os.O_ACCMODE) == os.O_RDWR
-    if not writable:
-        results.skip("rumble", "The created event node was opened read-only; FF requires write access")
-        return
-    ff, codes = evdev.ff, evdev.ecodes
-    effect = ff.Effect(codes.FF_RUMBLE, -1, 0, ff.Trigger(0, 0), ff.Replay(250, 10),
-                       ff.EffectType(ff_rumble_effect=ff.Rumble(12345, 23456)))
-    effect_id = None
-    start = len(sink.feedback_log)
+FF_REQUEST_TIMEOUT_S = 35.0  # beyond the kernel's 30 s uinput request timeout
+RUMBLE = dict(strong=12345, weak=23456, length_ms=250, delay_ms=10)
+
+
+class FFConsumer:
+    """A force-feedback client in its own process, as a game would be.
+
+    python-evdev's upload_effect/erase_effect hold the GIL during the EVIOCSFF/
+    EVIOCRMFF ioctl. Issued from the sink's own process they would starve the
+    sink's acknowledgment thread until the kernel's 30 s request timeout.
+    """
+
+    def __init__(self, node, command=None):
+        self.process = subprocess.Popen(
+            command or [sys.executable, "-m", "tests.acceptance.linux_uinput.check", "--ff-child", node],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1)
+        try:
+            ready = pipe_message(self.process, 10.0, "force-feedback consumer")
+            if ready.get("kind") != "ready":
+                raise RuntimeError(f"force-feedback consumer did not start: {ready}")
+        except BaseException:
+            self.close()
+            raise
+        self.writable = bool(ready.get("writable"))
+
+    def request(self, op, timeout=TIMEOUT_S, **fields):
+        self.process.stdin.write(json.dumps(dict(op=op, **fields)) + "\n")
+        self.process.stdin.flush()
+        reply = pipe_message(self.process, timeout, "force-feedback consumer")
+        if reply.get("kind") != op or reply.get("error"):
+            raise RuntimeError(f"force-feedback consumer {op}: {reply.get('error', reply)}")
+        return reply
+
+    def upload_rumble(self, strong, weak, length_ms, delay_ms):
+        return self.request("upload", FF_REQUEST_TIMEOUT_S, strong=strong, weak=weak,
+                            length_ms=length_ms, delay_ms=delay_ms)["effect_id"]
+
+    def play(self, effect_id, count):
+        self.request("play", effect_id=effect_id, count=count)
+
+    def erase(self, effect_id):
+        self.request("erase", FF_REQUEST_TIMEOUT_S, effect_id=effect_id)
+
+    def close(self):
+        stop_child(self.process)
+
+
+def open_ff_consumer(node):
+    return FFConsumer(node)
+
+
+def ff_child(node):
+    """Consumer side of the rumble check; touches only the node it is given."""
+    import evdev
+
+    device = evdev.InputDevice(node)
     try:
-        effect_id = device.upload_effect(effect)
-        wait_until(lambda: any(r["kind"] == "upload" for r in sink.feedback_log[start:]))
-        device.write(codes.EV_FF, effect_id, 1)
-        wait_until(lambda: any(r["kind"] == "play" for r in sink.feedback_log[start:]))
-        device.write(codes.EV_FF, effect_id, 0)
-        wait_until(lambda: any(r["kind"] == "stop" for r in sink.feedback_log[start:]))
+        writable = (fcntl.fcntl(device.fd, fcntl.F_GETFL) & os.O_ACCMODE) == os.O_RDWR
+        child_send(dict(kind="ready", writable=writable))
+        ff, codes = evdev.ff, evdev.ecodes
+        for line in sys.stdin:
+            request = json.loads(line)
+            op = request.get("op")
+            if op == "quit":
+                return 0
+            try:
+                if op == "upload":
+                    effect = ff.Effect(codes.FF_RUMBLE, -1, 0, ff.Trigger(0, 0),
+                                       ff.Replay(request["length_ms"], request["delay_ms"]),
+                                       ff.EffectType(ff_rumble_effect=ff.Rumble(request["strong"], request["weak"])))
+                    child_send(dict(kind=op, effect_id=device.upload_effect(effect)))
+                elif op == "play":
+                    device.write(codes.EV_FF, request["effect_id"], request["count"])
+                    child_send(dict(kind=op))
+                elif op == "erase":
+                    device.erase_effect(request["effect_id"])
+                    child_send(dict(kind=op))
+                else:
+                    child_send(dict(kind=op, error=f"unknown op {op!r}"))
+            except OSError as exc:
+                child_send(dict(kind=op, error=f"{type(exc).__name__}: {exc}"))
     finally:
-        if effect_id is not None:
-            device.erase_effect(effect_id)
-    wait_until(lambda: any(r["kind"] == "erase" for r in sink.feedback_log[start:]))
+        device.close()
+    return 0
+
+
+def rumble_checks(results, sink, node):
+    start = len(sink.feedback_log)
+    effect_id = None
+    try:
+        consumer = open_ff_consumer(node)
+    except (OSError, RuntimeError, TimeoutError) as exc:
+        results.row("rumble lifecycle", "consumer process", "FF_RUMBLE", "consumer ready",
+                    f"{type(exc).__name__}: {exc}", status="FAIL")
+        return
+    try:
+        if not consumer.writable:
+            results.skip("rumble", "The created event node opened read-only in the consumer; FF requires write access")
+            return
+        effect_id = consumer.upload_rumble(**RUMBLE)
+        wait_until(lambda: any(r["kind"] == "upload" for r in sink.feedback_log[start:]))
+        consumer.play(effect_id, 1)
+        wait_until(lambda: any(r["kind"] == "play" for r in sink.feedback_log[start:]))
+        consumer.play(effect_id, 0)
+        wait_until(lambda: any(r["kind"] == "stop" for r in sink.feedback_log[start:]))
+        consumer.erase(effect_id)
+        wait_until(lambda: any(r["kind"] == "erase" for r in sink.feedback_log[start:]))
+    except (OSError, RuntimeError, TimeoutError) as exc:
+        results.row("rumble lifecycle", "consumer requests", "FF_RUMBLE", ["upload", "play", "stop", "erase"],
+                    f"{type(exc).__name__}: {exc}; sink log: "
+                    f"{[r['kind'] for r in sink.feedback_log[start:]]}", status="FAIL")
+        return
+    finally:
+        consumer.close()
     records = list(sink.feedback_log[start:])
+    # Erase stops the effect first (ff-core erase_effect: playback(id, 0), then
+    # erase), so an explicit stop followed by erase logs two stops.
     results.row("rumble lifecycle", "receive and log only", "FF_RUMBLE",
-                ["upload", "play", "stop", "erase"], [r["kind"] for r in records])
+                ["upload", "play", "stop", "stop", "erase"], [r["kind"] for r in records])
     for kind in ("upload", "play", "stop", "erase"):
         record = next((r for r in records if r["kind"] == kind), {})
         expected = dict(effect_id=effect_id)
         if kind != "erase":
-            expected.update(strong_magnitude=12345, weak_magnitude=23456, length_ms=250, delay_ms=10)
+            expected.update(strong_magnitude=RUMBLE["strong"], weak_magnitude=RUMBLE["weak"],
+                            length_ms=RUMBLE["length_ms"], delay_ms=RUMBLE["delay_ms"])
         if kind in ("play", "stop"):
             expected["play_count"] = int(kind == "play")
         results.row("rumble fields", kind, "FF_RUMBLE", expected,
@@ -334,13 +430,18 @@ def sdl_read_loop():
         if count != 1:
             child_send(dict(kind="fail", reason=f"Isolated SDL enumerated {count} joysticks; expected exactly one"))
             return 0
-        actual = dict(name=(sdl2.SDL_JoystickNameForIndex(0) or b"").decode(),
-                      vendor=sdl2.SDL_JoystickGetDeviceVendor(0),
-                      product=sdl2.SDL_JoystickGetDeviceProduct(0))
-        expected = dict(name=DEVICE_IDENTITY.name, vendor=DEVICE_IDENTITY.vendor,
-                        product=DEVICE_IDENTITY.product)
+        # SDL names known VID/PIDs itself (045e:028e -> "Xbox 360 Controller"),
+        # so identity is the device path and VID/PID inside the private
+        # /dev/input that holds only our node; the SDL name is recorded only.
+        path_for_index = getattr(sdl2, "SDL_JoystickPathForIndex", None)
+        actual = dict(vendor=sdl2.SDL_JoystickGetDeviceVendor(0),
+                      product=sdl2.SDL_JoystickGetDeviceProduct(0),
+                      path=(path_for_index(0) or b"").decode() if path_for_index else None)
+        expected = dict(vendor=DEVICE_IDENTITY.vendor, product=DEVICE_IDENTITY.product,
+                        path=os.environ["SDL_JOYSTICK_DEVICE"] if path_for_index else None)
+        sdl_name = (sdl2.SDL_JoystickNameForIndex(0) or b"").decode()
         if actual != expected:
-            child_send(dict(kind="fail", reason=f"Isolated SDL identity mismatch: {actual!r}"))
+            child_send(dict(kind="fail", reason=f"Isolated SDL identity mismatch: {actual!r} (SDL name {sdl_name!r})"))
             return 0
         guid = ctypes.create_string_buffer(33)
         sdl2.SDL_JoystickGetGUIDString(sdl2.SDL_JoystickGetDeviceGUID(0), guid, len(guid))
@@ -358,7 +459,7 @@ def sdl_read_loop():
         mapping = mapping_bytes.decode() if mapping_bytes else None
         version = sdl2.SDL_version()
         sdl2.SDL_GetVersion(ctypes.byref(version))
-        child_send(dict(kind="ready", identity=actual, guid=guid.value.decode(),
+        child_send(dict(kind="ready", identity=actual, sdl_name=sdl_name, guid=guid.value.decode(),
                         is_game_controller=is_controller, mapping=mapping,
                         version=[version.major, version.minor, version.patch],
                         private_nodes=os.listdir("/dev/input"),
@@ -381,12 +482,12 @@ def sdl_read_loop():
         sdl2.SDL_Quit()
 
 
-def pipe_message(process, timeout=5.0):
+def pipe_message(process, timeout=5.0, what="isolated SDL child"):
     if not select.select([process.stdout], [], [], timeout)[0]:
-        raise TimeoutError("Timed out waiting for the isolated SDL child")
+        raise TimeoutError(f"Timed out waiting for the {what}")
     line = process.stdout.readline()
     if not line:
-        raise RuntimeError(process.stderr.read().strip() or f"SDL child exited {process.poll()}")
+        raise RuntimeError(process.stderr.read().strip() or f"{what} exited {process.poll()}")
     return json.loads(line)
 
 
@@ -427,8 +528,9 @@ def sdl_checks(results, driver, node):
         return
     try:
         results.metadata["sdl"] = {key: value for key, value in message.items() if key != "kind"}
-        results.row("SDL identity", "name/vendor/product", "SDL_JoystickGetDevice*",
-                    dict(name=DEVICE_IDENTITY.name, vendor=DEVICE_IDENTITY.vendor, product=DEVICE_IDENTITY.product),
+        results.row("SDL identity", "vendor/product/path", "SDL_JoystickGetDevice*/PathForIndex",
+                    dict(vendor=DEVICE_IDENTITY.vendor, product=DEVICE_IDENTITY.product,
+                         path=node if message["identity"].get("path") is not None else None),
                     message["identity"])
         results.row("SDL mapping", "game controller", "SDL_IsGameController", True, message["is_game_controller"])
         results.row("SDL mapping", "GUID", "SDL_JoystickGetGUIDString", "nonempty GUID", message["guid"],
@@ -514,7 +616,7 @@ def run_checks():
         identity_checks(results, evdev, device)
         driver = Driver(output, device)
         input_checks(results, evdev, driver)
-        rumble_checks(results, evdev, device, sink)
+        rumble_checks(results, sink, node)
         sdl_checks(results, driver, node)
     except Exception as exc:
         results.row("execution", "owned device", "-", "completed checks", f"{type(exc).__name__}: {exc}", status="FAIL")
@@ -540,10 +642,13 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", type=Path, help="Write all rows, metadata, and counts as JSON")
     parser.add_argument("--sdl-child", help=argparse.SUPPRESS)
+    parser.add_argument("--ff-child", help=argparse.SUPPRESS)
     parser.add_argument("--parent-namespace", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if args.sdl_child:
         return sdl_child(args.sdl_child, args.parent_namespace)
+    if args.ff_child:
+        return ff_child(args.ff_child)
     document = run_checks()
     if args.json:
         args.json.write_text(json.dumps(document, indent=2) + "\n")
