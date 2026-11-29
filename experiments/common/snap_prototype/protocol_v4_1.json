@@ -1,0 +1,79 @@
+{
+  "protocol_id": "snap-prototype-20261130-v4.1",
+  "registered": "2026-11-30",
+  "base": "protocol_v4.json (snap-prototype-20261129-v4): same cases (184 point-force, 32 articulated sphere-probe), curves, Fp, K1-K6 and thresholds, hold_state rule, fingertip presser, configuration under test and reproduction gate.",
+  "status": "registered before any v4.1 run; frozen; validates the releasing staircase (owner 2026-11-30, '修')",
+  "owner_decisions": [
+    "2026-11-29 parameters: derived modeling choices per mechanism family (references/full_controls.json snap_switch_model)",
+    "2026-11-29 D2 = d: SAPIEN a5 pre-step hook with a C++ band gate; the relay stays in Python (src/xbox_gamepad_physics/robotwin/snap.py)",
+    "2026-11-30 '修' (fix it): remove the ~1.1 Fp one-step restoring-force jump at release under position control"
+  ],
+  "changes": {
+    "curves": {
+      "A": {
+        "u_p": 0.35,
+        "u_v": 0.75,
+        "u_r": 0.6,
+        "u_a": 0.25,
+        "f_v": 0.5,
+        "f_rel": 0.35,
+        "f0": 0.3,
+        "Fp": 0.867
+      },
+      "Guide": {
+        "u_p": 0.35,
+        "u_v": 0.75,
+        "u_r": 0.6,
+        "u_a": 0.25,
+        "f_v": 0.5,
+        "f_rel": 0.35,
+        "f0": 0.3,
+        "Fp": 0.867
+      },
+      "LB": {
+        "u_p": 0.35,
+        "u_v": 0.75,
+        "u_r": 0.6,
+        "u_a": 0.25,
+        "f_v": 0.5,
+        "f_rel": 0.35,
+        "f0": 0.3,
+        "Fp": 2.18
+      },
+      "Dpad_up": {
+        "u_p": 0.4,
+        "u_v": 0.75,
+        "u_r": 0.6,
+        "u_a": 0.25,
+        "f_v": 0.55,
+        "f_rel": 0.35,
+        "f0": 0.0,
+        "Fp": 0.0144
+      }
+    },
+    "release_unload_steps": {
+      "max_level_step": 0.1,
+      "plateau_stiffness_fraction": 0.001
+    },
+    "relay": "The production relay (src/xbox_gamepad_physics/robotwin/snap.py) with the releasing staircase: pressed -> releasing at q <= q_r; while releasing, the pressed branch above q_r and flat plateaus on [q_a, q_r] (levels from f_release to f_H(u_a) in steps <= max_level_step, a boundary at r_on); releasing -> released at q < q_a; releasing -> pressed at q >= q_v.",
+    "drive": "Each step the harness applies snap.drive_of(law, state, side), the drive the production relay writes (it may be a plateau), and records drive_k and drive_target in the trace.",
+    "K6": "The potential in the energy residual is that of the drive in effect during each step: 0.5 drive_k (q - drive_target)^2. v1-v4 traces have no drive arrays and keep the two-branch potential.",
+    "z": "z is the relay's pressed state (pressing or pressed) as in v4, so the K criteria and the expected switch counts are unchanged.",
+    "K3_release_reference": "f_release * Fp (0.35 Fp, the same value as v3)",
+    "hold_state": "C2b/C2d/C2e 'down' means q >= q_r (the stable pressed region of the armed relay) instead of q > q_v. Reason: with u_r above u_p, a hold force below f_valley rests stably between q_r and q_v (D-pad: 0.5 Fp rests at u = 0.71 < u_v = 0.75); q > q_v was tied to the placeholder curve, where the valley hold rested exactly at q_v. 'up' (C2a/C2c) is unchanged (q < q_p)."
+  },
+  "fingertip_presser": "Unchanged from protocol_v3.json: separate fixed-root one-link articulation with a sphere; PhysX joint position drive (k = 1e7, critical damping) whose target and velocity target are set each step and solved implicitly by the solver; no explicit per-step force loop (set_qf([0]) once at setup).",
+  "configuration_under_test": {
+    "wheel": "3.0.3+concon.physx5.6.1.a5",
+    "scene_flag": "enable_external_forces_every_iteration = True",
+    "iterations": "1 ms 10/1, 4 ms 64/16",
+    "cfm": "default"
+  },
+  "report_only": [
+    "per case: relay pressed-state switch count, drive writes, contact (q >= r_on) flips",
+    "sphere-probe cases: largest positive per-step jump of the measured generalized load during unloading (the release step) and largest negative jump during loading (the press drop), compared with the v4 run of 2026-11-29",
+    "1 ms and 4 ms side by side"
+  ],
+  "go_no_go_rule": "All K1-K6 pass in every case at 1 and 4 ms and the pressed-state switch counts equal each case's expectation. Any failure is reported with values; nothing is tuned.",
+  "reproduction_gate": "Critical, before the matrix: with activate_v4(None) the parameterized harness reproduces two v3 fingertip cells (A 1 ms C5r@r4, Guide 4 ms C5t@r7) metric for metric (rtol 1e-9, atol 1e-12) on the a5 wheel, as protocol v3 did on l2dev1 (a5 = l2dev1 flag physics; bitwise equal to a4 by default)."
+}

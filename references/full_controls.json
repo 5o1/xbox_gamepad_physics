@@ -374,7 +374,7 @@
     "accepted_known_error": {
       "decision_date": "2026-10-11",
       "decision_by": "owner",
-      "description": "Approximately 1\u20131.5 mm of outward expansion in the touchable D-pad and stick-opening regions is provisionally accepted; revise after simulation experiments establish its effect on results"
+      "description": "Approximately 1–1.5 mm of outward expansion in the touchable D-pad and stick-opening regions is provisionally accepted; revise after simulation experiments establish its effect on results"
     },
     "internal_filter": {
       "g0_g1": "preserve existing",
@@ -395,7 +395,7 @@
       "triggers": 0.35,
       "sticks": 0.81
     },
-    "method": "Closed meshbase volume \u00d7 density \u00d7 component fill factor; the body receives the remaining mass",
+    "method": "Closed meshbase volume × density × component fill factor; the body receives the remaining mass",
     "minimum_moving_mass_kg": 0.0002,
     "minimum_diagonal_inertia_kg_m2": 1e-10,
     "stick_fill_derivation": {
@@ -466,7 +466,7 @@
       "button normalized travel",
       "D-pad normalized rocker magnitude"
     ],
-    "derivation": "2026-10-12 owner-selected 0.02 radial stick deadzone for simulation/game input. With the unchanged owner-selected PhysX tilt-joint friction coefficient 0.1, spring return can stop at normalized residuals about 0.005\u20130.0101; 0.02 leaves margin. This is a simulation setting, not a measured hardware value. Inside the radial deadzone output is zero, outside it values are not rescaled. The 2026-10-09 shake-experiment friction provenance is retained in control_groups.sticks.tilt_joint_friction_basis; the remaining 1e-4 device epsilon is unchanged.",
+    "derivation": "2026-10-12 owner-selected 0.02 radial stick deadzone for simulation/game input. With the unchanged owner-selected PhysX tilt-joint friction coefficient 0.1, spring return can stop at normalized residuals about 0.005–0.0101; 0.02 leaves margin. This is a simulation setting, not a measured hardware value. Inside the radial deadzone output is zero, outside it values are not rescaled. The 2026-10-09 shake-experiment friction provenance is retained in control_groups.sticks.tilt_joint_friction_basis; the remaining 1e-4 device epsilon is unchanged.",
     "external_behavior_references": {
       "microsoft_xinput": {
         "url": "https://learn.microsoft.com/en-us/windows/win32/xinput/getting-started-with-xinput#dead-zone",
@@ -494,7 +494,7 @@
       "r_on_derivation": "r_on = (u_p_peak + u_v_valley) / 2: the midpoint of the loading snap-through segment of the named curve, where the load curve's force falls with travel (negative stiffness) and |df/du| is largest. The controller computes r_on from the curve at load time; the recorded r_on is a reviewed copy and a mismatch is rejected.",
       "owner_decision": {
         "date": "2026-11-29",
-        "verbatim": "\u4e0d\u53ef\u80fd\u505a\u6210\u6309\u5230\u5e95\u624d\u63a5\u901a\uff0c\u4f1a\u56e0\u4e3a\u7269\u7406\u5f15\u64ce\u4ea7\u751f\u5267\u70c8\u6296\u52a8\u3002\u8fd9\u4e2a\u95ee\u9898\u8981\u7ed3\u5408\u53cd\u8f6c\u66f2\u7ebf\uff0c\u53d6\u66f2\u7ebf\u529b\u5bf9\u884c\u7a0b\u659c\u7387\u5feb\u7684\u4e00\u6bb5\uff0c\u4ece\u800c\u964d\u4f4e\u521a\u597d\u505c\u5728\u4e2d\u95f4\u72b6\u6001\u7684\u6982\u7387",
+        "verbatim": "不可能做成按到底才接通，会因为物理引擎产生剧烈抖动。这个问题要结合反转曲线，取曲线力对行程斜率快的一段，从而降低刚好停在中间状态的概率",
         "rendering": "Contact at full travel is impossible because the engine jitters at the end stop. Combine it with the snap curve: take the segment where force changes steeply with travel, so the key rarely rests in the intermediate state."
       },
       "hysteresis": "None in signal code (owner rules 2026-11-05/10: no latches or writes to the signal output beyond a physical switch model). Force hysteresis comes from the snap model's relay memory: on loading the key snaps through r_on; on unloading it returns along the pressed branch.",
@@ -507,7 +507,7 @@
           "unit": "normalized joint travel u = q/T (dimensionless)",
           "source": "experiments/common/snap_prototype/protocol_v3.json",
           "parameter_source": "experiments/common/snap_prototype/protocol.json curves.placeholder_positions_u; unchanged by protocol_v2.json and protocol_v3.json",
-          "status": "placeholder positions from the registered snap protocol v3; no 1708 contact measurement. Used only to carry the L3/R3 threshold: Owner 2026-11-29 ('\u4fdd\u6301\u7ebf\u6027\u6a21\u578b', keep the linear model): the stick click keeps the owner's 2026-11-05 preloaded linear drive (control_groups.sticks.click_threshold_model: 7.4 N preload, 1000 N/m, T 0.4 mm, no snap-through, no drop segment). Its r_on 0.55 is retained from the protocol-v3 placeholder curve midpoint as a modeling choice; it is not derived from the stick's force curve. The snap relay does not apply to L3/R3.",
+          "status": "placeholder positions from the registered snap protocol v3; no 1708 contact measurement. Used only to carry the L3/R3 threshold: Owner 2026-11-29 ('保持线性模型', keep the linear model): the stick click keeps the owner's 2026-11-05 preloaded linear drive (control_groups.sticks.click_threshold_model: 7.4 N preload, 1000 N/m, T 0.4 mm, no snap-through, no drop segment). Its r_on 0.55 is retained from the protocol-v3 placeholder curve midpoint as a modeling choice; it is not derived from the stick's force curve. The snap relay does not apply to L3/R3.",
           "hardware_measured": false
         },
         "rubber_dome_v1": {
@@ -576,12 +576,12 @@
         "left_stick": {
           "curve": "snap_prototype_placeholder_v3",
           "r_on": 0.55,
-          "basis": "Owner 2026-11-29 ('\u4fdd\u6301\u7ebf\u6027\u6a21\u578b', keep the linear model): the stick click keeps the owner's 2026-11-05 preloaded linear drive (control_groups.sticks.click_threshold_model: 7.4 N preload, 1000 N/m, T 0.4 mm, no snap-through, no drop segment). Its r_on 0.55 is retained from the protocol-v3 placeholder curve midpoint as a modeling choice; it is not derived from the stick's force curve. The snap relay does not apply to L3/R3."
+          "basis": "Owner 2026-11-29 ('保持线性模型', keep the linear model): the stick click keeps the owner's 2026-11-05 preloaded linear drive (control_groups.sticks.click_threshold_model: 7.4 N preload, 1000 N/m, T 0.4 mm, no snap-through, no drop segment). Its r_on 0.55 is retained from the protocol-v3 placeholder curve midpoint as a modeling choice; it is not derived from the stick's force curve. The snap relay does not apply to L3/R3."
         },
         "right_stick": {
           "curve": "snap_prototype_placeholder_v3",
           "r_on": 0.55,
-          "basis": "Owner 2026-11-29 ('\u4fdd\u6301\u7ebf\u6027\u6a21\u578b', keep the linear model): the stick click keeps the owner's 2026-11-05 preloaded linear drive (control_groups.sticks.click_threshold_model: 7.4 N preload, 1000 N/m, T 0.4 mm, no snap-through, no drop segment). Its r_on 0.55 is retained from the protocol-v3 placeholder curve midpoint as a modeling choice; it is not derived from the stick's force curve. The snap relay does not apply to L3/R3."
+          "basis": "Owner 2026-11-29 ('保持线性模型', keep the linear model): the stick click keeps the owner's 2026-11-05 preloaded linear drive (control_groups.sticks.click_threshold_model: 7.4 N preload, 1000 N/m, T 0.4 mm, no snap-through, no drop segment). Its r_on 0.55 is retained from the protocol-v3 placeholder curve midpoint as a modeling choice; it is not derived from the stick's force curve. The snap relay does not apply to L3/R3."
         },
         "left_shoulder": {
           "curve": "tact_switch_v1",
@@ -633,11 +633,11 @@
     "status": "Modeling choice (owner 2026-11-29); not hardware calibrated. Used by the RoboTwin snap relay (src/xbox_gamepad_physics/robotwin/snap.py, 2026-11-29; validated by snap protocol v4, CPU PhysX). The linear drives in control_groups.*.reference_force_n remain the RoboTwin scripted-mode drive and the MuJoCo and Isaac button dynamics; sticks.click_* are unchanged.",
     "owner_decision": {
       "date": "2026-11-29",
-      "verbatim": "\u6ca1\u6709\u5b9e\u6d4b\u503c\uff0c\u8bf7\u4f60\u63a8\u7406\u51fa\u4e00\u4e2a\u5408\u9002\u7684\u503c\uff08\u7ed3\u5408\u5b9e\u9645\u4ee5\u53ca\u9002\u5e94\u6211\u4eec\u9700\u8981\u7684\u4eff\u771f\u4efb\u52a1\u7684\u6309\u94ae\u884c\u4e3a\uff09",
+      "verbatim": "没有实测值，请你推理出一个合适的值（结合实际以及适应我们需要的仿真任务的按钮行为）",
       "rendering": "There are no measured values; reason out suitable values that combine real devices with the button behavior our simulation tasks need."
     },
-    "model": "Dual-branch armed relay (snap protocol v3 reduced model generalized), u = q/T, forces in units of Fp. Released branch f_H(u) = f_preload + (1 - f_preload) u / u_p_peak; pressed branch f_L(u) = f_valley + s_L (u - u_v_valley) with s_L = (f_valley - f_release) / (u_v_valley - u_r_release). Relay on the position read at the start of each step: released -> pressed (unarmed) when u >= u_p_peak; unarmed -> armed when u >= u_r_release; unarmed -> released when u < u_p_peak (aborted press); armed -> releasing (released branch) when u <= u_r_release; releasing -> released when u < u_p_peak; releasing -> armed (pressed branch) when u >= u_v_valley. The pressed branch is active in unarmed and armed, the released branch in released and releasing. When u_r_release <= u_p_peak arming is immediate, releasing ends at once, and this equals the classic two-state relay. D-pad rocker joints are two-sided (mirrored for q < 0). u_a_unload_rejoin is used only by the continuous reference curve for scoring.",
-    "structure": "u_p_peak < r_on < u_r_release < u_v_valley with an armed release (see model): for force-driven loads no stable rest lies in (u_p_peak, u_r_release), so r_on is crossed only during the loading and the unloading snap. A position-servo (for example a robot fingertip held in place) can hold the key anywhere, including r_on, where the stateless contact rule can flicker. Presses near 1 Fp reach the hard stop (f_L(1) < 1).",
+    "model": "Dual-branch armed relay (snap protocol v3 reduced model generalized), u = q/T, forces in units of Fp. Released branch f_H(u) = f_preload + (1 - f_preload) u / u_p_peak; pressed branch f_L(u) = f_valley + s_L (u - u_v_valley) with s_L = (f_valley - f_release) / (u_v_valley - u_r_release). Relay on the position read at the start of each step: released -> pressed (unarmed) when u >= u_p_peak; unarmed -> armed when u >= u_r_release; unarmed -> released when u < u_p_peak (aborted press); armed -> releasing when u <= u_r_release; releasing -> released when u < u_a_unload_rejoin; releasing -> armed (pressed branch) when u >= u_v_valley. The pressed branch is active in unarmed and armed, the released branch in released. While releasing, the drive follows the reference unload segment [u_a_unload_rejoin, u_r_release] as a staircase of flat plateaus (release_unload_steps), so a position-held release meets level steps of at most max_level_step instead of the jump from f_release to the released branch at u_r_release (owner 2026-11-30). When u_r_release <= u_p_peak arming is immediate. D-pad rocker joints are two-sided (mirrored for q < 0). u_a_unload_rejoin also ends the releasing state, where the released branch meets the reference unload curve.",
+    "structure": "u_p_peak < r_on < u_r_release < u_v_valley with an armed release (see model): for force-driven loads no stable rest lies in (u_p_peak, u_r_release), so r_on is crossed only during the loading and the unloading snap. A position-servo (for example a robot fingertip held in place) can hold the key anywhere, including r_on, where the stateless contact rule can flicker. Presses near 1 Fp reach the hard stop (f_L(1) < 1). While releasing, each plateau is a drive with a small positive stiffness (PhysX drives need a non-negative stiffness), so a constant force inside a narrow window (plateau stiffness x plateau width, below 0.001 Fp here) can hold the key on that plateau; such a rest is reachable only when the load rises again after a release, and a plateau boundary lies exactly at r_on, so no plateau spans it.",
     "derivation_record": "docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md",
     "families": {
       "rubber_dome_v1": {
@@ -1243,8 +1243,48 @@
       }
     },
     "excluded": {
-      "left_stick_click": "Owner 2026-11-29 ('\u4fdd\u6301\u7ebf\u6027\u6a21\u578b', keep the linear model): the stick click keeps the owner's 2026-11-05 preloaded linear drive (control_groups.sticks.click_threshold_model: 7.4 N preload, 1000 N/m, T 0.4 mm, no snap-through, no drop segment). Its r_on 0.55 is retained from the protocol-v3 placeholder curve midpoint as a modeling choice; it is not derived from the stick's force curve. The snap relay does not apply to L3/R3. x360ce 'Stick B.' 841.7 gF (likely model 1914) only corroborates the force scale.",
+      "left_stick_click": "Owner 2026-11-29 ('保持线性模型', keep the linear model): the stick click keeps the owner's 2026-11-05 preloaded linear drive (control_groups.sticks.click_threshold_model: 7.4 N preload, 1000 N/m, T 0.4 mm, no snap-through, no drop segment). Its r_on 0.55 is retained from the protocol-v3 placeholder curve midpoint as a modeling choice; it is not derived from the stick's force curve. The snap relay does not apply to L3/R3. x360ce 'Stick B.' 841.7 gF (likely model 1914) only corroborates the force scale.",
       "right_stick_click": "As left_stick_click."
+    },
+    "release_unload_steps": {
+      "owner_decision": {
+        "date": "2026-11-30",
+        "verbatim": "修",
+        "rendering": "Fix it (the ~1.1 Fp one-step restoring-force jump at release under position control, reported 2026-11-29)."
+      },
+      "structure": "While releasing, the reference unload segment f(u) = f_release + A (1 + cos(pi (u - u_a) / (u_r - u_a))), A = (f_H(u_a) - f_release) / 2, is approximated by flat drive plateaus. The force range is split at f(r_on) when r_on lies in (u_a, u_r), so a plateau boundary sits exactly at r_on; each part is divided into equal sub-ranges of at most max_level_step; a plateau's level is its sub-range midpoint and its travel extent is where the reference curve crosses the sub-range edges. The plateaus cover [u_a, u_r]. Above u_r the releasing state keeps the pressed branch (the reference unload path there), so a load that rises again after a release rests on it instead of cycling between u_r and u_v; only u >= u_v returns to pressed.",
+      "max_level_step": {
+        "value": 0.1,
+        "unit": "Fp",
+        "evidence": [
+          {
+            "source": "docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md",
+            "locator": "section on the releasing staircase (2026-11-30)",
+            "applicability": "Relay implementation choice for the RoboTwin snap relay; not a device measurement",
+            "derivation": "Modeling choice (2026-11-30): largest force step a position-held release meets at a plateau boundary (previously one jump of f_H(u_r) - f_release, 1.15 Fp for the buttons). Every boundary step is at most this value; with the adopted families: rubber dome and tact switch 6 plateaus (largest step 0.086 Fp), D-pad 4 plateaus (0.091 Fp). Smaller values add drive writes during a release (one per plateau boundary).",
+            "category": "simulation_estimate",
+            "uncertainty": null,
+            "uncertainty_reason": "Implementation choice; it bounds model behavior, it is not an estimate of a physical value."
+          }
+        ],
+        "missing_reason": null
+      },
+      "plateau_stiffness_fraction": {
+        "value": 0.001,
+        "unit": "1 (fraction of the released-branch stiffness)",
+        "evidence": [
+          {
+            "source": "docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md",
+            "locator": "section on the releasing staircase (2026-11-30)",
+            "applicability": "Relay implementation choice for the RoboTwin snap relay; not a device measurement",
+            "derivation": "Modeling choice (2026-11-30): each plateau is a drive with stiffness = this fraction x the released-branch stiffness and a distant target giving the plateau level at its middle. PhysX articulation drives need a non-negative stiffness, and a falling segment would need a negative one (also unstable once |k| dt^2 exceeds the joint mass), so plateaus are flat. A positive stiffness makes each plateau a stable rest for a force window of width stiffness x plateau width; with 0.001 the windows are below 0.001 Fp. PhysX computes 1-DOF drive errors as target - position without wrapping, so the distant target is well defined for the revolute D-pad.",
+            "category": "simulation_estimate",
+            "uncertainty": null,
+            "uncertainty_reason": "Implementation choice; it bounds model behavior, it is not an estimate of a physical value."
+          }
+        ],
+        "missing_reason": null
+      }
     }
   },
   "known_unknowns": [

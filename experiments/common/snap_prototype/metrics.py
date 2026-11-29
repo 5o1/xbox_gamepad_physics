@@ -129,6 +129,10 @@ def evaluate(trace, btn, case_id, dt, meta=None, protocol_version=2):
         if continuous:
             m=np.where(z[a:b]==0,'load','unload')
             deltaU=ref_potential(btn,m,q[a:b])-ref_potential(btn,m,qprev)
+        elif 'drive_k' in trace:
+            # Protocol v4.1: the potential of the drive in effect during each step.
+            kd=np.asarray(trace['drive_k'])[a:b];sd=np.asarray(trace['drive_target'])[a:b]
+            deltaU=.5*kd*(q[a:b]-qprev)*(q[a:b]+qprev-2*sd)  # factored: plateau targets are distant
         else:
             deltaU=branch_potential(btn,z[a:b],q[a:b])-branch_potential(btn,z[a:b],qprev)
         dke=.5*btn.inertia*(v[a:b]**2-vprev**2)

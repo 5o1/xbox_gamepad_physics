@@ -35,20 +35,21 @@ class Articulation:
         return self.q.copy()
 
 
-def record(u_r=0.6, f0=0.3, dpad=False):
+def record(u_r=0.6, f0=0.3, dpad=False, u_p=0.35):
     def p(value):
         return {"value": value, "unit": "1", "evidence": [], "missing_reason": None}
-    family = {"joints": ["dpad" if dpad else "button"], "u_p_peak": p(0.35), "u_v_valley": p(0.75),
+    family = {"joints": ["dpad" if dpad else "button"], "u_p_peak": p(u_p), "u_v_valley": p(0.75),
               "u_r_release": p(u_r), "u_a_unload_rejoin": p(0.25), "f_valley": p(0.5),
               "f_release": p(0.35), "f_preload": p(f0)}
     return {"families": {"f": family},
-            "peak_force": {"dpad" if dpad else "button": {"value": 1.0, "unit": "N", "evidence": []}}}
+            "peak_force": {"dpad" if dpad else "button": {"value": 1.0, "unit": "N", "evidence": []}},
+            "release_unload_steps": {"max_level_step": p(0.1), "plateau_stiffness_fraction": p(0.001)}}
 
 
-def make(u_r=0.6, f0=0.3, dpad=False):
+def make(u_r=0.6, f0=0.3, dpad=False, u_p=0.35):
     name = "dpad" if dpad else "button"
     limits = {name: (-T, T) if dpad else (0.0, T)}
-    laws = snap.snap_laws(record(u_r, f0, dpad), limits, {name: PRODUCTION})
+    laws = snap.snap_laws(record(u_r, f0, dpad, u_p), limits, {name: PRODUCTION})
     art, joint = Articulation(), Joint()
     pad = snap.PadRelay(art, laws, {name: joint}, {name: 1}, {name: PRODUCTION})
     return pad, art, joint, laws[0], name
@@ -88,13 +89,16 @@ class ArmedRelayTest(unittest.TestCase):
         self.assertEqual(step(pad, art, 0.9)[name], "pressed")
         self.assertEqual(len(joint.writes), writes)  # arming keeps the pressed branch: no write
         self.assertEqual(step(pad, art, 0.59)[name], "releasing")
-        self.assertEqual(joint.writes[-1], ("target", law.target_released))
+        self.assertEqual(joint.writes[-1], ("target", law.plateau_target[0]))
         writes = len(joint.writes)
-        # Still above u_p right after the release: no press until the key is back below u_p.
+        # Still above u_p right after the release: no press until the key is back below u_a.
         self.assertEqual(step(pad, art, 0.59)[name], "releasing")
+        self.assertEqual(len(joint.writes), writes)  # same plateau: no write
         self.assertEqual(step(pad, art, 0.4)[name], "releasing")
+        self.assertEqual(joint.writes[-1], ("target", snap.drive_of(law, snap._releasing(law, 0.4 * T), 1)[1]))
+        self.assertEqual(step(pad, art, 0.3)[name], "releasing")  # below u_p, above u_a
         self.assertEqual(step(pad, art, 0.2)[name], "released")
-        self.assertEqual(len(joint.writes), writes)  # same released branch: no write
+        self.assertEqual(joint.writes[-1], ("target", law.target_released))
         self.assertEqual(step(pad, art, 0.36)[name], "pressing")
 
     def test_pressed_again_while_releasing(self):
@@ -117,7 +121,8 @@ class ArmedRelayTest(unittest.TestCase):
         pad, art, _, _, name = make(u_r=0.3)
         self.assertEqual(step(pad, art, 0.36)[name], "pressed")
         self.assertEqual(step(pad, art, 0.31)[name], "pressed")
-        self.assertEqual(step(pad, art, 0.29)[name], "released")  # releasing ends at once below u_p
+        self.assertEqual(step(pad, art, 0.29)[name], "releasing")  # on the unload staircase
+        self.assertEqual(step(pad, art, 0.24)[name], "released")  # below u_a
 
     def test_large_jump_crosses_press_and_arm_in_one_step(self):
         pad, art, _, _, name = make()
@@ -134,6 +139,72 @@ class ArmedRelayTest(unittest.TestCase):
         self.assertEqual(step(pad, art, 0.0)[name], "released")
         self.assertEqual(step(pad, art, 0.4)[name], "pressing")
         self.assertEqual(joint.writes[-1], ("target", law.target_pressed))
+
+
+class ReleaseStaircaseTest(unittest.TestCase):
+    """Releasing follows the reference unload segment as flat plateaus (owner 2026-11-30)."""
+
+    def restoring(self, law, state, u, side=1):
+        k, target = snap.drive_of(law, state, side)
+        return k * (u * T * side - target) * side  # in Fp (Fp = 1 N here)
+
+    def check_family(self, f0, dpad, u_p=0.35, u_v=0.75):
+        _, _, _, law, _ = make(f0=f0, dpad=dpad, u_p=u_p)
+        plateaus = snap.release_plateaus(u_p, u_v, 0.6, 0.25, 0.35, f0, 0.1)
+        r_on = (u_p + u_v) / 2
+        f_ha = f0 + (1 - f0) * 0.25 / u_p
+        self.assertAlmostEqual(plateaus[0][1], 0.6)
+        self.assertAlmostEqual(plateaus[-1][0], 0.25)
+        self.assertIn(r_on, [lower for lower, _, _ in plateaus])  # a boundary exactly at r_on
+        for (lower, upper, level), j in zip(plateaus, range(len(plateaus))):
+            self.assertLess(lower, upper)
+            self.assertFalse(lower < r_on < upper, "a plateau spans r_on")
+            self.assertAlmostEqual(self.restoring(law, snap.RECOVERING + 1 + j, (lower + upper) / 2), level, places=9)
+        # Walk a position-held release from u_r to below u_a: every force step is <= 0.1 Fp
+        # (plus the tiny plateau slope), where it was f_H(u_r) - f_release before.
+        u_values = [0.6 - i * 1e-4 for i in range(3600)]
+        state, side, forces = snap.ARMED, 1, [self.restoring(law, snap.ARMED, 0.6)]
+        for u in u_values:
+            state, side = snap.advance(law, state, side, u * T)
+            forces.append(self.restoring(law, state, u))
+        steps = [b - a for a, b in zip(forces, forces[1:])]
+        self.assertLessEqual(max(steps), 0.1 + 1e-3)
+        self.assertGreater(min(steps), -1e-3)  # rises monotonically on the way back
+        self.assertEqual(state, snap.RELEASED)
+        self.assertAlmostEqual(forces[-1], f0 + (1 - f0) * u_values[-1] / u_p, places=9)
+        self.assertLessEqual(abs(f_ha - plateaus[-1][2]), 0.1)
+        return plateaus
+
+    def test_rubber_dome_staircase(self):
+        plateaus = self.check_family(0.3, False)
+        self.assertEqual(len(plateaus), 6)
+
+    def test_dpad_staircase(self):
+        plateaus = self.check_family(0.0, True, u_p=0.4)
+        self.assertEqual(len(plateaus), 4)
+
+    def test_load_rising_after_a_release_rests_on_the_pressed_branch(self):
+        pad, art, joint, law, name = make()
+        for u in (0.4, 0.9, 0.59):
+            step(pad, art, u)
+        self.assertEqual(pad.states()[name], "releasing")
+        # Pushed back above u_r while releasing: the pressed branch, not a plateau, so a
+        # rising load rests there instead of cycling between u_r and u_v.
+        self.assertEqual(step(pad, art, 0.65)[name], "releasing")
+        self.assertEqual(snap.drive_of(law, pad._state[1], 1), (law.k_pressed, law.target_pressed))
+        self.assertEqual(step(pad, art, 0.59)[name], "releasing")
+        self.assertEqual(snap.drive_of(law, pad._state[1], 1), (law.plateau_k[0], law.plateau_target[0]))
+
+    def test_one_write_per_plateau_during_a_release(self):
+        pad, art, joint, law, name = make()
+        for u in (0.4, 0.9):
+            step(pad, art, u)
+        joint.writes.clear()
+        for i in range(700):
+            step(pad, art, 0.9 - i * 1e-3)
+        self.assertEqual(pad.states()[name], "released")
+        targets = [w for w in joint.writes if w[0] == "target"]
+        self.assertEqual(len(targets), len(law.plateau_lower) + 1)  # each plateau, then the released branch
 
 
 class ScriptedModeTest(unittest.TestCase):

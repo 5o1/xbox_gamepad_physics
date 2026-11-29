@@ -380,10 +380,12 @@ print(pad.scene_flags)
 **模型。** 每个键有两条线性驱动分支：未按下分支 H（行程 0 处为预压 f_preload·Fp，u_peak 处为峰值 Fp）；按下分支 L（u_valley 处为 f_valley·Fp，u_release 处为 f_release·Fp）。四状态继电器在每步开头按关节位置切换分支：
 - released → pressing：q ≥ q_peak，切到 L；pressing 中回到 q < q_peak 是中止的按压，回到 H。
 - pressing → pressed：q ≥ q_release（上膛），分支不变。
-- pressed → releasing：q ≤ q_release，切到 H。
-- releasing → released：q < q_peak；releasing 中再按到 q ≥ q_valley 回到 pressed。
+- pressed → releasing：q ≤ q_release。
+- releasing → released：q < q_a（u_a 为卸载回到 H 分支处）；releasing 中再按到 q ≥ q_valley 回到 pressed。
 
-只在分支改变时写驱动。弹片键的驱动力上限取 max(生产值, 1.05 × max(f_H(u_release), f_L(1)) × Fp)，保证两条分支在全行程内不被截断。
+**松开阶梯（负责人 2026-11-30：“修”）。** releasing 期间，q_release 以上用 L 分支（参考卸载路径），[u_a, u_release] 内用若干平台驱动逼近连续参考曲线的卸载段（从 f_release 平滑升到 u_a 处的 f_H(u_a)）。力区间在 r_on 处分成两段，r_on 恰为平台边界；每段等分为不超过 0.1 Fp 的子区间，平台力取子区间中点。硅胶圆顶与轻触开关 6 个平台、最大台阶 0.086 Fp，十字键 4 个平台、最大台阶 0.091 Fp。PhysX 关节驱动刚度必须非负（下降段需要负刚度，且负刚度在 |k|·dt² 超过关节质量时不稳定），所以平台是刚度为 H 分支 0.001 倍、目标点很远的近似恒力驱动。参数记录在 `snap_switch_model.release_unload_steps`，推导见[弹片按键参数](reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md)。
+
+只在驱动改变时写驱动：按下一次 1 次，松开一次为平台数加 1 次（6 或 7 次）。弹片键的驱动力上限取 max(生产值, 1.05 × max(f_H(u_release), f_L(1)) × Fp)，保证两条分支在全行程内不被截断。
 
 **运行方式。**
 - SAPIEN `3.0.3+concon.physx5.6.1.a5`，CPU PhysX：每个手柄注册一个 C++ 区间门（`PhysxSystem.register_pre_step_band_callback`）。C++ 每步读一次关节位置，与当前区间比较；只有某个键离开区间时才调用 Python，由 Python 换状态、写驱动、更新区间。无需调用方做任何事。
@@ -401,11 +403,13 @@ a5 的构建配方、接口和验证见 `experiments/robotwin/sapien_a5/README.m
 **开销。** 安静节点（负载约 1）上，CPU 1 ms、没有切换的步，每个手柄的额外开销中位数为 0.40 / 0.34 / 0.27 µs（1 / 2 / 8 个手柄），p99 不超过 0.76 µs；负责人预算是每手柄 2 µs。发生切换的步，单手柄约多 27 µs。负载 9–10 的节点上，2 个手柄的 p99 为 2.16 µs，各段之间的 p99 差值在 −0.36 到 3.8 µs 之间波动，以噪声为主。采集台实时率基准需要采集台的包，本轮没有运行。
 
 **验证（2026-11-29，a5，CPU）。**
-- 协议 v4（`experiments/common/snap_prototype/protocol_v4.json`，运行前登记）：单点力 184/184、关节体球形指尖 32/32，1 ms 与 4 ms 全部通过。每个用例的分支切换和触点翻转次数都等于用例预期（最多 2 次），4 ms 没有抖动。复现门：不启用 v4 曲线时，两个 v3 指尖用例逐项复现。
+- 协议 v4（`experiments/common/snap_prototype/protocol_v4.json`，运行前登记）：单点力 184/184、关节体球形指尖 32/32，1 ms 与 4 ms 全部通过。加入松开阶梯后的协议 v4.1（`protocol_v4_1.json`，2026-11-30 运行前登记）同样 184/184、32/32 通过，切换次数与预期相同。每个用例的分支切换和触点翻转次数都等于用例预期（最多 2 次），4 ms 没有抖动。复现门：不启用 v4 曲线时，两个 v3 指尖用例逐项复现。
 - 整手柄：A、LB、RB 和十字键上的准静态关节力 0 → 2 Fp → 0。按压发生在 0.999–1.003 Fp，松开发生在 0.343–0.347 Fp，触点各翻转 2 次。回归测试：`tests/acceptance/robotwin/test_snap_relay_pad.py`（A 与十字键上）。
 - 冻结套件 T1/T2/圆锥/T3v2/T4：1 ms 与 4 ms 的通过集合与 a4 基线相同（1 ms：圆锥 5/6、T4 25/26，Pair 失败；4 ms：T4 23/26，Pair、L3、R3 失败），没有退化。不加继电器时，a5 与 a4 的结果逐项相同。加继电器后，T4 在 98% 行程处记录的球的指令力：面键从约 1.07 N 降到约 0.15 N，十字键从约 1.23 N 降到约 0.89 N，LB/RB 只增加约 2%。这是算术结果：沿按压方向的推力等于键在该行程的回复力（线性 1.57 N ×（u + 0.015），弹片 f_L(u) × Fp），记录值还含 0.49 N 竖直重力补偿；逐控件核对见[弹片按键参数](reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md#整手柄-t4-末端力的变化2026-11-29a5cpu)。
 
 **已知局限。**
 - "只在翻转时穿过 `r_on`" 只对力驱动成立。位置控制的压头（伺服）可以把键停在任意位置，包括 `r_on` 附近。
-- 松开时驱动从 L 分支切到 H 分支。H 在 u_release = 0.60 处为 1.5 Fp；连续参考曲线的卸载段在这里是 f_release = 0.35 Fp，再平滑升到 u_a 处的 0.8 Fp。因此位置控制的压头在松开那一步会感到约 1.1 Fp 的回弹力跃变（v3 占位曲线约 0.57 Fp）。v4 的 K 判据仍全部通过；这是双分支模型的性质，不是实测。
+- 位置控制的压头松开时，回弹力按平台台阶上升，每步跃变最大 0.085–0.091 Fp（协议 v4.1 球形压头，1 ms 与 4 ms；修复前为 0.88–1.11 Fp）。4 ms 下快速点按时一步可能跨过两个平台（Guide 点按 0.171 Fp）。
+- 每个平台有很小的正刚度，因此在很窄的力窗口内（刚度 × 平台宽度，不超过 3.4e-4 Fp）是稳定静止点；只有松开后载荷再次升高才可能停在平台上，且 r_on 是平台边界，没有平台跨过它。慢速力扫描（1.2 Fp 到 0，1 ms 与 4 ms）在 (u_a, u_release) 内没有静止点。
+- 未改变：按下时（位置控制）在 u_peak 处从 H 切到 L，回弹力一步下降约 0.80–0.88 Fp；在 u_peak 与 u_release 之间中止按压时，从 L 切回 H，回弹力一步上升约 0.73–0.87 Fp。这两处是翻转本身，改动会减慢翻转、影响 K2。
 - 只在 CPU PhysX 上验证；没有做 RL 或实物标定。

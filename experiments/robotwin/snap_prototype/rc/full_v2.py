@@ -57,9 +57,12 @@ def case_run(a, adapter, candidate, name, dt, case, model_factory=None):
                  iterations=(1, 1) if candidate == 'tgs_1_1' else None))
     if probe:
         m.create_probe(profile.radius_m)
-    drive = SnapDrive(m, protocol.branch_linear, protocol.Relay(btn))
+    relay = protocol.Relay(btn)
+    drive = SnapDrive(m, protocol.branch_linear, relay)
     keys = ('q', 'v', 'z', 'P_meas', 'qf_after', 'drive_force',
             'limit_impulse', 'cfm_scale', 'drive_cap_fraction')
+    if getattr(relay, 'drive', None) is not None:  # protocol v4.1: record the drive in effect
+        keys += ('drive_k', 'drive_target')
     tr = {key: np.empty(profile.n_steps, dtype=np.int8 if key == 'z' else float)
           for key in keys}
     tr['t'] = profile.t.copy()
