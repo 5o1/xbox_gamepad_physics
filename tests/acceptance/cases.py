@@ -47,6 +47,9 @@ class PressSuite:
     fixture: Mapping[str, object]
     criteria: Mapping[str, object]
     evidence: Mapping[str, object]
+    # None for ruling20_sdf303_v1 (explicit per-step probe force); the v2 record's
+    # implicit joint-drive specification otherwise.
+    probe_actuation: Mapping[str, object] | None = None
 
     def case(self, case_id):
         for case in self.cases:
@@ -55,9 +58,15 @@ class PressSuite:
         raise KeyError(case_id)
 
 
+DATA = Path(__file__).resolve().parent/"data"
+V2_PATH = DATA/"ruling20_sdf303_v2.json"
+
+
 def load_suite(path: Path | None = None) -> PressSuite:
-    path=Path(path) if path is not None else Path(__file__).resolve().parent/"data/ruling20_sdf303_v1.json"
+    path=Path(path) if path is not None else DATA/"ruling20_sdf303_v1.json"
     value=json.loads(path.read_text())
+    if value["suite_id"] == "ruling20_sdf303_v2":
+        return _load_v2(path, value)
     if value["suite_id"] != "ruling20_sdf303_v1":
         raise ValueError("unsupported press suite revision")
     cases=tuple(PressCase(v["case_id"],v["plan"],Pose(tuple(v["root_pose"][:3]),tuple(v["root_pose"][3:])),
@@ -65,3 +74,20 @@ def load_suite(path: Path | None = None) -> PressSuite:
     if len(cases)!=26 or len({c.case_id for c in cases})!=26:
         raise ValueError("ruling20 must contain exactly 26 distinct cases")
     return PressSuite(value["suite_id"],cases,value["settings"],value["press_stop"],value["fixture"],value["criteria"],value["evidence"])
+
+
+def _load_v2(path: Path, value) -> PressSuite:
+    """v2 inherits every v1 field from the pinned v1 file; only probe actuation is added."""
+    import hashlib
+    base = value["base_suite"]
+    base_path = path.parent/base["file"]
+    if hashlib.sha256(base_path.read_bytes()).hexdigest() != base["sha256"]:
+        raise ValueError("ruling20 v2 requires the pinned, unchanged v1 record")
+    v1 = load_suite(base_path)
+    if v1.suite_id != base["suite_id"]:
+        raise ValueError("ruling20 v2 base suite id mismatch")
+    actuation = value["probe_actuation"]
+    if actuation.get("schema") != "implicit_joint_drive_v1":
+        raise ValueError("unsupported probe actuation schema")
+    from dataclasses import replace
+    return replace(v1, suite_id=value["suite_id"], probe_actuation=actuation)

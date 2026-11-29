@@ -55,9 +55,62 @@ class RobotwinPressExecutor:
             shape.set_contact_offset(mapping["contact_offset_m"])
             shape.set_rest_offset(mapping["rest_offset_m"])
 
+    def add_probe_drive(self, suite, case):
+        """ruling20 v2: fixed-root articulation; three driven prismatic joints, free rotation."""
+        from tests.acceptance.probe_drive import for_case, frame_quaternion_wxyz
+        spec = suite.probe_actuation
+        self.drive = for_case(suite, case)
+        carrier = spec["carrier_links"]
+        to_axis = (sapien.Pose(), sapien.Pose(q=[np.cos(np.pi/4), 0, 0, np.sin(np.pi/4)]),
+                   sapien.Pose(q=[np.cos(np.pi/4), 0, -np.sin(np.pi/4), 0]))  # joint +X onto axis_1, _2, _3
+        builder = self.scene.create_articulation_builder()
+        parent = builder.create_link_builder()
+        parent.set_name("probe_anchor")
+        parent.set_mass_and_inertia(carrier["mass_kg"], sapien.Pose(), [carrier["principal_inertia_kg_m2"]]*3)
+        names = ("probe_slide_1", "probe_slide_2", "probe_slide_3", "probe_turn_1", "probe_turn_2", "test_ball")
+        material = suite.fixture["sphere_material"]
+        mass, radius = suite.settings["mass_kg"], suite.settings["radius_m"]
+        for index, name in enumerate(names):
+            link = builder.create_link_builder(parent)
+            link.set_name(name)
+            link.set_joint_name(name+"_joint")
+            link.set_joint_properties("prismatic" if index < 3 else "continuous", [[-np.inf, np.inf]],
+                                      to_axis[index % 3], to_axis[index % 3], friction=0., damping=0.)
+            if name == "test_ball":
+                link.add_sphere_collision(radius=radius, material=self.scene.create_physical_material(
+                    material["static_friction"], material["dynamic_friction"], material["restitution"]))
+                link.set_mass_and_inertia(mass, sapien.Pose(), [2*mass*radius**2/5]*3)
+            else:
+                link.set_mass_and_inertia(carrier["mass_kg"], sapien.Pose(), [carrier["principal_inertia_kg_m2"]]*3)
+            parent = link
+        builder.set_initial_pose(sapien.Pose(self.drive.anchor, frame_quaternion_wxyz(self.drive.frame)))
+        self.probe_art = builder.build(fix_root_link=True)
+        self.probe_joints = self.probe_art.get_active_joints()[:3]
+        drive = spec["drive"]
+        for joint in self.probe_joints:
+            joint.set_drive_properties(drive["stiffness_n_per_m"], drive["damping_n_s_per_m"],
+                                       force_limit=drive["force_limit_n"], mode="force")
+            joint.set_drive_target(0.)
+            joint.set_drive_velocity_target(drive["velocity_target_m_per_s"])
+        for link in self.probe_art.get_links():
+            link.set_disable_gravity(True)
+            link.set_linear_damping(0.)  # the v1 rigid sphere's defaults (SAPIEN readback)
+            link.set_angular_damping(.05)
+        self.probe_art.set_solver_position_iterations(10)  # v1 probe iterations (receipts)
+        self.probe_art.set_solver_velocity_iterations(1)
+        self.ball = self.probe_art.get_links()[-1]
+        mapping = suite.fixture["sapien_mapping"]
+        for shape in self.ball.get_collision_shapes():
+            shape.set_collision_groups(mapping["collision_groups"])
+            shape.set_contact_offset(mapping["contact_offset_m"])
+            shape.set_rest_offset(mapping["rest_offset_m"])
+
     def reset_case(self, suite, case):
         self.case = case
         self.setup([*case.root_pose.position_m, *case.root_pose.orientation_wxyz], suite.fixture["dt_s"])
+        if suite.probe_actuation is not None:
+            self.add_probe_drive(suite, case)
+            return
         self.add_ball(np.asarray(case.plan["start_m"])-np.asarray(case.plan["direction"])*.015, suite)
 
     def ball_state(self):
@@ -65,6 +118,11 @@ class RobotwinPressExecutor:
 
     def apply_ball_force(self, force_n):
         self.ball.add_force_at_point(force_n, self.ball.pose.p)
+
+    def command_probe_target(self, target_m):
+        """ruling20 v2: set the three drive position targets; no force is written."""
+        for joint, value in zip(self.probe_joints, self.drive.axis_targets(target_m)):
+            joint.set_drive_target(value)
 
     def step(self, dt_s):
         if dt_s != self.dt:

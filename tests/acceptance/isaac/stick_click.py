@@ -31,9 +31,12 @@ def main():
     p.add_argument('--case-id')
     p.add_argument('--baseline-resources',type=Path)
     p.add_argument('--baseline-source',type=Path)
+    p.add_argument('--suite',type=Path,help='T4 press suite record (default: the frozen ruling20 v1)')
+    p.add_argument('--timestep',type=float,choices=[.001,.004],help='T4 only: resample the suite and physics clock')
     AppLauncher.add_app_launcher_args(p)
     a=p.parse_args();a.output.mkdir(parents=True,exist_ok=True)
-    P=json.loads(a.protocol.read_text());dt=P['dt_s']
+    if (a.suite or a.timestep) and a.test!='T4':raise ValueError('--suite and --timestep apply to T4 only')
+    P=json.loads(a.protocol.read_text());dt=a.timestep or P['dt_s']
     result={'test':a.test,'status':'starting','passed':None,
         'protocol_id':P['protocol_id'],'protocol_sha256':hashlib.sha256(a.protocol.read_bytes()).hexdigest(),
         'dt_s':dt,'side':a.side,'angle_deg':a.angle,'root_mode':a.root_mode,
@@ -69,7 +72,11 @@ def main():
         from tests.acceptance.isaac.executor import IsaacPressExecutor
         from tests.acceptance.cases import load_suite
         from tests.acceptance.records import ResultSink
-        suite=load_suite();root_pose=suite.cases[0].root_pose
+        suite=load_suite(a.suite);root_pose=suite.cases[0].root_pose
+        if a.timestep:
+            from tests.acceptance.robotwin.timestep_protocol import resample_suite
+            suite=resample_suite(a.timestep,suite)
+        if a.suite or a.timestep:result.update(suite_id=suite.suite_id,suite_dt_s=suite.fixture['dt_s'])
         resources=a.baseline_resources or a.resources
         c=resources/'common/xbox_one_s'
         motion=motion_from_dict(json.loads((c/'motion/full_controls.json').read_text()))
@@ -106,17 +113,25 @@ def main():
                                   activate_contact_sensors=a.test in ['T3','T4'])
         # Exercise class_type initialization directly, with no binder for preload initialization.
         art=cfg.class_type(cfg)
-        probe=None;sensors={}
-        if a.test in ['T3','T4']:
+        probe=None;sensors={};probe_rig=None;probe_path='/World/Probe'
+        if a.test=='T4' and suite.probe_actuation is not None:
+            # ruling20 v2: drive-held probe articulation; no free sphere and no probe force.
+            from tests.acceptance.isaac.probe_rig import SPHERE,author
+            result['probe_rig']=author(omni.usd.get_context().get_stage(),suite,suite.case(a.case_id));probe_path=SPHERE
+        if a.test in ['T3','T4'] and probe_path=='/World/Probe':
             probe=RigidObject(RigidObjectCfg(prim_path='/World/Probe',spawn=su.SphereCfg(
                 radius=suite.settings['radius_m'],mass_props=su.MassPropertiesCfg(mass=suite.settings['mass_kg']),
                 rigid_props=su.RigidBodyPropertiesCfg(),collision_props=su.CollisionPropertiesCfg(contact_offset=.0002,rest_offset=0.),
                 physics_material=su.RigidBodyMaterialCfg(**suite.fixture['sphere_material'])),
                 init_state=RigidObjectCfg.InitialStateCfg(pos=(0.,0.,.3))))
+        if a.test in ['T3','T4']:
             links=sorted({'controller_body'}|{x.plan['link'] for x in suite.cases})
             sensors={link:ContactSensor(ContactSensorCfg(prim_path='/World/Gamepad/Links/'+link,
-                filter_prim_paths_expr=['/World/Probe'],track_contact_points=True,update_period=0.,max_contact_data_count_per_prim=256)) for link in links}
+                filter_prim_paths_expr=[probe_path],track_contact_points=True,update_period=0.,max_contact_data_count_per_prim=256)) for link in links}
         sim.reset();art.update(dt)
+        if 'probe_rig' in result:
+            from tests.acceptance.isaac.probe_rig import IsaacProbeRig
+            probe_rig=IsaacProbeRig(suite,suite.case(a.case_id),art.device);result['probe_rig_readback']=probe_rig.readback()
         result['native']=readback_articulation(art,motion=motion,physical=physical)
         fields=['solver_type','min_position_iteration_count','max_position_iteration_count',
                 'min_velocity_iteration_count','max_velocity_iteration_count','enable_external_forces_every_iteration']
@@ -390,7 +405,7 @@ def main():
             result['raw_q_range_m']=[min(r['q_m'] for r in rows),max(r['q_m'] for r in rows)]
         else:
             from tests.acceptance.runner import run_case
-            e=IsaacPressExecutor(simulation=sim,gamepad=pad,probe=probe,sensors=sensors,root_pose=root_pose,
+            e=IsaacPressExecutor(simulation=sim,gamepad=pad,probe=probe,sensors=sensors,root_pose=root_pose,probe_rig=probe_rig,
                                  radius_m=suite.settings['radius_m'],dt_s=dt)
             sink=ResultSink(a.output/'trace.jsonl')
             try:scored=run_case(e,suite,suite.case(a.case_id),sink)

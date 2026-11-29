@@ -8,7 +8,8 @@ from typing import Protocol
 class PressExecutor(Protocol):
     def reset_case(self,suite,case): ...
     def ball_state(self): ...
-    def apply_ball_force(self,force_n): ...
+    def apply_ball_force(self,force_n): ...  # ruling20 v1 only
+    def command_probe_target(self,target_m): ...  # ruling20 v2 only: drive targets, no force
     def step(self,dt_s): ...
     def sample(self): ...
 
@@ -83,6 +84,8 @@ class PressTrajectory:
 
 
 def run_case(executor,suite,case,sink,*,maximum_steps=None):
+    if suite.probe_actuation is not None:
+        return run_case_drive(executor,suite,case,sink,maximum_steps=maximum_steps)
     from .scoring import target_value,score_case,scored_signals
     executor.reset_case(suite,case)
     trajectory=PressTrajectory(suite,case)
@@ -101,6 +104,38 @@ def run_case(executor,suite,case,sink,*,maximum_steps=None):
         row["step"]=step
         row["probe"].update(phase=trajectory.phase,phase_age_s=(step-trajectory.phase_start)*dt,
                             target_m=target,force_n=force,stroke_m=trajectory.stroke,termination=trajectory.termination)
+        samples.append(row);sink.write(row)
+        if trajectory.phase=="done":return score_case(suite,case,samples)
+    raise RuntimeError("press case exceeded the explicit step budget")
+
+
+def run_case_drive(executor,suite,case,sink,*,maximum_steps=None):
+    """ruling20 v2: the probe follows solver-drive targets; no probe force is written.
+
+    Trajectory, press-stop rules and scoring are the v1 ones. The force given to
+    PressStop is the registered drive law evaluated after the step (bookkeeping).
+    """
+    from .probe_drive import for_case
+    from .scoring import target_value,score_case,scored_signals
+    executor.reset_case(suite,case)
+    drive=for_case(suite,case)
+    trajectory=PressTrajectory(suite,case)
+    dt=trajectory.dt
+    if maximum_steps is None:
+        maximum_steps=round(40/dt)
+    samples=[]
+    for step in range(maximum_steps):
+        target=trajectory.before_step(step)
+        executor.command_probe_target(target)
+        executor.step(dt)
+        state=executor.ball_state()
+        force=drive.law_force(target,state["position_m"],state["velocity_m_s"])
+        row=dict(executor.sample())
+        trajectory.after_step(step,target_value(case.plan,scored_signals(row),row["probe"]["events"]),row["probe"]["pose"][:3],force)
+        row["step"]=step
+        row["probe"].update(phase=trajectory.phase,phase_age_s=(step-trajectory.phase_start)*dt,
+                            target_m=target,force_n=force,force_basis="v2 drive law after the step; not applied",
+                            stroke_m=trajectory.stroke,termination=trajectory.termination)
         samples.append(row);sink.write(row)
         if trajectory.phase=="done":return score_case(suite,case,samples)
     raise RuntimeError("press case exceeded the explicit step budget")

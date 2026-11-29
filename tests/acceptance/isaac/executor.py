@@ -10,8 +10,9 @@ from xbox_gamepad_physics.state import CHANNEL_NAMES
 
 
 class IsaacPressExecutor:
-    def __init__(self,*,simulation,gamepad,probe,sensors,root_pose,radius_m,dt_s=.004):
+    def __init__(self,*,simulation,gamepad,probe,sensors,root_pose,radius_m,dt_s=.004,probe_rig=None):
         self.simulation=simulation;self.gamepad=gamepad;self.probe=probe
+        self.probe_rig=probe_rig  # ruling20 v2: drive-held probe; v1 uses the free sphere `probe`
         self.sensors=sensors;self.fixture_root_pose=root_pose;self.dt_s=dt_s;self.radius_m=radius_m
         self._step_count=0
         self.diagnostic_links=[]
@@ -22,6 +23,11 @@ class IsaacPressExecutor:
         if suite.fixture['dt_s']!=self.dt_s:
             raise ValueError('the caller must explicitly adapt the frozen physics dt')
         self.gamepad.reset()
+        if self.probe_rig is not None:
+            self.probe_rig.reset()
+            for sensor in self.sensors.values():sensor.reset()
+            self.case=case;self._step_count=0
+            return
         art=self.gamepad.articulation
         state=self.probe.data.default_root_state.clone()
         state[0,:3]=torch.tensor([s-d*.015 for s,d in zip(case.plan['start_m'],case.plan['direction'])],device=self.probe.device)
@@ -32,6 +38,8 @@ class IsaacPressExecutor:
         self.case=case;self._step_count=0
 
     def ball_state(self):
+        if self.probe_rig is not None:
+            return {'position_m':self.probe_rig.pose_wxyz()[:3],'velocity_m_s':self.probe_rig.velocity()}
         return {'position_m':self.probe.data.root_pos_w[0].cpu().tolist(),
                 'velocity_m_s':self.probe.data.root_lin_vel_w[0].cpu().tolist()}
 
@@ -42,9 +50,18 @@ class IsaacPressExecutor:
         self.probe.permanent_wrench_composer.reset()
         self.probe.set_external_force_and_torque(force,torch.zeros_like(force),is_global=True)
 
+    def command_probe_target(self,target_m):
+        """ruling20 v2: native drive position targets only; no probe force or effort."""
+        self.probe_rig.command(target_m)
+
     def step(self,dt_s):
         if dt_s!=self.dt_s:raise ValueError('unexpected shared runner timestep')
         from xbox_gamepad_physics.isaac.stepping import step
+        if self.probe_rig is not None:
+            step(self.simulation,gamepads=(self.gamepad,),render=False)
+            for sensor in self.sensors.values():sensor.update(dt_s,force_recompute=True)
+            self._step_count+=1
+            return
         self.probe.write_data_to_sim()
         step(self.simulation,gamepads=(self.gamepad,),render=False)
         self.probe.update(dt_s)
@@ -54,7 +71,7 @@ class IsaacPressExecutor:
     def sample(self):
         q=self.gamepad.joint_positions()
         state=self.gamepad.motion.signal_controller.encode(q)
-        pose=self.probe.data.root_state_w[0,:7].cpu().tolist()
+        pose=self.probe_rig.pose_wxyz() if self.probe_rig is not None else self.probe.data.root_state_w[0,:7].cpu().tolist()
         contacts=[]
         for link,sensor in self.sensors.items():
             forces=sensor.data.force_matrix_w

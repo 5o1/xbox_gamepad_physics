@@ -68,6 +68,9 @@ class MujocoPressExecutor:
         self._mj, self._np = mujoco, np
         self.suite, self.case = suite, case
         cache_key = (case.root_pose, self.collision, self._requested_physics_timestep)
+        if suite.probe_actuation is not None:
+            # v2 joint axes follow the case's press direction: one model per case.
+            cache_key += (suite.suite_id, case.case_id)
         if getattr(self, '_compiled_key', None) == cache_key:
             self._step_seconds = []
         else:
@@ -86,20 +89,24 @@ class MujocoPressExecutor:
                 spec.option.sdf_iterations = self.asset.sdf_policy['sdf_iterations']
                 spec.option.sdf_initpoints = self.asset.sdf_policy['sdf_initpoints']
             spec.option.gravity = suite.fixture["gravity_m_s2"]
-            start = np.asarray(case.plan["start_m"]) - np.asarray(case.plan["direction"]) * 0.015
-            body = spec.worldbody.add_body(name="ruling20_probe", pos=start)
-            mass, radius = suite.settings["mass_kg"], suite.settings["radius_m"]
-            body.mass = mass
-            body.ipos = [0, 0, 0]
-            body.iquat = [1, 0, 0, 0]
-            body.inertia = [2 * mass * radius ** 2 / 5] * 3
-            body.explicitinertial = True
-            body.add_freejoint(name="ruling20_probe_free")
-            for i, axis in enumerate(np.eye(3)):
-                name = f"ruling20_probe_{i}"
-                spec.add_actuator(name=name, target="ruling20_probe_free", trntype=mujoco.mjtTrn.mjTRN_JOINT,
-                                  gear=[*axis, 0, 0, 0], gainprm=[1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-                                  ctrllimited=False, forcelimited=False)
+            if suite.probe_actuation is not None:
+                body = self._add_probe_drive(spec, suite, case)
+                mass, radius = suite.settings["mass_kg"], suite.settings["radius_m"]
+            else:
+                start = np.asarray(case.plan["start_m"]) - np.asarray(case.plan["direction"]) * 0.015
+                body = spec.worldbody.add_body(name="ruling20_probe", pos=start)
+                mass, radius = suite.settings["mass_kg"], suite.settings["radius_m"]
+                body.mass = mass
+                body.ipos = [0, 0, 0]
+                body.iquat = [1, 0, 0, 0]
+                body.inertia = [2 * mass * radius ** 2 / 5] * 3
+                body.explicitinertial = True
+                body.add_freejoint(name="ruling20_probe_free")
+                for i, axis in enumerate(np.eye(3)):
+                    name = f"ruling20_probe_{i}"
+                    spec.add_actuator(name=name, target="ruling20_probe_free", trntype=mujoco.mjtTrn.mjTRN_JOINT,
+                                      gear=[*axis, 0, 0, 0], gainprm=[1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                                      ctrllimited=False, forcelimited=False)
             # Deliberately omit solref/solmix: this represents an unchanged caller finger.
             probe_numerics = {k: v for k, v in CONTACT_NUMERICS.items() if k not in {'solref', 'solmix'}}
             body.add_geom(name="ruling20_probe", type=mujoco.mjtGeom.mjGEOM_SPHERE,
@@ -112,8 +119,10 @@ class MujocoPressExecutor:
         # No gamepad coordinates or targets are written during the press loop.
         self.gamepad = self.asset.bind(self.model, self.data)
         # Every case uses fresh data; only the fixture start is case-dependent.
-        start = np.asarray(case.plan["start_m"]) - np.asarray(case.plan["direction"]) * 0.015
-        self.data.joint("ruling20_probe_free").qpos[:3] = start
+        if suite.probe_actuation is None:
+            start = np.asarray(case.plan["start_m"]) - np.asarray(case.plan["direction"]) * 0.015
+            self.data.joint("ruling20_probe_free").qpos[:3] = start
+        # v2: qpos0 places the probe at its anchor; slide coordinates are offsets along the drive frame.
         self._ball_id = self.model.body("ruling20_probe").id
         self._ball_geom_id = self.model.geom("ruling20_probe").id
         self._actuator_ids = [self.model.actuator(f"ruling20_probe_{i}").id for i in range(3)]
@@ -128,6 +137,62 @@ class MujocoPressExecutor:
         self.mapping['probe_native_contact'] = {'solref': probe.solref.tolist(),
             'solmix': float(probe.solmix[0]), 'priority': int(probe.priority[0]),
             'friction': probe.friction.tolist()}
+        if suite.probe_actuation is not None:
+            self.mapping.update(drive=suite.probe_actuation["backends"]["mujoco"],
+                                drive_source="tests/acceptance/data/ruling20_sdf303_v2.json",
+                                probe_drive_readback=self.probe_drive_readback())
+
+    def _add_probe_drive(self, spec, suite, case):
+        """ruling20 v2: three slide joints and a ball joint on the probe body.
+
+        Stiffness is a position actuator per slide joint (kp, forcerange); damping
+        is slide-joint damping. Both enter the implicit update of the reviewed
+        'discrete' integrator (MuJoCo 3.16.0 computation docs, Integrators).
+        """
+        import mujoco
+        from tests.acceptance.probe_drive import for_case, frame_quaternion_wxyz
+        drive = suite.probe_actuation["drive"]
+        self.drive = for_case(suite, case)
+        body = spec.worldbody.add_body(name="ruling20_probe", pos=list(self.drive.anchor),
+                                       quat=list(frame_quaternion_wxyz(self.drive.frame)))
+        mass, radius = suite.settings["mass_kg"], suite.settings["radius_m"]
+        body.mass = mass
+        body.ipos = [0, 0, 0]
+        body.iquat = [1, 0, 0, 0]
+        body.inertia = [2 * mass * radius ** 2 / 5] * 3
+        body.explicitinertial = True
+        body.gravcomp = 1.0
+        kp, limit = drive["stiffness_n_per_m"], drive["force_limit_n"]
+        for i, axis in enumerate(((1., 0., 0.), (0., 1., 0.), (0., 0., 1.))):
+            joint = f"ruling20_probe_slide_{i}"
+            body.add_joint(name=joint, type=mujoco.mjtJoint.mjJNT_SLIDE, axis=list(axis),
+                           damping=drive["damping_n_s_per_m"])
+            spec.add_actuator(name=f"ruling20_probe_{i}", target=joint, trntype=mujoco.mjtTrn.mjTRN_JOINT,
+                              gaintype=mujoco.mjtGain.mjGAIN_FIXED, gainprm=[kp, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                              biastype=mujoco.mjtBias.mjBIAS_AFFINE, biasprm=[0, -kp, 0, 0, 0, 0, 0, 0, 0, 0],
+                              ctrllimited=False, forcelimited=True, forcerange=[-limit, limit])
+        body.add_joint(name="ruling20_probe_ball", type=mujoco.mjtJoint.mjJNT_BALL)
+        return body
+
+    def probe_drive_readback(self):
+        """Compiled v2 probe drive parameters (for receipts and unit tests)."""
+        m = self.model
+        rows = []
+        for i in range(3):
+            act = m.actuator(f"ruling20_probe_{i}")
+            joint = m.joint(f"ruling20_probe_slide_{i}")
+            rows.append({'kp': float(act.gainprm[0]), 'bias': act.biasprm[:3].tolist(),
+                         'forcerange': act.forcerange.tolist(), 'forcelimited': int(act.forcelimited[0]),
+                         'joint_type': int(joint.type[0]), 'joint_axis': joint.axis.tolist(),
+                         'joint_damping': float(m.dof_damping[joint.dofadr[0]])})
+        body = m.body("ruling20_probe")
+        return {'axes': rows, 'gravcomp': float(m.body_gravcomp[body.id]), 'mass': float(body.mass[0]),
+                'inertia': body.inertia.tolist(), 'integrator': int(m.opt.integrator),
+                'ball_joint_type': int(m.joint("ruling20_probe_ball").type[0])}
+
+    def command_probe_target(self, target_m):
+        """ruling20 v2: position-actuator targets along the drive frame; no force is written."""
+        self.data.ctrl[self._actuator_ids] = self.drive.axis_targets(target_m)
 
     def ball_state(self):
         velocity = self._np.zeros(6)
