@@ -259,11 +259,14 @@ measurements (`references/full_controls.json` `snap_switch_model`).
 - `set_joint_target` / `set_gamepad_targets` put snap keys in scripted mode (the
   production linear drive) until `restore_passive_targets()`. `pad.snap_modes()` and
   `pad.snap_states()` read the mode and relay state back.
-- Under position control the release step makes the restoring force jump by about
-  1.1 Fp (from f_release on the pressed branch to the released branch at u_release),
-  a property of the two-branch model.
+- While releasing, the drive follows the reference unload curve as flat plateaus
+  (owner 2026-11-30): a position-held release meets force steps of at most about
+  0.09 Fp instead of one jump of about 1.1 Fp, and a plateau boundary lies exactly at
+  r_on. The press itself is unchanged: under position control the restoring force
+  still drops by about 0.8-0.9 Fp at the peak, and an aborted press rises by a similar
+  amount.
 
-Validation (CPU, 1 and 4 ms): protocol v4 184/184 point-force and 32/32 sphere-probe
+Validation (CPU, 1 and 4 ms): protocol v4.1 184/184 point-force and 32/32 sphere-probe
 cases, no chatter; the frozen T1/T2/cone/T3v2/T4 pass sets equal the a4 baseline.
 Details: [snap relay section](docs/robotwin_backend.md#弹片按键继电器sapien-a52026-11-29).
 

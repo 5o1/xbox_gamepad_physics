@@ -31,17 +31,29 @@ from ..run_sapien import save_json
 from ..v3 import presser
 from ..v3.presser import ControlModel, FingertipModel
 
-PROTOCOL = Path(__file__).resolve().parents[3] / "common/snap_prototype/protocol_v4.json"
+PROTOCOL = Path(__file__).resolve().parents[3] / "common/snap_prototype/protocol_v4_1.json"
 GATE_CELLS = (("A", .001, "C5r@r4"), ("Guide", .004, "C5t@r7"))
 
 
-def report_only(trace, btn):
+def report_only(trace, btn, phases=None):
     q = np.asarray(trace["q"])
     z = np.asarray(trace["z"]) if "z" in trace else np.zeros_like(q)
     load = np.asarray(trace["P_meas"])
-    return dict(branch_switches=int(np.count_nonzero(np.diff(z))),
-                contact_flips=int(np.count_nonzero(np.diff((q >= btn.q_m).astype(int)))),
-                max_load_jump_over_Fp=float(np.max(np.abs(np.diff(load)))) / btn.Fp if len(load) > 1 else 0.0)
+    jumps = np.diff(load) / btn.Fp
+    out = dict(branch_switches=int(np.count_nonzero(np.diff(z))),
+               contact_flips=int(np.count_nonzero(np.diff((q >= btn.q_m).astype(int)))),
+               max_load_jump_over_Fp=float(np.max(np.abs(jumps))) if len(jumps) else 0.0)
+    if "drive_k" in trace:
+        drive = np.stack([np.asarray(trace["drive_k"]), np.asarray(trace["drive_target"])], axis=1)
+        out["drive_writes"] = int(np.count_nonzero(np.any(np.diff(drive, axis=0) != 0, axis=1)))
+    if phases and len(jumps):
+        t = np.asarray(trace["t"])[1:]
+        for name, key, sign in (("unloading", "release_step_max_rise_over_Fp", 1), ("loading", "press_step_max_drop_over_Fp", -1)):
+            if name in phases:
+                a, b = phases[name]
+                window = sign * jumps[(t >= a) & (t < b)]
+                out[key] = float(np.max(window)) if len(window) else None
+    return out
 
 
 def matrix(a, adapter, probe, cells, registered, wheel):
@@ -79,7 +91,7 @@ def matrix(a, adapter, probe, cells, registered, wheel):
             row["metric_semantics_version"] = 2
             dest = a.output / row["raw_trace"]
             trace = np.load(dest)
-            row["report_only"] = report_only(trace, model.btn)
+            row["report_only"] = report_only(trace, model.btn, row.get("phases"))
             if probe:  # as protocol v3 recorded it (v3/run.py run_matrix)
                 samples = np.asarray(model.finger_samples)
                 loading = (trace["t"] >= row["phases"]["loading"][0]) & (trace["t"] < row["phases"]["loading"][1])
@@ -129,12 +141,13 @@ def main():
     p.add_argument("--library", type=Path, required=True)
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--v3-index", type=Path)
+    p.add_argument("--protocol", type=Path, default=PROTOCOL)
     p.add_argument("--buttons", nargs="+", default=protocol.BUTTONS, choices=protocol.BUTTONS)
     p.add_argument("--dt", nargs="+", type=float, default=(.001, .004), choices=(.001, .004))
     p.add_argument("--cases", nargs="+", choices=protocol.CASES + protocol.PROBE_CASES)
     a = p.parse_args()
     a.output.mkdir(parents=True, exist_ok=True)
-    registered = json.loads(PROTOCOL.read_text())
+    registered = json.loads(a.protocol.read_text())
     wheel = registered["configuration_under_test"]["wheel"]
     sources = {str(f): hashlib.sha256(f.read_bytes()).hexdigest()
                for top in ("experiments/common/snap_prototype", "experiments/robotwin/snap_prototype", "src")
@@ -150,7 +163,7 @@ def main():
         save_json(a.output / "gate.json", dict(cells=list(diffs), differences=diffs, passed=not any(diffs.values())))
         print(json.dumps({k: v[:3] for k, v in diffs.items()}, indent=1))
         raise SystemExit(0 if not any(diffs.values()) else 1)
-    protocol.activate_v4(registered["changes"]["curves"])
+    protocol.activate_v4(registered["changes"]["curves"], registered["changes"].get("release_unload_steps"))
     probe = a.stage == "probe"
     cases = a.cases or (protocol.PROBE_CASES if probe else protocol.CASES)
     cells = [(name, dt, case) for dt in a.dt for name in a.buttons for case in cases]

@@ -97,5 +97,86 @@ class PadSnapFlipTest(unittest.TestCase):
         self._check("dpad_vertical", "dpad_up", -1.0, "dpad_vertical", "dpad_metal_dome_v1")
 
 
+@unittest.skipUnless(INSTALLED == A5_VERSION, "requires the SAPIEN a5 wheel")
+class PadReleaseSweepTest(unittest.TestCase):
+    """Owner 2026-11-30 ("修"): the releasing staircase must not create a rest at r_on.
+
+    A quasi-static joint-force sweep 0 -> 1.2 Fp (1 s), hold 0.2 s, 1.2 Fp -> 0 (2 s), at 1 and
+    4 ms. A rest is |du| < 1e-4 per step for 20 ms with u inside (u_a, u_r); none may occur
+    (a falling load leaves every plateau), in particular none within 0.01 of r_on."""
+
+    def sweep(self, dt, joint, channel, sign):
+        from xbox_gamepad_physics.errors import ResourceNotFoundError
+        from xbox_gamepad_physics.resources import resource_path
+        try:
+            resource_path("robotwin", "full_controls", "mobility.urdf", prepare=False)
+        except ResourceNotFoundError as error:
+            self.skipTest(f"built full_controls resources are unavailable: {error}")
+        import numpy as np
+        import sapien
+        from xbox_gamepad_physics.robotwin import load_into_scene
+        from xbox_gamepad_physics.robotwin.snap import packaged_snap_record
+        record = packaged_snap_record()
+        sapien.physx.set_scene_config(enable_tgs=True, enable_external_forces_every_iteration=True)
+        try:
+            scene = sapien.Scene([sapien.physx.PhysxCpuSystem()])
+        finally:
+            sapien.physx.set_scene_config()
+        scene.set_timestep(dt)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            pad = load_into_scene(scene, sapien.Pose([0, 0, 0.1]), True, attach_visual=False)
+        law = next(law for law in pad._snap._laws.values() if law.joint == joint)
+        spec = record["families"][law.family]
+        u_p, u_v = (float(spec[k]["value"]) for k in ("u_p_peak", "u_v_valley"))
+        travel, r_on = law.q_v / u_v, (u_p + u_v) / 2
+        u_a, u_r = law.q_a / travel, law.q_r / travel
+        fp = float(record["peak_force"][joint]["value"])
+        art = pad.articulation
+        index = pad._binding(joint).qpos_offset
+        base = np.asarray(art.get_qf(), dtype=np.float32).copy()
+        n1, n2, n3 = int(1.0 / dt), int(0.2 / dt), int(2.0 / dt)
+        loads = [1.2 * i / n1 for i in range(n1)] + [1.2] * n2 + [1.2 * (1 - i / n3) for i in range(n3)] + [0.0] * int(0.3 / dt)
+        u, states, contacts = [], [], []
+        for level in loads:
+            qf = base.copy()
+            qf[index] += sign * level * fp
+            art.set_qf(qf)
+            scene.step()
+            u.append(abs(float(art.get_qpos()[index])) / travel)
+            states.append(pad.snap_states()[joint])
+            contacts.append(pad.gamepad_state().channel(channel))
+        u = np.asarray(u)
+        still = np.r_[False, np.abs(np.diff(u)) < 1e-4] & (u > u_a) & (u < u_r)
+        window, rests, i = max(1, int(0.02 / dt)), [], 0
+        while i < len(u):
+            if still[i]:
+                j = i
+                while j < len(u) and still[j]:
+                    j += 1
+                if j - i >= window:
+                    rests.append((round(i * dt, 3), round((j - i) * dt, 3), float(np.mean(u[i:j])), float(np.mean(loads[i:j]))))
+                i = j
+            else:
+                i += 1
+        sequence = [s for k, s in enumerate(states) if k == 0 or s != states[k - 1]]
+        self.assertEqual(sequence, ["released", "pressing", "pressed", "releasing", "released"])
+        self.assertEqual(sum(1 for a, b in zip(contacts, contacts[1:]) if a != b), 2)
+        self.assertFalse(any(abs(r[2] - r_on) < 0.01 for r in rests), f"rest at r_on: {rests}")
+        self.assertEqual(rests, [], "rests inside (u_a, u_r) as (start s, seconds, u, load Fp)")
+
+    def test_a_button_1ms(self):
+        self.sweep(0.001, "a_press", "south", 1.0)
+
+    def test_a_button_4ms(self):
+        self.sweep(0.004, "a_press", "south", 1.0)
+
+    def test_dpad_up_1ms(self):
+        self.sweep(0.001, "dpad_vertical", "dpad_up", -1.0)
+
+    def test_dpad_up_4ms(self):
+        self.sweep(0.004, "dpad_vertical", "dpad_up", -1.0)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

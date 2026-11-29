@@ -153,10 +153,13 @@ class Relay:
             from xbox_gamepad_physics.robotwin import snap
             self._snap, self._law = snap, v4_law(btn)
             self._state, self._side = (snap.ARMED if z0 else snap.RELEASED), 1
+            # The production drive in effect (stiffness, target); SnapDrive applies it.
+            self.drive = snap.drive_of(self._law, self._state, self._side)
     def update(self, q):
         if self.btn.curve is not None:
             # The production relay rule (src/xbox_gamepad_physics/robotwin/snap.py).
             self._state, self._side = self._snap.advance(self._law, self._state, self._side, q)
+            self.drive = self._snap.drive_of(self._law, self._state, self._side)
             self.z = int(self._snap.pressed_branch(self._state))
             return self.z
         if self.z == 0 and q >= self.btn.q_p:
@@ -290,10 +293,16 @@ def dpad_probe_pose(s, radius_m, lever_m=.01, *, axis=(-1., 0., 0.),
 _V4 = None
 
 
-def activate_v4(curves):
-    """curves: button name -> dict(u_p, u_v, u_r, u_a, f_v, f_rel, f0, Fp). None restores v1-v3."""
-    global _V4
+_V4_STEPS = None
+
+
+def activate_v4(curves, release_steps=None):
+    """curves: button name -> dict(u_p, u_v, u_r, u_a, f_v, f_rel, f0, Fp). None restores v1-v3.
+    release_steps: dict(max_level_step, plateau_stiffness_fraction) of the releasing staircase
+    (protocol v4.1); required by the production relay since 2026-11-30."""
+    global _V4, _V4_STEPS
     _V4 = None if curves is None else {name: dict(values) for name, values in curves.items()}
+    _V4_STEPS = None if release_steps is None else dict(release_steps)
     v4_law.cache_clear()
 
 
@@ -314,7 +323,8 @@ def v4_law(btn):
     record = {'families': {'v4': {'joints': [btn.joint], 'u_p_peak': par(u_p), 'u_v_valley': par(u_v),
                                   'u_r_release': par(u_r), 'u_a_unload_rejoin': par(u_a), 'f_valley': par(f_v),
                                   'f_release': par(f_rel), 'f_preload': par(f0)}},
-              'peak_force': {btn.joint: par(btn.Fp)}}
+              'peak_force': {btn.joint: par(btn.Fp)},
+              'release_unload_steps': {key: par(float(value)) for key, value in _V4_STEPS.items()}}
     production = {btn.joint: SimpleNamespace(stiffness=0.0, damping=btn.damping, force_limit=1e6)}
     return snap.snap_laws(record, {btn.joint: (0.0, btn.T)}, production)[0]
 

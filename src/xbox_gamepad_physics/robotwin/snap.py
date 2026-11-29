@@ -8,18 +8,28 @@ relay evaluated on the joint position read at the start of every physics step:
 - released -> pressing (pressed branch, unarmed) when q >= q_p;
 - pressing -> pressed (armed) when q >= q_r;
 - pressing -> released when q < q_p (an aborted press);
-- pressed -> releasing (released branch) when q <= q_r;
-- releasing -> released when q < q_p; releasing -> pressed when q >= q_v (pressed again
+- pressed -> releasing when q <= q_r;
+- releasing -> released when q < q_a; releasing -> pressed when q >= q_v (pressed again
   before the key returned). Pressing is disabled while releasing, so a key still above
-  q_p right after the release snaps back instead of pressing again.
+  q_p right after the release returns instead of pressing again. While releasing above
+  q_r the drive is the pressed branch (the reference unload path there), so a load that
+  rises again after a release rests on it instead of cycling between q_r and q_v.
 
-When u_r <= u_p the arming is immediate and, with releasing ending at once below q_p,
-the relay equals the classic two-state relay. The D-pad rocker joints are two-sided:
-the law is mirrored for q < 0.
+While releasing, the drive follows the reference unload segment [u_a, u_r] as a
+staircase of flat plateaus (owner 2026-11-30, "修"): force levels rise from f_release to
+the released branch at u_a in steps of at most ``max_level_step``, with a plateau
+boundary at the contact threshold r_on = (u_p + u_v) / 2. A position-held release
+therefore feels steps of at most that size instead of the jump from f_release to the
+released branch at u_r. PhysX drives need a non-negative stiffness (a falling segment
+would need a negative one, which is also unstable), so each plateau is a drive with a
+small positive stiffness and a distant target.
+
+When u_r <= u_p the arming is immediate. The D-pad rocker joints are two-sided: the law
+is mirrored for q < 0.
 
 Per step the hot path is one batched ``get_qpos()`` per articulation and three
 in-place numpy comparisons against preallocated band arrays; drives are written
-only for joints whose branch switched. One callback per scene updates every pad.
+only for joints whose drive changed (a branch switch or a plateau boundary). One callback per scene updates every pad.
 On SAPIEN builds with ``PhysxSystem.register_pre_step_callback`` (a5) the relay
 runs automatically before each step; otherwise the caller must call
 ``update_snap(scene)`` (or ``pad.update_snap()``) before every ``scene.step()``.
@@ -46,6 +56,7 @@ _SCENE_ATTRIBUTE = "_xbox_gamepad_physics_snap_relay"
 # at full travel), so the drive never clips the law.
 FORCE_LIMIT_MARGIN = 1.05
 
+# RECOVERING: releasing above q_r (pressed branch); RECOVERING + 1 + j: releasing on plateau j.
 RELEASED, UNARMED, ARMED, RECOVERING = 0, 1, 2, 3
 
 
@@ -69,6 +80,12 @@ class SnapLaw:
     target_pressed: float
     damping: float
     force_limit: float
+    q_a: float = 0.0
+    # Releasing plateaus, top (next to q_r) to bottom (ending at q_a): lower boundary,
+    # stiffness and target of each, positive side.
+    plateau_lower: tuple = ()
+    plateau_k: tuple = ()
+    plateau_target: tuple = ()
 
 
 def packaged_snap_record() -> Mapping[str, Any]:
@@ -80,6 +97,52 @@ def _value(record, key):
     return float(record[key]["value"])
 
 
+def release_plateaus(u_p, u_v, u_r, u_a, f_rel, f0, max_step):
+    """The releasing staircase in travel fractions and Fp: [(u_lower, u_upper, level)],
+    top plateau first. Levels approximate the reference unload segment
+    f(u) = f_rel + A (1 + cos(pi (u - u_a) / (u_r - u_a))), A = (f_H(u_a) - f_rel) / 2,
+    which rises from f_rel at u_r to the released branch f_H(u_a) at u_a. Each part of
+    the force range (above and below r_on) is split into equal sub-ranges of at most
+    max_step; a plateau's level is its sub-range midpoint, so every boundary step is at
+    most max_step, and plateau boundaries sit where the reference curve crosses the
+    sub-range edges (one of them at r_on)."""
+    f_ha = f0 + (1 - f0) * u_a / u_p
+    if not (0 < u_a < u_r and f_ha > f_rel and max_step > 0):
+        raise ValueError("release plateaus need 0 < u_a < u_r and f_H(u_a) > f_release")
+    amp = (f_ha - f_rel) / 2
+
+    def ref_inverse(force):
+        c = min(1.0, max(-1.0, (force - f_rel) / amp - 1.0))
+        return u_a + (u_r - u_a) * math.acos(c) / math.pi
+
+    r_on = (u_p + u_v) / 2
+    parts = [(f_rel, f_ha)]
+    exact = {}  # force edge -> exact travel (the part boundary lies at r_on)
+    if u_a < r_on < u_r:
+        f_on = f_rel + amp * (1 + math.cos(math.pi * (r_on - u_a) / (u_r - u_a)))
+        parts = [(f_rel, f_on), (f_on, f_ha)]
+        exact[f_on] = r_on
+    edges = [f_rel]
+    for lo, hi in parts:
+        n = max(1, math.ceil((hi - lo) / max_step - 1e-12))
+        edges += [lo + (i + 1) * (hi - lo) / n for i in range(n - 1)] + [hi]
+    travel = [u_r] + [exact.get(e, ref_inverse(e)) for e in edges[1:-1]] + [u_a]
+    # Plateau j spans forces [edges[j], edges[j + 1]] and travel [travel[j + 1], travel[j]].
+    return [(travel[j + 1], travel[j], (edges[j] + edges[j + 1]) / 2) for j in range(len(edges) - 1)]
+
+
+def drive_of(law: "SnapLaw", state: int, side: int) -> tuple[float, float]:
+    """The (stiffness, target) the relay writes for a state, in joint coordinates."""
+    if state in (UNARMED, ARMED):
+        return law.k_pressed, law.target_pressed * side
+    if state == RECOVERING and law.plateau_k:
+        return law.k_pressed, law.target_pressed * side
+    if state > RECOVERING and law.plateau_k:
+        j = state - RECOVERING - 1
+        return law.plateau_k[j], law.plateau_target[j] * side
+    return law.k_released, law.target_released * (side if law.two_sided else 1)
+
+
 def snap_laws(record: Mapping[str, Any], limits: Mapping[str, tuple[float, float]],
               production: Mapping[str, Any]) -> tuple[SnapLaw, ...]:
     """Build the laws for every snap joint present in ``limits``.
@@ -88,10 +151,15 @@ def snap_laws(record: Mapping[str, Any], limits: Mapping[str, tuple[float, float
     to the production drive record (``damping`` and ``force_limit`` attributes).
     """
 
+    steps = record["release_unload_steps"]
+    max_step = _value(steps, "max_level_step")
+    plateau_fraction = _value(steps, "plateau_stiffness_fraction")
     laws = []
     for family, spec in record["families"].items():
         u_p, u_v, u_r = (_value(spec, k) for k in ("u_p_peak", "u_v_valley", "u_r_release"))
         f_v, f_rel, f0 = (_value(spec, k) for k in ("f_valley", "f_release", "f_preload"))
+        u_a = _value(spec, "u_a_unload_rejoin")
+        plateaus = release_plateaus(u_p, u_v, u_r, u_a, f_rel, f0, max_step)
         if not (0 < u_p < u_v < 1 and 0 < u_r < u_v and 0 <= f0 < 1 and 0 < f_rel < f_v < 1):
             raise ValueError(f"snap family {family!r} has an invalid shape")
         s_l = (f_v - f_rel) / (u_v - u_r)
@@ -108,6 +176,7 @@ def snap_laws(record: Mapping[str, Any], limits: Mapping[str, tuple[float, float
             k_l = s_l * fp / travel
             f_max = max(f0 + (1 - f0) * u_r / u_p, f_v + s_l * (1 - u_v))
             drive = production[joint]
+            k_s = plateau_fraction * k_h
             laws.append(SnapLaw(
                 joint=joint, family=family, two_sided=two_sided, q_p=u_p * travel, q_r=u_r * travel,
                 q_v=u_v * travel,
@@ -115,6 +184,12 @@ def snap_laws(record: Mapping[str, Any], limits: Mapping[str, tuple[float, float
                 k_pressed=k_l, target_pressed=u_v * travel - f_v * fp / k_l,
                 damping=float(drive.damping),
                 force_limit=max(float(drive.force_limit), FORCE_LIMIT_MARGIN * f_max * fp),
+                q_a=u_a * travel,
+                plateau_lower=tuple(lower * travel for lower, _, _ in plateaus),
+                plateau_k=tuple(k_s for _ in plateaus),
+                # Restoring force level * Fp at the plateau's middle: k_s (q_mid - target).
+                plateau_target=tuple((lower + upper) / 2 * travel - level * fp / k_s
+                                     for lower, upper, level in plateaus),
             ))
     return tuple(laws)
 
@@ -135,12 +210,23 @@ def _next(law, state, side, q):
             return RELEASED, side
         return UNARMED, side
     if state == ARMED:
-        return (RECOVERING, side) if signed <= law.q_r else (ARMED, side)
-    if signed < law.q_p:
+        return (_releasing(law, signed), side) if signed <= law.q_r else (ARMED, side)
+    if signed < law.q_a:
         return RELEASED, side
     if signed >= law.q_v:
         return ARMED, side
-    return RECOVERING, side
+    return _releasing(law, signed), side
+
+
+def _releasing(law, signed):
+    """Releasing state for a position at or above q_a: the pressed branch above q_r,
+    otherwise the plateau containing it (positions are re-evaluated on every switch)."""
+    if signed > law.q_r or not law.plateau_lower:
+        return RECOVERING
+    for j, lower in enumerate(law.plateau_lower):
+        if signed >= lower:
+            return RECOVERING + 1 + j
+    return RECOVERING + len(law.plateau_lower)
 
 
 def advance(law: SnapLaw, state: int, side: int, q: float) -> tuple[int, int]:
@@ -149,9 +235,9 @@ def advance(law: SnapLaw, state: int, side: int, q: float) -> tuple[int, int]:
     A large press may cross the press and the arming point in one step, and a release
     may already lie below q_p (immediate arming when u_r <= u_p)."""
     new_state, new_side = _next(law, state, side, q)
-    if new_state in (UNARMED, RECOVERING):
+    if new_state == UNARMED or new_state >= RECOVERING:
         after = _next(law, new_state, new_side, q)
-        if (new_state, after[0]) in ((UNARMED, ARMED), (RECOVERING, RELEASED)):
+        if (new_state, after[0]) == (UNARMED, ARMED) or (new_state >= RECOVERING and after[0] == RELEASED):
             new_state, new_side = after
     return new_state, new_side
 
@@ -180,7 +266,7 @@ class PadRelay:
         self._offset_by_name = {law.joint: offsets[law.joint] for law in laws}
         self._state = {offset: RELEASED for offset in self._laws}
         self._side = {offset: 1 for offset in self._laws}
-        self._written = {offset: None for offset in self._laws}  # (pressed branch?, side) last written
+        self._written = {offset: None for offset in self._laws}  # (stiffness, target) last written
         self._band_sink = None  # callable(lo, hi) pushing the bands to a C++ band gate
         self._mode = {offset: SNAP for offset in self._laws}
         for offset in self._laws:
@@ -219,8 +305,12 @@ class PadRelay:
             lo, hi = law.q_p, law.q_r
         elif state == ARMED:
             lo, hi = law.q_r, inf
-        else:
-            lo, hi = law.q_p, law.q_v
+        elif state == RECOVERING or not law.plateau_lower:  # releasing on the pressed branch
+            lo, hi = (law.q_r, law.q_v) if law.plateau_lower else (law.q_a, law.q_v)
+        else:  # releasing on plateau j: leave it below its lower or above its upper boundary
+            j = state - RECOVERING - 1
+            lo = law.plateau_lower[j]
+            hi = law.q_r if j == 0 else law.plateau_lower[j - 1]
         if side < 0:
             lo, hi = -hi, -lo
         return lo, hi
@@ -234,18 +324,13 @@ class PadRelay:
             self._state[offset] = state = ARMED
             lo, hi = self._bands(law, state, side)
         self._lo[offset], self._hi[offset] = lo, hi
-        pressed_branch = state in (UNARMED, ARMED)
-        branch = (pressed_branch, side if (pressed_branch or law.two_sided) else 1)
-        if self._written[offset] == branch:
-            return  # e.g. arming, or releasing -> released: same branch, only the bands change
-        self._written[offset] = branch
+        drive = drive_of(law, state, side)
+        if self._written[offset] == drive:
+            return  # e.g. arming: same drive, only the bands change
+        self._written[offset] = drive
         joint = self._joints[offset]
-        if not pressed_branch:
-            joint.set_drive_properties(law.k_released, law.damping, force_limit=law.force_limit)
-            joint.set_drive_target(law.target_released * (side if law.two_sided else 1))
-        else:
-            joint.set_drive_properties(law.k_pressed, law.damping, force_limit=law.force_limit)
-            joint.set_drive_target(law.target_pressed * side)
+        joint.set_drive_properties(drive[0], law.damping, force_limit=law.force_limit)
+        joint.set_drive_target(drive[1])
 
     def _resync(self, offset, q) -> None:
         law = self._laws[offset]
@@ -268,8 +353,8 @@ class PadRelay:
         return {name: self._mode[offset] for name, offset in self._offset_by_name.items()}
 
     def states(self) -> dict[str, str]:
-        names = {RELEASED: "released", UNARMED: "pressing", ARMED: "pressed", RECOVERING: "releasing"}
-        return {name: names[self._state[offset]] for name, offset in self._offset_by_name.items()}
+        names = {RELEASED: "released", UNARMED: "pressing", ARMED: "pressed"}
+        return {name: names.get(self._state[offset], "releasing") for name, offset in self._offset_by_name.items()}
 
     def script(self, name: str) -> None:
         """Hand one joint to scripted targets: production linear drive, relay off."""
