@@ -347,8 +347,10 @@ def rumble_checks(results, sink, node):
     finally:
         consumer.close()
     records = list(sink.feedback_log[start:])
+    # Erase stops the effect first (ff-core erase_effect: playback(id, 0), then
+    # erase), so an explicit stop followed by erase logs two stops.
     results.row("rumble lifecycle", "receive and log only", "FF_RUMBLE",
-                ["upload", "play", "stop", "erase"], [r["kind"] for r in records])
+                ["upload", "play", "stop", "stop", "erase"], [r["kind"] for r in records])
     for kind in ("upload", "play", "stop", "erase"):
         record = next((r for r in records if r["kind"] == kind), {})
         expected = dict(effect_id=effect_id)
@@ -428,13 +430,18 @@ def sdl_read_loop():
         if count != 1:
             child_send(dict(kind="fail", reason=f"Isolated SDL enumerated {count} joysticks; expected exactly one"))
             return 0
-        actual = dict(name=(sdl2.SDL_JoystickNameForIndex(0) or b"").decode(),
-                      vendor=sdl2.SDL_JoystickGetDeviceVendor(0),
-                      product=sdl2.SDL_JoystickGetDeviceProduct(0))
-        expected = dict(name=DEVICE_IDENTITY.name, vendor=DEVICE_IDENTITY.vendor,
-                        product=DEVICE_IDENTITY.product)
+        # SDL names known VID/PIDs itself (045e:028e -> "Xbox 360 Controller"),
+        # so identity is the device path and VID/PID inside the private
+        # /dev/input that holds only our node; the SDL name is recorded only.
+        path_for_index = getattr(sdl2, "SDL_JoystickPathForIndex", None)
+        actual = dict(vendor=sdl2.SDL_JoystickGetDeviceVendor(0),
+                      product=sdl2.SDL_JoystickGetDeviceProduct(0),
+                      path=(path_for_index(0) or b"").decode() if path_for_index else None)
+        expected = dict(vendor=DEVICE_IDENTITY.vendor, product=DEVICE_IDENTITY.product,
+                        path=os.environ["SDL_JOYSTICK_DEVICE"] if path_for_index else None)
+        sdl_name = (sdl2.SDL_JoystickNameForIndex(0) or b"").decode()
         if actual != expected:
-            child_send(dict(kind="fail", reason=f"Isolated SDL identity mismatch: {actual!r}"))
+            child_send(dict(kind="fail", reason=f"Isolated SDL identity mismatch: {actual!r} (SDL name {sdl_name!r})"))
             return 0
         guid = ctypes.create_string_buffer(33)
         sdl2.SDL_JoystickGetGUIDString(sdl2.SDL_JoystickGetDeviceGUID(0), guid, len(guid))
@@ -452,7 +459,7 @@ def sdl_read_loop():
         mapping = mapping_bytes.decode() if mapping_bytes else None
         version = sdl2.SDL_version()
         sdl2.SDL_GetVersion(ctypes.byref(version))
-        child_send(dict(kind="ready", identity=actual, guid=guid.value.decode(),
+        child_send(dict(kind="ready", identity=actual, sdl_name=sdl_name, guid=guid.value.decode(),
                         is_game_controller=is_controller, mapping=mapping,
                         version=[version.major, version.minor, version.patch],
                         private_nodes=os.listdir("/dev/input"),
@@ -521,8 +528,9 @@ def sdl_checks(results, driver, node):
         return
     try:
         results.metadata["sdl"] = {key: value for key, value in message.items() if key != "kind"}
-        results.row("SDL identity", "name/vendor/product", "SDL_JoystickGetDevice*",
-                    dict(name=DEVICE_IDENTITY.name, vendor=DEVICE_IDENTITY.vendor, product=DEVICE_IDENTITY.product),
+        results.row("SDL identity", "vendor/product/path", "SDL_JoystickGetDevice*/PathForIndex",
+                    dict(vendor=DEVICE_IDENTITY.vendor, product=DEVICE_IDENTITY.product,
+                         path=node if message["identity"].get("path") is not None else None),
                     message["identity"])
         results.row("SDL mapping", "game controller", "SDL_IsGameController", True, message["is_game_controller"])
         results.row("SDL mapping", "GUID", "SDL_JoystickGetGUIDString", "nonempty GUID", message["guid"],

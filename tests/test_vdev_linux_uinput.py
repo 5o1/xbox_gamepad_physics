@@ -429,6 +429,7 @@ class AcceptanceLogicTests(unittest.TestCase):
                 module.instances[-1].feed(kind, code, value)
             def erase_effect(self, effect_id):
                 ui = module.instances[-1]
+                ui.feed(0x15, effect_id, 0)  # ff-core stops an effect before erasing it
                 ui.feed(0x101, 2, 41)
                 wait_for(lambda: len(ui.acks) == 2)
             def close(self):
@@ -598,20 +599,35 @@ class AcceptanceLogicTests(unittest.TestCase):
 
     def test_sdl_wrong_enumeration_or_identity_reads_nothing(self):
         from tests.acceptance.linux_uinput import check
-        for count, name in ((2, DEVICE_IDENTITY.name), (1, "unrelated")):
+        node = "/dev/input/event-fake"
+        good = (DEVICE_IDENTITY.vendor, DEVICE_IDENTITY.product, node)
+        cases = ((2, good, "expected exactly one"),
+                 (1, (DEVICE_IDENTITY.vendor, 0x02ea, node), "identity mismatch"),
+                 (1, (DEVICE_IDENTITY.vendor, DEVICE_IDENTITY.product, "/dev/input/event9"), "identity mismatch"),
+                 # SDL renames 045e:028e itself; identity still passes, so the next gate is reached.
+                 (1, good, "SDL_IsGameController"))
+        for count, (vendor, product, path), reason in cases:
             module = ModuleType("sdl2")
             module.SDL_INIT_JOYSTICK, module.SDL_INIT_GAMECONTROLLER = 1, 2
             module.SDL_Init = lambda flags: 0
             module.SDL_NumJoysticks = lambda: count
-            module.SDL_JoystickNameForIndex = lambda index: name.encode()
-            module.SDL_JoystickGetDeviceVendor = lambda index: DEVICE_IDENTITY.vendor
-            module.SDL_JoystickGetDeviceProduct = lambda index: DEVICE_IDENTITY.product
+            module.SDL_JoystickNameForIndex = lambda index: b"Xbox 360 Controller"
+            module.SDL_JoystickGetDeviceVendor = lambda index, v=vendor: v
+            module.SDL_JoystickGetDeviceProduct = lambda index, p=product: p
+            module.SDL_JoystickPathForIndex = lambda index, d=path: d.encode()
+            module.SDL_JoystickGetDeviceGUID = lambda index: None
+            module.SDL_JoystickGetGUIDString = lambda guid, buffer, size: None
+            module.SDL_IsGameController = lambda index: False
             module.SDL_Quit = unittest.mock.Mock()
             module.SDL_GameControllerGetButton = unittest.mock.Mock(side_effect=AssertionError("must not read"))
-            with self.subTest(count=count, name=name), patch.dict(sys.modules, {"sdl2": module}), \
+            with self.subTest(count=count, identity=(vendor, product, path)), \
+                    patch.dict(sys.modules, {"sdl2": module}), \
+                    patch.dict(os.environ, {"SDL_JOYSTICK_DEVICE": node}), \
                     patch.object(check, "child_send") as send:
                 check.sdl_read_loop()
-            self.assertEqual(send.call_args.args[0]["kind"], "fail")
+            message = send.call_args.args[0]
+            self.assertEqual(message["kind"], "fail")
+            self.assertIn(reason, message["reason"])
             module.SDL_GameControllerGetButton.assert_not_called()
             module.SDL_Quit.assert_called_once()
 
