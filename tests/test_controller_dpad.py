@@ -9,7 +9,13 @@ from xbox_gamepad_physics.state import BUTTON_NAMES,GamepadState
 
 ROOT=Path(__file__).resolve().parents[1]
 CHANNELS=('dpad_up','dpad_down','dpad_left','dpad_right')
-RECORD=json.loads((ROOT/'references/full_controls.json').read_text())['signal_policy']['contact_closure']
+REFERENCES=json.loads((ROOT/'references/full_controls.json').read_text())
+RECORD=REFERENCES['signal_policy']['contact_closure']
+PLACEHOLDER='snap_prototype_placeholder_v3'
+
+
+def recorded_r_on(channel):
+    return RECORD['channels'][channel]['r_on']
 
 
 def make(**policy):
@@ -29,21 +35,39 @@ def policy(peak,valley,r_on):
 class ContactClosureTest(unittest.TestCase):
     def setUp(self):
         self.controller=make()
-        curve=RECORD['curves'][RECORD['channels']['south']['curve']]
-        self.r_on=(curve['u_p_peak']+curve['u_v_valley'])/2
+        self.r_on=recorded_r_on('south')
+        self.dpad_r_on=recorded_r_on('dpad_right')
 
     def encode(self,x,y,button=.7,controller=None):
         return (controller or self.controller).encode(dict(dx=x,dy=y,stick_x=.3,stick_y=-.2,button=button,trigger=.6))
 
-    def test_record_curve_matches_the_registered_snap_protocol(self):
+    def test_record_curves_match_their_registered_sources(self):
+        families=REFERENCES['snap_switch_model']['families']
         protocol=ROOT/'experiments/common/snap_prototype/protocol.json'
-        if not protocol.is_file():
-            self.skipTest('checkout-only snap protocol is not present')
-        registered=json.loads(protocol.read_text())['curves']['placeholder_positions_u']
         for name,record in RECORD['channels'].items():
             curve=RECORD['curves'][record['curve']]
-            self.assertEqual({k:curve[k] for k in registered},registered,name)
             self.assertAlmostEqual(record['r_on'],(curve['u_p_peak']+curve['u_v_valley'])/2,places=12)
+            if record['curve']==PLACEHOLDER:
+                self.assertIn(name,('left_stick','right_stick'))
+                if protocol.is_file():
+                    registered=json.loads(protocol.read_text())['curves']['placeholder_positions_u']
+                    self.assertEqual({k:curve[k] for k in registered},registered,name)
+                continue
+            family=families[record['curve']]
+            for key in ('u_p_peak','u_v_valley','u_r_release','u_a_unload_rejoin'):
+                self.assertEqual(curve[key],family[key]['value'],(name,key))
+
+    def test_family_curves_cross_r_on_only_during_snaps(self):
+        # Load drop (u_p, u_v) and unload snap (u_a, u_r) both contain r_on, so no
+        # stable rest is at r_on. The stick placeholder is the documented exception.
+        for name,record in RECORD['channels'].items():
+            curve,r_on=RECORD['curves'][record['curve']],record['r_on']
+            self.assertLess(curve['u_p_peak'],r_on,name);self.assertLess(r_on,curve['u_v_valley'],name)
+            if record['curve']==PLACEHOLDER:
+                self.assertLess(curve['u_r_release'],r_on,name)
+                continue
+            self.assertLess(curve['u_a_unload_rejoin'],r_on,name);self.assertLess(r_on,curve['u_r_release'],name)
+            self.assertLess(curve['u_r_release'],curve['u_v_valley'],name)
 
     def test_every_xbox_digital_channel_has_a_policy(self):
         from xbox_gamepad_physics.motion import load_motion_contract
@@ -54,8 +78,8 @@ class ContactClosureTest(unittest.TestCase):
         digital={n for n in controller.available_channels if n in BUTTON_NAMES}
         self.assertEqual(set(controller.contact_thresholds),digital)
         self.assertEqual(len(digital),15)
-        for value in controller.contact_thresholds.values():
-            self.assertAlmostEqual(value,self.r_on,places=12)
+        for name,value in controller.contact_thresholds.items():
+            self.assertAlmostEqual(value,recorded_r_on(name),places=12,msg=name)
 
     def test_outputs_are_exactly_zero_or_one(self):
         for x,y,b in ((1,0,1),(0,0,0),(.2,-.96,.3),(.8,-.6,.6),(-1,-1,.549),(.55,0,.55)):
@@ -65,13 +89,12 @@ class ContactClosureTest(unittest.TestCase):
         self.assertEqual(self.encode(0,0).channel('left_trigger'),.6)
         self.assertEqual(self.encode(0,0).channel('left_x'),.3)
 
-    def test_dpad_and_button_use_the_same_threshold(self):
-        below=self.r_on-1e-9
-        self.assertEqual(self.encode(below,0,below).channel('dpad_right'),0)
-        self.assertEqual(self.encode(below,0,below).channel('south'),0)
-        self.assertEqual(self.encode(self.r_on,0,self.r_on).channel('dpad_right'),1)
-        self.assertEqual(self.encode(self.r_on,0,self.r_on).channel('south'),1)
-        self.assertEqual(self.controller.dpad_contact_threshold,self.r_on)
+    def test_dpad_and_button_close_at_their_own_thresholds(self):
+        for channel,r_on in (('dpad_right',self.dpad_r_on),('south',self.r_on)):
+            below=r_on-1e-9
+            self.assertEqual(self.encode(below,0,below).channel(channel),0,channel)
+            self.assertEqual(self.encode(r_on,0,r_on).channel(channel),1,channel)
+        self.assertEqual(self.controller.dpad_contact_threshold,self.dpad_r_on)
         self.assertEqual(self.controller.contact_thresholds['south'],self.r_on)
 
     def test_diagonals_and_small_orthogonal_motion(self):
@@ -109,7 +132,7 @@ class ContactClosureTest(unittest.TestCase):
         self.assertEqual(self.encode(.31,0,.31,c).channel('dpad_right'),1)
         self.assertEqual(self.encode(.29,0,.29,c).channel('south'),0)
         legacy=make(signal_policy={'superseded_dpad_contact_closure':{'threshold':.3}})
-        self.assertEqual(legacy.dpad_contact_threshold,self.r_on)
+        self.assertEqual(legacy.dpad_contact_threshold,self.dpad_r_on)
 
     def test_state_rejects_continuous_digital_values(self):
         with self.assertRaisesRegex(StateValidationError,'must be 0 or 1'):

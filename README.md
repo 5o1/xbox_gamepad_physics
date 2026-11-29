@@ -336,8 +336,11 @@ were continuous travel fractions, so v1 data is not v2 data).
 D-pad splitting, deadzones, masks, and contact closure: a digital channel (including
 each D-pad direction) closes when its normalized travel reaches `r_on`, the midpoint
 of the snap-through segment of the registered snap curve (`signal_policy.contact_closure`
-in `references/full_controls.json`; 0.55 with the current placeholders, not a 1708
-measurement). The rule is stateless; any hysteresis comes from the physical snap model.
+in `references/full_controls.json`). The curves are per mechanism family, modeling
+choices from vendor force-stroke windows (owner 2026-11-29), not 1708 measurements:
+r_on is 0.55 for the rubber-dome and tact buttons and 0.575 for the D-pad. L3/R3
+keep the owner's linear stick-click model (no snap) and a retained threshold of 0.55. Real domes close near the post-peak valley;
+r_on follows the owner's midpoint rule. The rule is stateless; any hysteresis comes from the physical snap model.
 `encode_travel()` / a handle's `travel()` return the pre-closure travel as physical
 telemetry for acceptance scoring. The browser's 21-value W3C layout is a
 boundary adapter. See [full controls](docs/full_controls.md) for the interface and
