@@ -50,6 +50,24 @@ affect the frame rate? use a high-performance implementation), budget <= 2 µs p
 pad on steps without a switch (CPU, 1 ms). The band gate is the approved remedy
 for the plain hook's miss (3.3-4.4 µs per pad with a Python check every step).
 
+## Publication (prepared 2026-11-30; owner: "新建 5o1/SAPIEN fork")
+
+a5 rev3 is published on a fork of SAPIEN, `5o1/SAPIEN`:
+
+- Branch `concon/3.0.3-physx5.6.1`: upstream tag `3.0.3` (`731622ea`) plus one commit each
+  for the a3 port, the a3 notices, the a4 flag, the a5 hook and band gate, and the a5 rev3
+  mimic joints, and a `concon/README.md`. `compare_fork_source.py` shows that its tree outside
+  `concon/` is byte-identical to the SAPIEN source the rev3 wheel was built from (1643 files;
+  submodules sapien-vulkan-2, its googletest and simsense at the pinned commits).
+- Release `3.0.3-concon.physx5.6.1.a5`: the wheel, the source bundle (`package_a5.py`: a3's
+  bundle plus the three patches as `extra_patches`), the three patches, `INPUT_HASHES.json`,
+  `PUBLIC_ENGINE.json`, `VALIDATION.json`, `verification-summary.json`, `REPORT.md` and
+  `SHA256SUMS`.
+- `scan_publish.py` scans every uploaded file, the branch tree and the pushed commit messages
+  and identities for private strings before publication.
+- The same fork is the head repository of the prepared (unfiled) upstream pull request for the
+  pre-step callbacks, on its own branch `feat/pre-step-callbacks`.
+
 ## Patch
 
 `sapien-a5-hook.patch` is applied after a3's `SAPIEN.patch` and

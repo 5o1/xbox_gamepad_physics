@@ -28,9 +28,10 @@ https://github.com/user-attachments/assets/437b2daa-8db3-4d99-9adf-82efef8c7dae
 
 Targets are Linux x86_64. RoboTwin uses Python 3.10, glibc 2.35 or newer,
 the [RoboTwin fork](https://github.com/5o1/RoboTwin), and the supplied
-`3.0.3+concon.physx5.6.1.a4` SAPIEN build, which the `robotwin` extra installs.
-Its wheel and reproducible source bundle are attached to the
-[engine release](https://github.com/5o1/xbox_gamepad_physics/releases/tag/sapien-3.0.3-concon.physx5.6.1.a4); v0.4.3 and earlier used a3. CPU physics works without a CUDA
+`3.0.3+concon.physx5.6.1.a5` SAPIEN build, which the `robotwin` extra installs.
+Its wheel, source bundle and patches are attached to the
+[engine release](https://github.com/5o1/SAPIEN/releases/tag/3.0.3-concon.physx5.6.1.a5) of the 5o1/SAPIEN fork (branch `concon/3.0.3-physx5.6.1`);
+a4 and a3 builds remain supported. v0.4.3 and earlier used a3. CPU physics works without a CUDA
 toolkit; rendering needs a compatible graphics driver. Stick-click preload is
 currently supported by CPU physics, with GPU rendering available.
 MuJoCo supports Python 3.10/3.11 with the fork wheel below; rendering requires
@@ -205,9 +206,8 @@ option, the registered protocol v3 passed every case. Evidence:
 [snap-prototype report](docs/reports/2026-11-19-snap-prototype/README.md)
 (RC1, protocol v3).
 
-- The option needs SAPIEN `3.0.3+concon.physx5.6.1.a4` (a3 plus this option's
-  binding and readback; default False, as upstream), published as an
-  [engine release](https://github.com/5o1/xbox_gamepad_physics/releases/tag/sapien-3.0.3-concon.physx5.6.1.a4).
+- The option needs SAPIEN `3.0.3+concon.physx5.6.1.a4` or later (a3 plus this option's
+  binding and readback; default False, as upstream); the pinned a5 includes it.
 - PhysX reads it only when the scene is created, and it requires TGS. Whoever
   creates the scene enables it. `robotwin.create_scene` does so for the scenes it
   creates (on a4 or a5 with TGS): it sets the option only for that creation and then
@@ -250,7 +250,7 @@ measurements (`references/full_controls.json` `snap_switch_model`).
 - SAPIEN `3.0.3+concon.physx5.6.1.a5` with CPU PhysX runs the relay automatically:
   a C++ band check per pad calls Python only when a key leaves its band. On a quiet
   node the cost on steps without a switch was 0.27-0.40 µs per pad (median; p99 at
-  most 0.76 µs). a5 is not published yet; the recipe is in
+  most 0.76 µs). a5 is published on the 5o1/SAPIEN fork; the recipe is in
   `experiments/robotwin/sapien_a5/README.md`.
 - On a3 or a4 the loader warns (`SnapUpdateWarning`); call
   `xbox_gamepad_physics.robotwin.update_snap(scene)` before every `scene.step()`.
