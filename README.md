@@ -340,7 +340,7 @@ in `references/full_controls.json`). The curves are per mechanism family, modeli
 choices from vendor force-stroke windows (owner 2026-11-29), not 1708 measurements:
 r_on is 0.55 for the rubber-dome and tact buttons and 0.575 for the D-pad. L3/R3
 keep the owner's linear stick-click model (no snap) and a retained threshold of 0.55. Real domes close near the post-peak valley;
-r_on follows the owner's midpoint rule. The rule is stateless; any hysteresis comes from the physical snap model.
+r_on follows the owner's midpoint rule. The rule is stateless; any hysteresis comes from the physical snap model once it is productized. Until then a key under steady force can rest near r_on.
 `encode_travel()` / a handle's `travel()` return the pre-closure travel as physical
 telemetry for acceptance scoring. The browser's 21-value W3C layout is a
 boundary adapter. See [full controls](docs/full_controls.md) for the interface and
