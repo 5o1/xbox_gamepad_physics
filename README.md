@@ -208,8 +208,10 @@ option, the registered protocol v3 passed every case. Evidence:
   binding and readback; default False, as upstream). The a4 wheel is not
   published yet.
 - PhysX reads it only when the scene is created, and it requires TGS. Whoever
-  creates the scene enables it; this package never changes global settings or
-  your scene.
+  creates the scene enables it. `robotwin.create_scene` does so for the scenes it
+  creates (on a4 with TGS): it sets the option only for that creation and then
+  restores the previous global PhysX scene config. `load_into_scene` never changes
+  global settings or your scene.
 - `load_into_scene` reads the created scene back into `pad.scene_flags` and
   emits `SceneFlagWarning` (a `RuntimeWarning`) when the option is False or the
   installed SAPIEN has no readback (a3, upstream 3.0.3). Loading always continues.

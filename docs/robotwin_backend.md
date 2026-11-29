@@ -332,7 +332,7 @@ python3 -m tests.acceptance.robotwin.timestep_suite \
 **要求。**
 - 需要 SAPIEN `3.0.3+concon.physx5.6.1.a4`。a4 等于 a3 加上这个场景选项的绑定和读回：默认值为 False，与上游一致；PhysX 补丁与 a3 逐字节相同；不包含 CFM 绑定。构建配方见 `experiments/robotwin/sapien_a4/README.md`。a4 wheel 目前没有发布，发布由负责人决定。
 - PhysX 只在创建场景时读取这个选项，场景创建后不能再改。它要求 TGS：`enable_tgs=False` 时同时打开该选项，会在创建 PhysX 系统之前抛出 `ValueError`。
-- 由创建场景的一方打开（RoboTwin fork、采集台各自在场景配置中打开，属于其他仓库）。本包不修改全局配置和场景。
+- 由创建场景的一方打开（RoboTwin fork、采集台各自在场景配置中打开，属于其他仓库）。本包的 `robotwin.create_scene` 也是创建场景的一方：在 a4 且全局配置为 TGS 时，只在这一次创建期间打开该选项，创建后（包括出错时）恢复原来的全局 PhysX 场景配置；其他版本和 PGS 配置不变。`load_into_scene` 不修改全局配置和场景。
 
 ```python
 import sapien

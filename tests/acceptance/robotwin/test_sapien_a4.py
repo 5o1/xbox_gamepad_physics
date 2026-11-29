@@ -75,6 +75,26 @@ class SapienA4BindingsTest(unittest.TestCase):
             old.__setstate__(state[:7])
             self.assertFalse(old.enable_external_forces_every_iteration)
 
+    def test_create_scene_helper_sets_option_only_for_creation(self):
+        from xbox_gamepad_physics.robotwin.scene import _external_forces_for_creation
+        p = self.physx
+        p.set_scene_config(gravity=[0, 0, -1.5], enable_external_forces_every_iteration=False)
+        with _external_forces_for_creation(p):
+            self.assertTrue(p.get_scene_config().enable_external_forces_every_iteration)
+            system = p.PhysxCpuSystem()
+        self.assertTrue(system.get_enable_external_forces_every_iteration())
+        restored = p.get_scene_config()
+        self.assertFalse(restored.enable_external_forces_every_iteration)
+        self.assertAlmostEqual(float(restored.gravity[2]), -1.5)
+        self.assertFalse(p.PhysxCpuSystem().get_enable_external_forces_every_iteration())
+        with self.assertRaises(RuntimeError), _external_forces_for_creation(p):
+            raise RuntimeError("creation failed")
+        self.assertFalse(p.get_scene_config().enable_external_forces_every_iteration)
+        p.set_scene_config(enable_tgs=False)
+        with _external_forces_for_creation(p):
+            self.assertFalse(p.get_scene_config().enable_external_forces_every_iteration)
+            self.assertFalse(p.PhysxCpuSystem().get_enable_external_forces_every_iteration())
+
 
 @unittest.skipUnless(util.find_spec("sapien"), "SAPIEN is not installed")
 class RealSceneFlagWarningTest(unittest.TestCase):

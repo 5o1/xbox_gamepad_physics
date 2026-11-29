@@ -14,6 +14,37 @@ from xbox_gamepad_physics import cli, integration
 from xbox_gamepad_physics.robotwin import diagnostics, scene as public_scene
 
 
+class BoundSceneConfig:
+    enable_external_forces_every_iteration = False
+
+    def __init__(self, tgs):
+        self.enable_tgs = tgs
+        self.enable_external_forces_every_iteration = False
+        self.gravity = (0.0, 0.0, -9.81)
+
+
+class UnboundSceneConfig:
+    def __init__(self, tgs):
+        self.enable_tgs = tgs
+        self.gravity = (0.0, 0.0, -9.81)
+
+
+class FakeScenePhysx:
+    """Global PhysX scene config holder recording every set_scene_config call."""
+
+    def __init__(self, *, tgs, bound=True):
+        self.PhysxSceneConfig = BoundSceneConfig if bound else UnboundSceneConfig
+        self.current = self.PhysxSceneConfig(tgs)
+        self.calls = []
+
+    def get_scene_config(self):
+        return self.current
+
+    def set_scene_config(self, config):
+        self.calls.append(config.enable_external_forces_every_iteration)
+        self.current = config
+
+
 class Entity:
     def __init__(self, name="", components=(), pose=None):
         self.name, self.components, self.pose = name, components, pose
@@ -151,6 +182,66 @@ class EntryPointTest(unittest.TestCase):
             self.assertIn(token, output.getvalue())
         self.assertNotIn("SDF requires", output.getvalue())
 
+
+    def _create_with_fake_physx(self, physx, *, scene_error=None):
+        sapien = mock.MagicMock()
+        sapien.physx = physx
+        seen = []
+
+        def scene():
+            seen.append(getattr(physx.current, "enable_external_forces_every_iteration", None))
+            if scene_error:
+                raise scene_error
+            return mock.MagicMock()
+
+        sapien.Scene.side_effect = scene
+        with mock.patch.object(public_scene, "require_sapien", return_value=sapien):
+            public_scene.create_scene(render=False, lighting=False)
+        return seen
+
+    def test_public_scene_enables_external_forces_only_for_creation(self):
+        physx = FakeScenePhysx(tgs=True)
+        before = physx.current
+        self.assertEqual(self._create_with_fake_physx(physx), [True])
+        self.assertEqual(physx.calls, [True, False])
+        self.assertIs(physx.current.enable_tgs, True)
+        self.assertEqual(vars(physx.current), vars(before))
+        self.assertIsNot(physx.current, before)
+
+    def test_public_scene_restores_config_when_creation_fails(self):
+        physx = FakeScenePhysx(tgs=True)
+        with self.assertRaisesRegex(RuntimeError, "boom"):
+            self._create_with_fake_physx(physx, scene_error=RuntimeError("boom"))
+        self.assertEqual(physx.calls, [True, False])
+        self.assertIs(physx.current.enable_external_forces_every_iteration, False)
+
+    def test_public_scene_rendered_path_passes_option_in_its_config(self):
+        physx = FakeScenePhysx(tgs=True)
+        before = physx.current
+        sapien = mock.MagicMock()
+        sapien.physx = physx
+        sapien.SceneConfig = lambda: BoundSceneConfig(True)
+        engine = sapien.Engine.return_value
+        engine.create_scene.side_effect = lambda config: physx.set_scene_config(config) or mock.MagicMock()
+        with mock.patch.object(public_scene, "require_sapien", return_value=sapien):
+            public_scene.create_scene(render=True, lighting=False)
+        passed = engine.create_scene.call_args.args[0]
+        self.assertIs(passed.enable_external_forces_every_iteration, True)
+        self.assertEqual(physx.calls, [True, True, False])
+        self.assertEqual(vars(physx.current), vars(before))
+
+    def test_public_scene_leaves_pgs_and_unbound_builds_unchanged(self):
+        pgs = FakeScenePhysx(tgs=False)
+        self.assertEqual(self._create_with_fake_physx(pgs), [False])
+        self.assertEqual(pgs.calls, [False])  # restore only; the option is never set
+        unbound = FakeScenePhysx(tgs=True, bound=False)
+        self.assertEqual(self._create_with_fake_physx(unbound), [None])
+        self.assertEqual(unbound.calls, [])
+
+    def test_guide_documents_external_forces_option(self):
+        for token in ("enable_external_forces_every_iteration=True", "recommended_scene_config",
+                      "SceneFlagWarning"):
+            self.assertIn(token, integration.GUIDE)
 
     def test_public_scene_does_not_apply_global_settings(self):
         sapien = mock.MagicMock()
