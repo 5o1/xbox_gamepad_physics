@@ -9,8 +9,9 @@ before either PhysX system constructor creates a scene. There is no CFM binding.
 The PhysX patch is a3's, byte for byte.
 
 Owner approval (2026-11-29): "开始第一步" (start step 1), for items 1-2 of
-`docs/reports/2026-11-19-snap-prototype/PRODUCTIZATION_PLAN.md`. The wheel is
-not published; publication happens only on the owner's request.
+`docs/reports/2026-11-19-snap-prototype/PRODUCTIZATION_PLAN.md`. Published on
+the owner's request (2026-11-29) as the engine release
+`sapien-3.0.3-concon.physx5.6.1.a4`: https://github.com/5o1/xbox_gamepad_physics/releases/tag/sapien-3.0.3-concon.physx5.6.1.a4.
 
 ## Patch
 

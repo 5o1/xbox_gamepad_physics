@@ -2,7 +2,7 @@
 
 ## 安装与构建
 
-当前 full_controls 默认面向 Linux x86_64、Python 3.10 和 SAPIEN `3.0.3+concon.physx5.6.1.a3`；已实测同物理语义的 a2 也受支持。stock/a1 不满足原生角锥能力，旧 left_stick profile 不自动套用 full_controls 策略。CPU物理可与GPU渲染组合。
+当前 full_controls 默认面向 Linux x86_64、Python 3.10 和 SAPIEN `3.0.3+concon.physx5.6.1.a4`；已实测同物理语义的 a2、a3 也受支持（a3 没有每迭代外力场景选项，加载时会警告）。stock/a1 不满足原生角锥能力，旧 left_stick profile 不自动套用 full_controls 策略。CPU物理可与GPU渲染组合。
 从 Release 取得 wheel、输入 zip 和 `SHA256SUMS`，安装 wheel 的 `[build,robotwin]`
 依赖；不通过 PyPI 分发。
 
@@ -251,7 +251,7 @@ SAPIEN3.0.3没有gpu_init后的原生钩子；加载器不替调用方初始化�
 
 显式选择 `joint_friction_viscous_mapping=drive_damping` 时，总原生 drive 阻尼为 D原+b，friction getter 的 viscous 实际为0。它与弹簧共用原 drive force_limit，未饱和区间才对应无界的线性粘性项；不在两个通道重复施加 b。实际小惯量的 native-friction viscous 通道存在已复现的数值响应差异，候选报告保留了对照。
 
-`native_d6_cone` 从公共 motion 读取角度和 pivot，只限两 swing，平移与 twist 为 FREE；默认依赖随Release提供的 `sapien==3.0.3+concon.physx5.6.1.a3`（已验证a2兼容）。旧 stock/a1 虽有同名 setter，但未启用 swing motion。历史 distance 资源继续可加载。
+`native_d6_cone` 从公共 motion 读取角度和 pivot，只限两 swing，平移与 twist 为 FREE；默认依赖随引擎 Release 提供的 `sapien==3.0.3+concon.physx5.6.1.a4`（已验证 a2、a3 兼容）。旧 stock/a1 虽有同名 setter，但未启用 swing motion。历史 distance 资源继续可加载。
 
 候选在手柄 articulation 上显式设置64/16迭代，全局配置和球体属性未修改；PhysX关联求解组的迭代仍可能受组内最大值影响。默认10/1对照的 View/Menu/Guide 退化结果保留。64/16候选按原书面判据通过T1/T2、圆锥和T3，T4保持原23个通过项；Pair/L3/R3仍为历史失败。参数是仿真兼容拟合，未作实物识别，保留工况差异和额外过界驱动压力诊断在报告中单列。
 
@@ -330,7 +330,7 @@ python3 -m tests.acceptance.robotwin.timestep_suite \
 **原因。** PhysX TGS 默认把外力和关节力（`set_qf`、`add_force` 等）在每一步开头作为一次冲量施加，不分摊到各个位置迭代，弹簧力平衡因此偏离。弹片按键研究中，在项目迭代策略下静平衡误差最高达行程的 76.7%；A 键在 1 ms 下从 12.8% 行程降到开启后的 6e-6 %。开启该选项后，协议 v3 的单点力 184/184、关节体指尖 32/32 全部通过；整手柄冻结套件 1 ms 与 4 ms 都是 59/60，没有新失败，唯一失败是历史已知的 Pair。证据见[弹片原型报告](reports/2026-11-19-snap-prototype/README.md)的"根因与阶梯表"RC1、"协议 v3"和"负责人对 v3 的决定"。
 
 **要求。**
-- 需要 SAPIEN `3.0.3+concon.physx5.6.1.a4`。a4 等于 a3 加上这个场景选项的绑定和读回：默认值为 False，与上游一致；PhysX 补丁与 a3 逐字节相同；不包含 CFM 绑定。构建配方见 `experiments/robotwin/sapien_a4/README.md`。a4 wheel 目前没有发布，发布由负责人决定。
+- 需要 SAPIEN `3.0.3+concon.physx5.6.1.a4`。a4 等于 a3 加上这个场景选项的绑定和读回：默认值为 False，与上游一致；PhysX 补丁与 a3 逐字节相同；不包含 CFM 绑定。构建配方见 `experiments/robotwin/sapien_a4/README.md`。a4 已作为[引擎 Release](https://github.com/5o1/xbox_gamepad_physics/releases/tag/sapien-3.0.3-concon.physx5.6.1.a4)发布，`robotwin` extra 安装它。
 - PhysX 只在创建场景时读取这个选项，场景创建后不能再改。它要求 TGS：`enable_tgs=False` 时同时打开该选项，会在创建 PhysX 系统之前抛出 `ValueError`。
 - 由创建场景的一方打开（RoboTwin fork、采集台各自在场景配置中打开，属于其他仓库）。本包的 `robotwin.create_scene` 也是创建场景的一方：在 a4 且全局配置为 TGS 时，只在这一次创建期间打开该选项，创建后（包括出错时）恢复原来的全局 PhysX 场景配置；其他版本和 PGS 配置不变。`load_into_scene` 不修改全局配置和场景。
 

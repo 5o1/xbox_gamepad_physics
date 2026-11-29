@@ -1,6 +1,6 @@
 # 安装与资源导入
 
-0.4.3 包含 RoboTwin/SAPIEN、MuJoCo 和 Isaac 预览。RoboTwin 使用 Linux x86_64、Python 3.10 与随版 SAPIEN `3.0.3+concon.physx5.6.1.a3`（glibc ≥2.35）；CPU 物理不需要 CUDA toolkit，渲染另需兼容显卡驱动；MuJoCo 支持 Linux x86_64 的 Python 3.10/3.11；Isaac 前置为外部 Python 3.11 / Lab 2.3.2 / Sim 5.1 / torch。
+0.4.3 包含 RoboTwin/SAPIEN、MuJoCo 和 Isaac 预览。RoboTwin 使用 Linux x86_64、Python 3.10 与 SAPIEN `3.0.3+concon.physx5.6.1.a4`（glibc ≥2.35；v0.4.3 及更早版本随附 a3）；CPU 物理不需要 CUDA toolkit，渲染另需兼容显卡驱动；MuJoCo 支持 Linux x86_64 的 Python 3.10/3.11；Isaac 前置为外部 Python 3.11 / Lab 2.3.2 / Sim 5.1 / torch。
 Release 附件为 wheel、输入 zip 和 `SHA256SUMS`，不上 PyPI。自有代码为 MIT，资产沿用
 第三方许可；CC BY 4.0 正文规范链接与署名见 `THIRD_PARTY_NOTICES.md`。
 
@@ -67,7 +67,7 @@ python3.10 -m xbox_gamepad_physics status --backend robotwin
 
 ## RoboTwin / SAPIEN
 
-完整控件 profile 默认使用 `collision="sdf"`，RoboTwin extra 固定为 SAPIEN `3.0.3+concon.physx5.6.1.a3`，沿用 v0.4.2 Release 的同一引擎 wheel。
+完整控件 profile 默认使用 `collision="sdf"`，RoboTwin extra 固定为 SAPIEN `3.0.3+concon.physx5.6.1.a4`，wheel 来自[引擎 Release](https://github.com/5o1/xbox_gamepad_physics/releases/tag/sapien-3.0.3-concon.physx5.6.1.a4)（v0.4.3 及更早版本固定为 v0.4.2 Release 的 a3）。
 求解迭代按场景物理步长选择：1 ms 为 10/1，4 ms 为 64/16；中间步长向上选择已验证点，超过 4 ms 时警告并继续。可显式覆盖并通过 `pad.solver_policy` 读回，详见 [RoboTwin 步长策略](robotwin_backend.md#按物理步长选择迭代2026-11-10)。
 默认加载1 mm SDF；显式传 `collision="coacd"` 或在实验 YAML 下设置
 `gamepad.collision: coacd` 可保留CoACD变体（支持3.0.0b1和3.0.3）。

@@ -28,8 +28,9 @@ https://github.com/user-attachments/assets/437b2daa-8db3-4d99-9adf-82efef8c7dae
 
 Targets are Linux x86_64. RoboTwin uses Python 3.10, glibc 2.35 or newer,
 the [RoboTwin fork](https://github.com/5o1/RoboTwin), and the supplied
-`3.0.3+concon.physx5.6.1.a3` SAPIEN build. Its wheel and reproducible source
-bundle are attached to the same Release. CPU physics works without a CUDA
+`3.0.3+concon.physx5.6.1.a4` SAPIEN build, which the `robotwin` extra installs.
+Its wheel and reproducible source bundle are attached to the
+[engine release](https://github.com/5o1/xbox_gamepad_physics/releases/tag/sapien-3.0.3-concon.physx5.6.1.a4); v0.4.3 and earlier used a3. CPU physics works without a CUDA
 toolkit; rendering needs a compatible graphics driver. Stick-click preload is
 currently supported by CPU physics, with GPU rendering available.
 MuJoCo supports Python 3.10/3.11 with the fork wheel below; rendering requires
@@ -205,8 +206,8 @@ option, the registered protocol v3 passed every case. Evidence:
 (RC1, protocol v3).
 
 - The option needs SAPIEN `3.0.3+concon.physx5.6.1.a4` (a3 plus this option's
-  binding and readback; default False, as upstream). The a4 wheel is not
-  published yet.
+  binding and readback; default False, as upstream), published as an
+  [engine release](https://github.com/5o1/xbox_gamepad_physics/releases/tag/sapien-3.0.3-concon.physx5.6.1.a4).
 - PhysX reads it only when the scene is created, and it requires TGS. Whoever
   creates the scene enables it. `robotwin.create_scene` does so for the scenes it
   creates (on a4 with TGS): it sets the option only for that creation and then
