@@ -83,7 +83,7 @@ class PressTrajectory:
 
 
 def run_case(executor,suite,case,sink,*,maximum_steps=None):
-    from .scoring import target_value,score_case
+    from .scoring import target_value,score_case,scored_signals
     executor.reset_case(suite,case)
     trajectory=PressTrajectory(suite,case)
     dt=trajectory.dt
@@ -97,7 +97,7 @@ def run_case(executor,suite,case,sink,*,maximum_steps=None):
         executor.apply_ball_force(force)
         executor.step(dt)
         row=dict(executor.sample())
-        trajectory.after_step(step,target_value(case.plan,row["signals"],row["probe"]["events"]),row["probe"]["pose"][:3],force)
+        trajectory.after_step(step,target_value(case.plan,scored_signals(row),row["probe"]["events"]),row["probe"]["pose"][:3],force)
         row["step"]=step
         row["probe"].update(phase=trajectory.phase,phase_age_s=(step-trajectory.phase_start)*dt,
                             target_m=target,force_n=force,stroke_m=trajectory.stroke,termination=trajectory.termination)

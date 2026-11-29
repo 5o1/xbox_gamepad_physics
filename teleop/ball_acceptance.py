@@ -12,12 +12,14 @@ from .ball_probe import CASES,case_spec,threshold,target_value
 from .ball_browser import check
 from .site import require,profile_command
 from .record import iter_records
+from tests.acceptance.scoring import scored_signals
 
 
 def acceptance_threshold(channel):
     if channel and channel.startswith('dpad_'):
         reference=Path(__file__).resolve().parents[1]/'references/full_controls.json'
-        return float(json.loads(reference.read_text())['signal_policy']['dpad_contact_closure']['threshold'])
+        # Recorded teleop traces are v1 (continuous); keep their scoring threshold.
+        return float(json.loads(reference.read_text())['signal_policy']['superseded_dpad_contact_closure']['threshold'])
     return threshold(channel)
 
 
@@ -36,12 +38,14 @@ def evaluate(name, rows, browser):
     hold=[r for r in rows if r['probe']['phase']=='hold' and r['probe'].get('phase_age_s',0)>=0]
     # Score the last 0.5 s before withdrawal, after settling for the photograph.
     stable=hold[-125:]
-    values=[target_value(spec,r['signals'],r['probe']['events']) for r in stable]
-    bad={n:max(abs(r['signals'][n]) for r in stable) for n in stable[0]['signals']
-         if any(n in scoring_misfires(spec,r['signals']) for r in stable)}
+    # Score the v1 travel signal (from recorded travel when present).
+    scored={id(r):scored_signals(r) for r in rows}
+    values=[target_value(spec,scored[id(r)],r['probe']['events']) for r in stable]
+    bad={n:max(abs(scored[id(r)][n]) for r in stable) for n in scored[id(stable[0])]
+         if any(n in scoring_misfires(spec,scored[id(r)]) for r in stable)}
     withdraw=next(r['step'] for r in rows if r['probe']['phase']=='withdraw')
     observe=[r for r in rows if r['probe']['phase']=='observe']
-    neutral=next((r for i,r in enumerate(observe) if all(abs(target_value(spec,x['signals'],x['probe']['events']))<=1e-4 for x in observe[i:])),None)
+    neutral=next((r for i,r in enumerate(observe) if all(abs(target_value(spec,scored[id(x)],x['probe']['events']))<=1e-4 for x in observe[i:])),None)
     # Return deadline is after the sphere completes withdrawal, not at its start.
     return_time=(neutral['step']-observe[0]['step'])*.004 if neutral else None
     internal=max(r['gamepad_internal_pairs'] for r in rows)

@@ -276,14 +276,23 @@ entries are `npm run viewer -- --blender /path/to/blender` and
 
 ## Signals and state
 
-`GamepadState` uses `sdl3-gamepad-core-v1`: six SDL3 axes followed by 26 buttons,
+`GamepadState` uses `sdl3-gamepad-core-v2`: six SDL3 axes followed by 26 buttons,
 with `available_mask`, `task_mask`, and `device_id`. Adapt by channel name rather
 than array index. Unavailable channels are zero; `action_mask` is the intersection
 of both masks. Xbox One S exposes 21 game channels; Pair is read separately with
 `physical_events()` and written with `set_physical_events()`.
 
+Axes are continuous; every button is a contact state, exactly 0 or 1 (v1 buttons
+were continuous travel fractions, so v1 data is not v2 data).
+
 `GamepadSignalController` handles normalization, saturation, stick radial limits,
-D-pad splitting, deadzones, and masks. The browser's 21-value W3C layout is a
+D-pad splitting, deadzones, masks, and contact closure: a digital channel (including
+each D-pad direction) closes when its normalized travel reaches `r_on`, the midpoint
+of the snap-through segment of the registered snap curve (`signal_policy.contact_closure`
+in `references/full_controls.json`; 0.55 with the current placeholders, not a 1708
+measurement). The rule is stateless; any hysteresis comes from the physical snap model.
+`encode_travel()` / a handle's `travel()` return the pre-closure travel as physical
+telemetry for acceptance scoring. The browser's 21-value W3C layout is a
 boundary adapter. See [full controls](docs/full_controls.md) for the interface and
 [project background](docs/project_background.md) for the detailed contracts.
 
@@ -309,9 +318,8 @@ with VirtualGamepadOutput(UinputXbox360Sink()) as pad:
 The layer only validates, quantizes, packs and sends; it adds no deadzones,
 thresholds or smoothing. Digital buttons must already be exactly 0 or 1
 (`sdl3-gamepad-core-v2` semantics); other values raise `StateValidationError`
-and are never binarized. The current controller still reports continuous button
-travel, so until v2 lands use synthetic 0/1 states
-(`examples/virtual_gamepad_demo.py --dry-run` needs no device). Sticks map to
+and are never binarized. `GamepadSignalController` output can be sent directly;
+`examples/virtual_gamepad_demo.py --dry-run` uses synthetic states and needs no device. Sticks map to
 ABS_X/Y/RX/RY (−32768…32767, Y positive down), triggers to ABS_Z/RZ (0…255), the
 D-pad to ABS_HAT0X/Y, and X/Y to the historical BTN_X/BTN_Y codes. Output is
 capped at 250 Hz on a wall clock without losing press or release edges. Rumble

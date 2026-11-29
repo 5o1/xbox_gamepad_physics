@@ -25,6 +25,9 @@ class NeutralHandle:
     def physical_events(self):
         return {"pair_bind_connect": 0.0}
 
+    def travel(self):
+        return dict.fromkeys(GamepadState.xbox_one_s().as_dict(), 0.0)
+
     def joint_positions(self):
         return {name: 0.0 for name in load_suite().cases[0].joint_limits}
 
@@ -66,7 +69,7 @@ def test_force_actuators_obey_fixture_mass_and_gravity():
     assert executor.sample()["contacts"] == []
     assert executor.sample()["gamepad_internal_pairs"] == 0
     frame = executor.sample()['canonical_state']
-    assert frame['layout_id'] == 'sdl3-gamepad-core-v1'
+    assert frame['layout_id'] == 'sdl3-gamepad-core-v2'
     assert frame['device_id'] == 1
     assert len(frame['values']) == len(frame['available_mask']) == 32
     with pytest.raises(ValueError, match="total norm"):

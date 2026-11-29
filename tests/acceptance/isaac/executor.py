@@ -92,6 +92,7 @@ class IsaacPressExecutor:
                 'impulse_n_m_s':None,
                 'impulse_missing_reason':'Native cone impulse is not exposed by this adapter.'}
         return {'shaft_limits':shaft_diagnostic,'diagnostic_body_link_poses':body_poses,'joint_positions':q,'signals':dict(zip(CHANNEL_NAMES,state.values)),
+                'travel':self.gamepad.motion.signal_controller.encode_travel(q),
                 'probe':{'pose':pose,'events':self.gamepad.motion.signal_controller.encode_physical_events(q)},
                 'contacts':contacts,'joint_limit_excess':excess,
                 'gamepad_internal_pairs':0,

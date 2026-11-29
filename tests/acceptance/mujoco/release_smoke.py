@@ -25,7 +25,11 @@ def run(resources: Path, output: Path) -> bool:
         mj.mj_step(model, data)
     state = handle.gamepad_state()
     positions = handle.joint_positions()
-    decoded = load_motion_contract('full_controls').signal_controller.decode_joint_targets(state)
+    loaded_travel = handle.travel()['right_stick']
+    controller = load_motion_contract('full_controls').signal_controller
+    # Contract v2: the closed contact decodes to a target, not back to the measured q.
+    decoded = controller.decode_joint_targets(state)
+    reencoded = controller.encode({**positions, **decoded})
     available = [name for name in state.as_dict() if state.is_available(name)]
     restored = GamepadState.from_mapping(
         {name: state.channel(name) for name in available},
@@ -33,8 +37,8 @@ def run(resources: Path, output: Path) -> bool:
     data.qfrc_applied[dof] = 0.0
     for _ in range(2000):
         mj.mj_step(model, data)
-    error = abs(decoded['right_stick_click'] - positions['right_stick_click'])
-    released = handle.gamepad_state().channel('right_stick')
+    released = handle.travel()['right_stick']
+    released_contact = handle.gamepad_state().channel('right_stick')
     result = {
         'scope': 'CPU public SDF load, 4100 native steps, physical load/release and signal roundtrip; no contact suite',
         'versions': {name: importlib.metadata.version(name)
@@ -45,16 +49,18 @@ def run(resources: Path, output: Path) -> bool:
         'finite': bool(np.isfinite(data.qpos).all() and np.isfinite(data.qvel).all()),
         'signal_roundtrip': {
             'method': '12 N generalized external force on the native right click coordinate, then zero force; no state or drive-target writes',
-            'loaded_signal': state.channel('right_stick'),
+            'loaded_signal': state.channel('right_stick'), 'loaded_travel': loaded_travel,
             'actual_q_m': positions['right_stick_click'],
-            'decoded_q_m': decoded['right_stick_click'], 'decode_error_m': error,
+            'decoded_q_m': decoded['right_stick_click'],
+            'decoded_target_reencodes_contact': reencoded.channel('right_stick'),
             'serialized_values_equal': state.values == restored.values,
-            'released_signal': released,
+            'released_travel': released, 'released_signal': released_contact,
         },
     }
     result['passed'] = (result['native_joint_count'] == 20 and result['finite']
-                        and state.channel('right_stick') >= .95 and error <= 1e-7
-                        and released <= .05 and state.values == restored.values)
+                        and state.channel('right_stick') == 1 and loaded_travel >= .95
+                        and reencoded.channel('right_stick') == 1
+                        and released <= .05 and released_contact == 0 and state.values == restored.values)
     output.write_text(json.dumps(result, indent=2) + '\n')
     print(json.dumps(result), flush=True)
     return result['passed']

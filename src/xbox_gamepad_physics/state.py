@@ -8,6 +8,11 @@ Zero padding alone is ambiguous because zero is also a valid neutral control
 value. Every state therefore carries both a device availability mask and a
 task mask. The physical Pair button is device management rather than a game
 control and is deliberately absent from the SDL3 core layout.
+
+Contract v2 (``sdl3-gamepad-core-v2``) keeps the v1 order, dimension, masks
+and device IDs. The six axes stay continuous; every button is a contact state,
+exactly 0 or 1. v1 buttons were continuous travel fractions, so v1 data is not
+v2 data.
 """
 
 from __future__ import annotations
@@ -20,7 +25,7 @@ from typing import ClassVar, Iterable, Iterator, Mapping
 from .errors import StateValidationError
 
 
-TENSOR_LAYOUT_ID = "sdl3-gamepad-core-v1"
+TENSOR_LAYOUT_ID = "sdl3-gamepad-core-v2"
 
 # Keep these names and their order aligned with SDL_GamepadAxis. The shorter
 # browser names (lx, ly, rx, ry) belong in boundary adapters, not this contract.
@@ -70,7 +75,7 @@ CHANNEL_COUNT = len(CHANNEL_NAMES)
 
 
 class GamepadDeviceId(IntEnum):
-    """Stable IDs used by the v1 tensor contract."""
+    """Stable IDs used by the versioned tensor contract."""
 
     UNKNOWN = 0
     XBOX_ONE_S = 1
@@ -205,6 +210,8 @@ def _validated_value(channel: GamepadChannel, value: object) -> float:
             f"channel {channel.name!r}={numeric!r} is outside "
             f"[{channel.minimum}, {channel.maximum}]"
         )
+    if channel.kind == "button" and numeric not in (0.0, 1.0):
+        raise StateValidationError(f"digital channel {channel.name!r} must be 0 or 1")
     return numeric
 
 

@@ -19,10 +19,8 @@ vdev.linux_uinput.UinputXbox360Sink：uinput 设备；FF_RUMBLE 只记录
 
 **输入要求（sdl3-gamepad-core-v2 语义）**：数字按键必须恰好是 0 或 1，轴为连续值。
 设备层遇到非 0/1 的数字值会抛出 `StateValidationError`，**绝不在这里二值化**。
-v2 尚未落地：当前 `GamepadSignalController` 仍输出连续的按键行程比例（D-pad 在阈值以上也保留
-连续值），所以目前直接把控制器输出送进设备层会被拒绝。v2 落地前请使用合成的 0/1 状态
-（见 `examples/virtual_gamepad_demo.py`）。`layout_id` 仍是 v1 字符串，设备层不据此拦截，
-只校验数值。
+v2 已落地：`GamepadSignalController` 对每个数字键（含 D-pad 每个方向）按触点闭合输出 0/1，
+可以直接送进设备层。设备层不按 `layout_id` 拦截，只校验数值。
 
 ## 设备身份与映射
 
@@ -43,6 +41,12 @@ v2 尚未落地：当前 `GamepadSignalController` 仍输出连续的按键行�
 | dpad_* | ABS_HAT0X = 右−左，ABS_HAT0Y = 下−上 | −1…1 |
 
 所有轴 fuzz = flat = resolution = 0，不在设备层加死区或平滑。Pair 不上报。
+
+Guide 的交付：设备始终把 guide 作为 BTN_MODE 发送，与其他按键相同，不改成键盘键。
+各消费者能否看到它（SDL、Steam、Proton 等可能被系统或 Steam 接管）在实测后逐个记录。
+负责人 2026-11-29 选择这一方案（调研列出的选项 (a)），原话：“2. a”。
+Windows 上公开的 XInputGetState 和 Windows.Gaming.Input 标准 gamepad 都没有 Guide 通道；
+Windows 后端尚未实现，届时另议。
 Y 方向：规范通道沿用 SDL 语义（Y 向下为正），与 evdev 一致，直接透传；
 控制器的机械符号是否与该约定一致，属于尚未验证的独立问题（调研 H-C1）。
 

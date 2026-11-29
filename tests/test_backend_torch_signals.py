@@ -30,8 +30,9 @@ class TorchSignalsTest(unittest.TestCase):
             q[0]=0
             for name,fraction in (('left_stick_x',.012),('left_stick_y',.016),('dpad_horizontal',.3)):
                 q[1,names.index(name)]=fraction*self.motion.joint_by_name[name].upper
+            r_on=self.motion.signal_controller.contact_thresholds['dpad_right']
             for row,channel in enumerate(('left_stick_x','dpad_horizontal'),2):
-                pivot=t.tensor((.02 if channel.startswith('left') else .3)*self.motion.joint_by_name[channel].upper,dtype=dtype)
+                pivot=t.tensor((.02 if channel.startswith('left') else r_on)*self.motion.joint_by_name[channel].upper,dtype=dtype)
                 q[row]=0;q[row,names.index(channel)]=t.nextafter(pivot,t.tensor(float('inf'),dtype=dtype))
                 q[row+2]=0;q[row+2,names.index(channel)]=t.nextafter(pivot,t.tensor(float('-inf'),dtype=dtype))
             batch=mapper.encode(q)
@@ -65,9 +66,12 @@ class TorchSignalsTest(unittest.TestCase):
             mapper=self.mapper_type(self.motion,names,dtype=dtype)
             vectors=[]
             boundaries=[(m.source,m.lower+m.neutral_epsilon*(m.upper-m.lower)) for m in mapper.controller.scalar_mappings]
+            r_on=mapper.controller.contact_thresholds
+            # Contract v2 contact edges: every digital channel at its r_on.
+            boundaries += [(m.source,m.lower+r_on[m.channel]*(m.upper-m.lower)) for m in mapper.controller.scalar_mappings if m.channel in r_on]
             boundaries += [('left_stick_x',.02*self.motion.joint_by_name['left_stick_x'].upper),
-                           ('dpad_horizontal',.3*self.motion.joint_by_name['dpad_horizontal'].upper),
-                           ('dpad_horizontal',-.3*abs(self.motion.joint_by_name['dpad_horizontal'].lower))]
+                           ('dpad_horizontal',r_on['dpad_right']*self.motion.joint_by_name['dpad_horizontal'].upper),
+                           ('dpad_horizontal',-r_on['dpad_left']*abs(self.motion.joint_by_name['dpad_horizontal'].lower))]
             for name,boundary in boundaries:
                 pivot=t.tensor(boundary,dtype=dtype)
                 for value in (pivot,t.nextafter(pivot,t.tensor(float('inf'),dtype=dtype)),t.nextafter(pivot,t.tensor(float('-inf'),dtype=dtype))):

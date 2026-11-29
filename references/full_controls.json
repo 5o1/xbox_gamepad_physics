@@ -422,7 +422,7 @@
     "status": "simulation estimate derived from the no-preload run; replace with measured preload"
   },
   "signal_policy": {
-    "layout": "sdl3-gamepad-core-v1",
+    "layout": "sdl3-gamepad-core-v2",
     "axis_mappings": [
       "left_x",
       "left_y",
@@ -457,7 +457,7 @@
     "physical_only": [
       "pair_bind_connect"
     ],
-    "button_output": "continuous [0,1] travel fraction; consuming task chooses a digital threshold",
+    "button_output": "contact closure, exactly 0 or 1 (signal_policy.contact_closure); analog sticks and triggers stay continuous",
     "stick_neutral_epsilon": 0.02,
     "device_neutral_epsilon": 0.0001,
     "device_neutral_mode": "zero_inside_without_rescaling_outside",
@@ -481,16 +481,6 @@
         "observation": "The Gamepad specification linearly normalizes logical axis values to [-1,1]; it does not define a gameplay dead-zone remap."
       }
     },
-    "dpad_contact_closure": {
-      "threshold": 0.3,
-      "unit": "normalized fraction of full travel (dimensionless)",
-      "status": "Unmeasured; test value",
-      "hardware_measured": false,
-      "rule": "Independently suppress each split D-pad channel below threshold; preserve amplitude at/above threshold, including true diagonals.",
-      "reason": "30% separates small solver/contact cross-axis motion from intentional contact closure; selected for simulation testing, not inferred from measured Xbox switches.",
-      "uncertainty": "No physical switch closure-angle measurement; the fraction may vary by direction, hysteresis, manufacturing tolerance and wear. A shared threshold is provisional.",
-      "calibration": "Measure rocker angle/normalized travel while separately monitoring each electrical contact on repeated press/release cycles, including diagonals; estimate per-direction close/open thresholds and hysteresis, then replace this test value."
-    },
     "stick_neutral_history": [
       {
         "value": 0.01,
@@ -498,7 +488,111 @@
         "status": "previous owner-selected simulation setting",
         "derivation": "The 0.01 radial stick deadzone is the owner-selected simulation/game-input threshold. Stick values inside it are zeroed and values outside are not rescaled. The remaining 1e-4 device epsilon only clears solver residue on triggers, buttons and D-pad; it is not a measured hardware deadzone."
       }
-    ]
+    ],
+    "contact_closure": {
+      "rule": "closed = travel >= r_on, stateless; output exactly 0 or 1. travel is the channel's normalized joint travel after the existing clamps, neutral epsilons and D-pad split/radial processing (GamepadSignalController.encode_travel). The D-pad uses the same rule on each split rocker direction.",
+      "r_on_derivation": "r_on = (u_p_peak + u_v_valley) / 2: the midpoint of the loading snap-through segment of the named curve, where the load curve's force falls with travel (negative stiffness) and |df/du| is largest. The controller computes r_on from the curve at load time; the recorded r_on is a reviewed copy and a mismatch is rejected.",
+      "owner_decision": {
+        "date": "2026-11-29",
+        "verbatim": "\u4e0d\u53ef\u80fd\u505a\u6210\u6309\u5230\u5e95\u624d\u63a5\u901a\uff0c\u4f1a\u56e0\u4e3a\u7269\u7406\u5f15\u64ce\u4ea7\u751f\u5267\u70c8\u6296\u52a8\u3002\u8fd9\u4e2a\u95ee\u9898\u8981\u7ed3\u5408\u53cd\u8f6c\u66f2\u7ebf\uff0c\u53d6\u66f2\u7ebf\u529b\u5bf9\u884c\u7a0b\u659c\u7387\u5feb\u7684\u4e00\u6bb5\uff0c\u4ece\u800c\u964d\u4f4e\u521a\u597d\u505c\u5728\u4e2d\u95f4\u72b6\u6001\u7684\u6982\u7387",
+        "rendering": "Contact at full travel is impossible because the engine jitters at the end stop. Combine it with the snap curve: take the segment where force changes steeply with travel, so the key rarely rests in the intermediate state."
+      },
+      "hysteresis": "None in signal code (owner rules 2026-11-05/10: no latches or writes to the signal output beyond a physical switch model). Force hysteresis comes from the snap model's relay memory: on loading the key snaps through r_on; on unloading it returns along the pressed branch.",
+      "curves": {
+        "snap_prototype_placeholder_v3": {
+          "u_p_peak": 0.45,
+          "u_v_valley": 0.65,
+          "u_r_release": 0.3,
+          "u_a_unload_rejoin": 0.15,
+          "unit": "normalized joint travel u = q/T (dimensionless)",
+          "source": "experiments/common/snap_prototype/protocol_v3.json",
+          "parameter_source": "experiments/common/snap_prototype/protocol.json curves.placeholder_positions_u; unchanged by protocol_v2.json and protocol_v3.json",
+          "status": "placeholder derived from the registered snap curve; no 1708 contact measurement",
+          "hardware_measured": false
+        }
+      },
+      "channels": {
+        "south": {
+          "curve": "snap_prototype_placeholder_v3",
+          "r_on": 0.55
+        },
+        "east": {
+          "curve": "snap_prototype_placeholder_v3",
+          "r_on": 0.55
+        },
+        "west": {
+          "curve": "snap_prototype_placeholder_v3",
+          "r_on": 0.55
+        },
+        "north": {
+          "curve": "snap_prototype_placeholder_v3",
+          "r_on": 0.55
+        },
+        "back": {
+          "curve": "snap_prototype_placeholder_v3",
+          "r_on": 0.55
+        },
+        "guide": {
+          "curve": "snap_prototype_placeholder_v3",
+          "r_on": 0.55
+        },
+        "start": {
+          "curve": "snap_prototype_placeholder_v3",
+          "r_on": 0.55
+        },
+        "left_stick": {
+          "curve": "snap_prototype_placeholder_v3",
+          "r_on": 0.55
+        },
+        "right_stick": {
+          "curve": "snap_prototype_placeholder_v3",
+          "r_on": 0.55
+        },
+        "left_shoulder": {
+          "curve": "snap_prototype_placeholder_v3",
+          "r_on": 0.55
+        },
+        "right_shoulder": {
+          "curve": "snap_prototype_placeholder_v3",
+          "r_on": 0.55
+        },
+        "dpad_up": {
+          "curve": "snap_prototype_placeholder_v3",
+          "r_on": 0.55
+        },
+        "dpad_down": {
+          "curve": "snap_prototype_placeholder_v3",
+          "r_on": 0.55
+        },
+        "dpad_left": {
+          "curve": "snap_prototype_placeholder_v3",
+          "r_on": 0.55
+        },
+        "dpad_right": {
+          "curve": "snap_prototype_placeholder_v3",
+          "r_on": 0.55
+        }
+      },
+      "status": "placeholder derived from the registered snap curve; no 1708 contact measurement",
+      "hardware_measured": false,
+      "physical_contact_position": null,
+      "physical_contact_position_reason": "No per-button Xbox One S 1708 electrical closure measurement exists, and the owner said none will be made (2026-11-19).",
+      "physical_release_position": null,
+      "physical_release_position_reason": "No 1708 electrical opening measurement. u_r_release is the snap prototype's mechanical release point, not an electrical opening threshold.",
+      "uncertainty": "All curve positions are cross-model placeholders shared by every button and D-pad direction. Under the snap model the loading crossing of r_on lies in an unstable segment, but the unloading crossing lies on the stable pressed branch (stable for u in [u_r_release, 1]), so a slowly released key can rest near r_on. The v0.4.3 baseline resources have no snap model, so fast passage through r_on is not established there.",
+      "calibration": "Replace the curve with per-button evidence (force-travel curve plus electrical continuity on repeated press/release cycles, including D-pad diagonals) when a representative measurement of a similar structure is adopted."
+    },
+    "superseded_dpad_contact_closure": {
+      "threshold": 0.3,
+      "unit": "normalized fraction of full travel (dimensionless)",
+      "status": "Unmeasured; test value",
+      "hardware_measured": false,
+      "rule": "Independently suppress each split D-pad channel below threshold; preserve amplitude at/above threshold, including true diagonals.",
+      "reason": "30% separates small solver/contact cross-axis motion from intentional contact closure; selected for simulation testing, not inferred from measured Xbox switches.",
+      "uncertainty": "No physical switch closure-angle measurement; the fraction may vary by direction, hysteresis, manufacturing tolerance and wear. A shared threshold is provisional.",
+      "calibration": "Measure rocker angle/normalized travel while separately monitoring each electrical contact on repeated press/release cycles, including diagonals; estimate per-direction close/open thresholds and hysteresis, then replace this test value.",
+      "superseded": "2026-11-29 by contact_closure (contract sdl3-gamepad-core-v2). Kept because recorded v1 traces and the frozen v1 acceptance scorers reproduce this sub-threshold suppression."
+    }
   },
   "known_unknowns": [
     "Target-controller component masses and inertias",

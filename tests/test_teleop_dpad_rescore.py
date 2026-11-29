@@ -7,10 +7,10 @@ from teleop.ball_probe import threshold,case_spec
 
 class DpadRescoreTest(unittest.TestCase):
     def test_scoring_reads_record_but_pressure_stop_is_unchanged(self):
-        expected=json.loads((Path(__file__).resolve().parents[1]/'references/full_controls.json').read_text())['signal_policy']['dpad_contact_closure']['threshold']
+        expected=json.loads((Path(__file__).resolve().parents[1]/'references/full_controls.json').read_text())['signal_policy']['superseded_dpad_contact_closure']['threshold']
         self.assertEqual(acceptance_threshold('dpad_down'),expected)
         self.assertEqual(threshold('dpad_down'),.95)
-        with patch('teleop.ball_acceptance.Path.read_text',return_value=json.dumps({'signal_policy':{'dpad_contact_closure':{'threshold':.4}}})):
+        with patch('teleop.ball_acceptance.Path.read_text',return_value=json.dumps({'signal_policy':{'superseded_dpad_contact_closure':{'threshold':.4}}})):
             self.assertEqual(acceptance_threshold('dpad_up'),.4)
         self.assertEqual(acceptance_threshold('guide'),.95)
         self.assertEqual(acceptance_threshold('left_x'),.9)

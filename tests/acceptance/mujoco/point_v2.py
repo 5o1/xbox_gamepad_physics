@@ -109,9 +109,9 @@ def run(resources,output,label):
                     mj.mj_forward(model,data)
                     shaft=data.xmat[body].reshape(3,3)[:,2];reference=data.xmat[root].reshape(3,3)[:,2]
                     angle=math.degrees(math.atan2(np.linalg.norm(np.cross(shaft,reference)),shaft@reference))
-                    q=handle.joint_position(side+'_stick_click');signal=handle.gamepad_state().channel(side+'_stick')
+                    q=handle.joint_position(side+'_stick_click');signal=handle.gamepad_state().channel(side+'_stick');travel=handle.travel()[side+'_stick']
                     row={'time_s':t,'phase':'settle' if t<=start else ('ramp_up' if t<=hold_start else ('hold' if t<=unload_start else ('ramp_down' if t<=observe_start else 'observe'))),
-                        'q_m':q,'raw_fraction':q/P['travel_m'],'signal':signal,'tilt_deg':angle,
+                        'q_m':q,'raw_fraction':q/P['travel_m'],'signal':signal,'travel':travel,'tilt_deg':angle,
                         'force_world_n':force.tolist(),'point_world_applied_m':applied_point.tolist(),
                         'point_world_post_m':(data.xpos[body]+data.xmat[body].reshape(3,3)@point).tolist(),
                         'shaft_world':shaft.tolist(),'q':data.qpos.tolist(),'qvel':data.qvel.tolist(),'qacc':data.qacc.tolist(),
@@ -119,11 +119,13 @@ def run(resources,output,label):
                     rows.append(row);sink.write(json.dumps(row)+'\n')
             hold=[r for r in rows if r['phase']=='hold'];last=[r for r in hold if r['time_s']>unload_start-P['criteria']['positive_last_hold_window_s']]
             fixture=min(r['tilt_deg'] for r in hold)>=P['criteria']['minimum_hold_tilt_deg']
-            low_max=max(r['signal'] for r in hold);positive_min=min(r['signal'] for r in last);recovered=max(r['signal'] for r in rows if r['phase']=='observe')<=P['criteria']['unloaded_signal_max']
+            # Frozen criteria score 'travel' (v1's signal); 'signal' is the v2 contact.
+            low_max=max(r['travel'] for r in hold);positive_min=min(r['travel'] for r in last);recovered=max(r['travel'] for r in rows if r['phase']=='observe')<=P['criteria']['unloaded_signal_max']
             force_pass=low_max<=P['criteria']['low_signal_max'] if fv<P['criteria']['low_force_bound_n'] else positive_min>=P['criteria']['positive_signal_min']
             result={'side':side,'vertical_force_n':fv,'status':'completed','fixture_valid':bool(fixture),'minimum_hold_tilt_deg':min(r['tilt_deg'] for r in hold),
                 'maximum_hold_tilt_deg':max(r['tilt_deg'] for r in hold),'maximum_hold_signal':low_max,'minimum_positive_last_hold_signal':positive_min,
-                'final_signal':rows[-1]['signal'],'unload_endpoint_signal':next(r['signal'] for r in reversed(rows) if r['time_s']<=observe_start),'maximum_observe_signal':max(r['signal'] for r in rows if r['phase']=='observe'),
+                'final_signal':rows[-1]['travel'],'unload_endpoint_signal':next(r['travel'] for r in reversed(rows) if r['time_s']<=observe_start),'maximum_observe_signal':max(r['travel'] for r in rows if r['phase']=='observe'),
+                'final_contact':rows[-1]['signal'],'maximum_hold_contact':max(r['signal'] for r in hold),
                 'minimum_hold_raw_fraction':min(r['raw_fraction'] for r in hold),'maximum_hold_raw_fraction':max(r['raw_fraction'] for r in hold),
                 'unloaded_passed':bool(recovered),'force_criterion_passed':bool(force_pass),'physics_passed':bool(force_pass and recovered) if fixture else None,
                 'point_local_m':point.tolist(),'trace':str(path/'trace.jsonl.gz')}

@@ -60,8 +60,11 @@ def sample(e):
     q = e.gamepad.joint_positions()[e.side+"_stick_click"]
     inward, _ = shaft(e)
     cosine = float(np.clip(inward @ e.inward, -1., 1.))
+    # "signal" is the contract v2 contact; the frozen criteria score "travel",
+    # the normalized click travel that v1 reported as the signal.
     return {"q_m": q, "raw_fraction": q/P["travel_m"],
             "signal": e.gamepad.gamepad_state().channel(e.side+"_stick"),
+            "travel": e.gamepad.travel()[e.side+"_stick"],
             "shaft_angle_deg": math.degrees(math.acos(cosine)), "cosine": cosine}
 
 
@@ -92,16 +95,16 @@ def t1(output, *, stop_on_failure=True, cases=None, timestep=None):
             finally:
                 sink.close()
             loading = [r for r in rows if r["loading"]]
-            crossing = lambda level: next((r["applied_force_n"] for r in loading if r["signal"] >= level), None)
+            crossing = lambda level: next((r["applied_force_n"] for r in loading if r["travel"] >= level), None)
             f05, f50, f95 = [crossing(v) for v in (.05, .5, .95)]
             window = f95-f05 if f95 is not None and f05 is not None else None
             expected = 7.4/math.cos(math.radians(angle))
             low = [r for r in rows if r["applied_force_n"] < .9*7.4/r["cosine"]]
-            low_max = max(max(r["signal"], r["raw_fraction"]) for r in low)
+            low_max = max(max(r["travel"], r["raw_fraction"]) for r in low)
             angle_error = max(abs(r["shaft_angle_deg"]-angle) for r in rows)
             passed = (low_max <= .05 and window is not None and window <= 1
                       and f50 is not None and abs(f50/expected-1) <= .1
-                      and max(rows[-1]["signal"], rows[-1]["raw_fraction"]) <= .05 and angle_error <= .5)
+                      and max(rows[-1]["travel"], rows[-1]["raw_fraction"]) <= .05 and angle_error <= .5)
             results.append({"side": side, "angle_deg": angle, "trigger_force_n": f50,
                 "predicted_force_n": expected, "transition_window_n": window,
                 "low_force_max_signal_or_fraction": low_max, "final": rows[-1],
@@ -127,9 +130,9 @@ def t2(output, *, timestep=None):
             finally:
                 sink.close()
             stable = rows[-round(.5/e.dt):]
-            low = max(max(r["signal"], r["raw_fraction"]) for r in stable)
-            high = min(min(r["signal"], r["raw_fraction"]) for r in stable)
-            middle = lambda samples: sum(.05 < r["signal"] < .95 for r in samples)/len(samples)
+            low = max(max(r["travel"], r["raw_fraction"]) for r in stable)
+            high = min(min(r["travel"], r["raw_fraction"]) for r in stable)
+            middle = lambda samples: sum(.05 < r["travel"] < .95 for r in samples)/len(samples)
             passed = low <= .05 if multiplier <= .95 else high >= .95
             results.append({"side": side, "multiplier": multiplier, "force_n": multiplier*7.4,
                 "stable_max": low, "stable_min": high, "middle_time_fraction": middle(rows),
@@ -187,7 +190,7 @@ def t3(output):
                 sink.close()
             scored = [r for r in rows if r["time_s"] > .2 and r["cap_contact_points"]
                       and r["normal_vertical_contact_n"] < 6.66]
-            maximum = max((max(r["signal"], r["raw_fraction"]) for r in scored), default=None)
+            maximum = max((max(r["travel"], r["raw_fraction"]) for r in scored), default=None)
             tilt = max(r["shaft_angle_deg"] for r in rows)
             passed = maximum is not None and maximum <= .05 and tilt >= 1
             results.append({"side": side, "normal_force_n": normal_force,
@@ -200,7 +203,8 @@ def t3(output):
 def neutral(output):
     e = setup("left", hold=False)
     signals = e.gamepad.gamepad_state().as_dict()
-    # Unchanged name-addressed signal encoder/decoder, including intermediate travel.
+    # Name-addressed encoder/decoder. Travel keeps intermediate positions;
+    # the contract v2 contact is travel >= r_on and decodes to rest or full travel.
     controller = e.gamepad._signal_controller
     roundtrip = []
     for side in ("left", "right"):
@@ -209,10 +213,13 @@ def neutral(output):
             positions[side+"_stick_click"] = fraction*P["travel_m"]
             state = controller.encode(positions)
             decoded = controller.decode_joint_targets(state)
+            contact = float(fraction >= controller.contact_thresholds[side+"_stick"])
             roundtrip.append({"side": side, "fraction": fraction, "signal": state.channel(side+"_stick"),
-                              "decoded_q_m": decoded[side+"_stick_click"]})
+                              "travel": controller.encode_travel(positions)[side+"_stick"],
+                              "expected_contact": contact, "decoded_q_m": decoded[side+"_stick_click"]})
     passed = max(abs(v) for v in signals.values()) <= 1e-4 and all(
-        abs(r["signal"]-r["fraction"]) < 1e-10 and abs(r["decoded_q_m"]-r["fraction"]*.0004) < 1e-10
+        abs(r["travel"]-r["fraction"]) < 1e-10 and r["signal"] == r["expected_contact"]
+        and abs(r["decoded_q_m"]-r["expected_contact"]*.0004) < 1e-10
         for r in roundtrip)
     save(output/"results.json", {"passed": passed, "signals_after_1s": signals, "roundtrip": roundtrip})
     return passed

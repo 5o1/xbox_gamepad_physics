@@ -18,6 +18,7 @@ import numpy as np
 
 from tests.acceptance import load_suite
 from tests.acceptance.records import ResultSink
+from tests.acceptance.scoring import scored_signals
 from xbox_gamepad_physics.mujoco.builder import CONTACT_NUMERICS
 from xbox_gamepad_physics.mujoco.loader import make_spec, load_standalone
 from xbox_gamepad_physics.mujoco.numerics import apply_standalone_policy
@@ -123,8 +124,11 @@ class Fixture:
         inward, _ = self.shaft()
         cosine = float(np.clip(inward @ self.inward, -1., 1.))
         q = self.gamepad.joint_position(self.side+'_stick_click')
+        # 'signal' is the contract v2 contact; the frozen criteria score
+        # 'travel', the normalized click travel that v1 reported as the signal.
         return {'q_m': q, 'raw_fraction': q/P['travel_m'],
                 'signal': self.gamepad.gamepad_state().channel(self.side+'_stick'),
+                'travel': self.gamepad.travel()[self.side+'_stick'],
                 'shaft_angle_deg': math.degrees(math.acos(cosine)), 'cosine': cosine}
 
     def step(self, axial_force=0., probe_force=None, collect=False):
@@ -204,16 +208,16 @@ def t1(output, resources):
                     rows.append(row)
                     sink.write(row)
             loading = [r for r in rows if r['loading']]
-            crossing = lambda level: next((r['applied_force_n'] for r in loading if r['signal'] >= level), None)
+            crossing = lambda level: next((r['applied_force_n'] for r in loading if r['travel'] >= level), None)
             f05, f50, f95 = [crossing(v) for v in (.05, p['trigger_signal'], .95)]
             window = f95-f05 if f95 is not None and f05 is not None else None
             expected = P['force_n']/math.cos(math.radians(angle))
             low = [r for r in rows if r['applied_force_n'] < p['low_force_fraction']*P['force_n']/r['cosine']]
-            low_max = max(max(r['signal'], r['raw_fraction']) for r in low)
+            low_max = max(max(r['travel'], r['raw_fraction']) for r in low)
             angle_error = max(abs(r['shaft_angle_deg']-angle) for r in rows)
             passed = bool(low_max <= p['low_signal_max'] and window is not None and window <= p['transition_window_max_n']
                 and f50 is not None and abs(f50/expected-1) <= p['trigger_relative_tolerance']
-                and max(rows[-1]['signal'], rows[-1]['raw_fraction']) <= p['low_signal_max']
+                and max(rows[-1]['travel'], rows[-1]['raw_fraction']) <= p['low_signal_max']
                 and angle_error <= p['angle_hold_tolerance_deg'])
             results.append({'side': side, 'angle_deg': angle, 'trigger_force_n': f50,
                 'predicted_force_n': expected, 'transition_window_n': window,
@@ -239,9 +243,9 @@ def t2(output, resources):
                     rows.append(row)
                     sink.write(row)
             stable = rows[-round(.5/e.dt):]
-            low = max(max(r['signal'], r['raw_fraction']) for r in stable)
-            high = min(min(r['signal'], r['raw_fraction']) for r in stable)
-            middle = lambda samples: sum(p['middle_interval_open'][0] < r['signal'] < p['middle_interval_open'][1] for r in samples)/len(samples)
+            low = max(max(r['travel'], r['raw_fraction']) for r in stable)
+            high = min(min(r['travel'], r['raw_fraction']) for r in stable)
+            middle = lambda samples: sum(p['middle_interval_open'][0] < r['travel'] < p['middle_interval_open'][1] for r in samples)/len(samples)
             passed = bool(low <= p['low_signal_max'] if multiplier <= p['low_multiplier_max'] else high >= p['high_signal_min'])
             results.append({'side': side, 'multiplier': multiplier, 'force_n': multiplier*P['force_n'],
                 'stable_max': low, 'stable_min': high, 'middle_time_fraction': middle(rows),
@@ -276,7 +280,7 @@ def t3(output, resources, *, baseline=False):
                         sink.write(row)
             scored = [r for r in rows if r['time_s'] > p['contact_settle_s'] and r['cap_contact_points']
                       and r['normal_vertical_contact_n'] < p['vertical_force_limit_n']]
-            maximum = max((max(r['signal'], r['raw_fraction']) for r in scored), default=None)
+            maximum = max((max(r['travel'], r['raw_fraction']) for r in scored), default=None)
             tilt = max(r['shaft_angle_deg'] for r in rows)
             passed = bool(maximum is not None and maximum <= p['signal_max_below_limit'] and tilt >= p['minimum_tilt_deg'])
             results.append({'side': side, 'normal_force_n': normal_force,
@@ -308,7 +312,8 @@ def k2b(output, resources):
         for i in range(steps+1):
             q = e.joint_positions()
             signals = e.gamepad_state().as_dict()
-            for name, v in signals.items():
+            # The frozen neutral criterion scores the v1 signal, rebuilt from travel.
+            for name, v in scored_signals({'travel': e.travel()}).items():
                 maximum[name] = max(maximum[name], abs(v))
             for item in c.scalar_mappings:
                 raw = max(0., min(1., (q[item.source]-item.lower)/(item.upper-item.lower)))

@@ -40,7 +40,7 @@ SNAPSHOT = """() => {
 
 
 def canonical(name=None, value=0):
-    return {"layout_id":"sdl3-gamepad-core-v1","values":[value if n==name else 0 for n in NAMES]+[0]*11,
+    return {"layout_id":"sdl3-gamepad-core-v2","values":[value if n==name else 0 for n in NAMES]+[0]*11,
             "available_mask":[True]*21+[False]*11,"task_mask":[True]*21+[False]*11,"device_id":0}
 
 
@@ -91,8 +91,10 @@ async def validate(output, modes=("dashboard","teleop")):
                 await apply(canonical())
                 assert await target.evaluate(SNAPSHOT)==baseline, f'{mode}/{name}: neutral state did not restore'
             # Preserve da23cf4's continuous amplitude and exact-change behavior.
+            # Contract v2 buttons are 0/1, so the continuous fill is checked on
+            # the analog triggers, which use the same pressed-fill renderer.
             continuous=[]
-            for name in ('south','guide'):
+            for name in ('left_trigger','right_trigger'):
                 for value in (.37,5.4e-7,4.4e-6):
                     await apply(canonical(name,value))
                     side,role=next(iter(TARGETS[name])).split(':')
@@ -103,7 +105,7 @@ async def validate(output, modes=("dashboard","teleop")):
                     continuous.append({'channel':name,'value':value,'clip_height':height,'passed':abs(height-value)<1e-12})
             frames=await target.evaluate('__k11Frames')
             boundaries.append({'mode':mode,'requested_url':page.url,'iframe_url':target.url,
-                               'frame_count':len(frames),'all_inputs_canonical_32':all(len(f['values'])==32 and f['layout_id']=='sdl3-gamepad-core-v1' for f in frames),
+                               'frame_count':len(frames),'all_inputs_canonical_32':all(len(f['values'])==32 and f['layout_id']=='sdl3-gamepad-core-v2' for f in frames),
                                'frames':frames,'continuous':continuous})
             await page.close()
         result={'chrome_version':browser.version,'cases':results,'boundaries':boundaries,

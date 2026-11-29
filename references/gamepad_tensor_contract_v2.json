@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "contract_id": "sdl3-gamepad-core-v2",
+  "recorded_at": "2026-11-29",
+  "supersedes": "sdl3-gamepad-core-v1 (references/gamepad_tensor_contract_v1.json, kept for provenance)",
+  "sources": [
+    {
+      "claim": "Order, dimension, masks, device IDs and their sources are unchanged from v1.",
+      "path": "references/gamepad_tensor_contract_v1.json"
+    },
+    {
+      "claim": "GamepadSignalController itself outputs digital buttons as contact closure, so simulation, RL, the overlay and the device layer share one output (owner decision 2026-11-19).",
+      "path": "references/full_controls.json#signal_policy.contact_closure"
+    },
+    {
+      "claim": "Changing button semantics under the v1 ID would let 0.4 mean 40% travel in some data and be illegal in other data; the contract ID is bumped instead.",
+      "path": "build/experiments/virtual_device_research/REPORT.md section F.1 (checkout-only research record)"
+    }
+  ],
+  "adopted_design": {
+    "tensor_order": "six SDL3 axes followed by twenty-six SDL3 buttons (unchanged)",
+    "dimension": 32,
+    "missing_channel_value": 0.0,
+    "required_metadata": [
+      "available_mask",
+      "task_mask",
+      "device_id"
+    ],
+    "effective_action_mask": "available_mask AND task_mask",
+    "xbox_one_s_device_id": 1,
+    "pair_button": "excluded because it manages device connectivity rather than game control",
+    "axis_values": "continuous: sticks in [-1, 1], triggers in [0, 1]",
+    "button_values": "contact state, exactly 0 or 1; rejected otherwise"
+  },
+  "project_local_choices": [
+    "v1 data carries continuous button travel and is not valid v2 data; convert it offline only with a recorded contact policy, and never infer travel back from 0/1.",
+    "Raw joint travel remains physical telemetry (GamepadSignalController.encode_travel), not a second GamepadState configuration."
+  ]
+}

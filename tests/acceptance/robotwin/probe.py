@@ -203,7 +203,9 @@ class BallProbe:
 
     def after_step(self, row):
         import numpy as np
-        value=target_value(self.plan,row['signals'],self.session.gamepad.physical_events())
+        # Contract v2 signals are contacts; the press stop keeps reading travel.
+        travel=self.session.gamepad.travel()
+        value=target_value(self.plan,travel,self.session.gamepad.physical_events())
         if self.phase=='press':
             progress=float((self.body.pose.p-np.asarray(self.plan['start_m']))@np.asarray(self.plan['direction']))
             self.termination=self.stop.sample(row['step'],value,self.stroke,progress,float(np.linalg.norm(self.force)))
@@ -217,7 +219,7 @@ class BallProbe:
         excess={name:max(lower-row['gamepad']['joints'][name],row['gamepad']['joints'][name]-upper)
                 for name,(lower,upper) in self.joint_limits.items()
                 if not lower<=row['gamepad']['joints'][name]<=upper}
-        trace={'step':row['step'],'probe':snapshot,'signals':row['signals'],'joints':row['gamepad']['joints'],
+        trace={'step':row['step'],'probe':snapshot,'signals':row['signals'],'travel':travel,'joints':row['gamepad']['joints'],
                'canonical_state':row['canonical_state'],
                'contacts':[c for c in row['contacts'] if 'test_ball' in c['bodies']],
                'gamepad_internal_pairs':row['gamepad_internal_pairs'],'joint_limit_excess':excess}

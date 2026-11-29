@@ -45,16 +45,23 @@ test('zero cannot hide an invalid availability/task relation', () => {
   assert.throws(() => validateCanonicalFrame(input), /Unavailable channel left_x must be zero/);
 });
 
-test('canonical adapter preserves continuous button and dpad values', () => {
+test('contract v2 digital channels are contacts; analog channels stay continuous', () => {
   const input = frame();
   const set = (name, value) => { input.values[CHANNEL_NAMES.indexOf(name)] = value; };
-  set('dpad_up', 5.4e-7);
-  set('dpad_right', 4.4e-6);
-  set('south', 0.37);
+  set('dpad_up', 1);
+  set('dpad_right', 1);
+  set('right_trigger', 0.37);
   const output = canonicalFrameToOverlayState(input);
-  assert.equal(output.DX, 4.4e-6);
-  assert.equal(output.DY, -5.4e-7);
-  assert.equal(output.A, 0.37);
+  assert.equal(output.DX, 1);
+  assert.equal(output.DY, -1);
+  assert.equal(output.RT, 0.37);
+  for (const [name, value] of [['south', 0.37], ['dpad_up', 5.4e-7], ['guide', 0.999]]) {
+    const bad = frame();
+    bad.values[CHANNEL_NAMES.indexOf(name)] = value;
+    assert.throws(() => validateCanonicalFrame(bad), new RegExp(`Digital channel ${name} must be 0 or 1`));
+  }
+  const v1 = {...frame(), layout_id: 'sdl3-gamepad-core-v1'};
+  assert.throws(() => validateCanonicalFrame(v1), /layout_id/);
 });
 
 test('canonical source delivers only validated 32-channel frames to its sink', async () => {
@@ -74,10 +81,10 @@ test('canonical source delivers only validated 32-channel frames to its sink', a
     const adapter=installCanonicalSource();
     window.OverlayInput.createGamepadSource({mode:'browser',onState:value=>states.push(value)}).start();
     adapter.markReady();
-    const input=frame();input.values[CHANNEL_NAMES.indexOf('guide')]=.37;
+    const input=frame();input.values[CHANNEL_NAMES.indexOf('guide')]=1;
     input.values[CHANNEL_NAMES.indexOf('left_x')]=.6;
     const mapped=await adapter.applyFrame(input);
-    assert.deepEqual(states,[mapped]);assert.equal(mapped.GUIDE,.37);assert.equal(mapped.LX,.6);
+    assert.deepEqual(states,[mapped]);assert.equal(mapped.GUIDE,1);assert.equal(mapped.LX,.6);
     assert.equal(fallbackCalls,0);
     assert.deepEqual(glow,{left:true,right:false});
     await assert.rejects(adapter.applyFrame({A:1,DY:1}),/layout_id/);

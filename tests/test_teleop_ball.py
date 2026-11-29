@@ -65,10 +65,10 @@ class SphereAcceptanceTest(unittest.TestCase):
         self.assertEqual(threshold('south'),.95)
 
     def test_complete_loader_state_and_masks_survive_serialization(self):
-        state=GamepadState.xbox_one_s({'south':.96},task_channels=['south'])
+        state=GamepadState.xbox_one_s({'south':1},task_channels=['south'])
         frame=canonical_data(state)
         self.assertEqual(tuple(frame['values']),state.values)
         self.assertEqual(tuple(frame['available_mask']),state.available_mask)
         self.assertEqual(tuple(frame['task_mask']),state.task_mask)
         self.assertEqual(len(frame['values']),32)
-        self.assertEqual(frame['layout_id'],'sdl3-gamepad-core-v1')
+        self.assertEqual(frame['layout_id'],'sdl3-gamepad-core-v2')
