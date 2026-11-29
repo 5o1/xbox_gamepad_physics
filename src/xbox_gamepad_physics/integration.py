@@ -181,8 +181,8 @@ Use CPU PhysX; GPU rendering is supported. CPU load_into_scene adds persistent
 -7.4 N preload without initializing or stepping the caller's scene. The 10.4 N
 cap applies only to the spring drive. Later set_qf overwrites remove preload;
 compose caller loads with the existing qf. native_d6_cone full-controls defaults
-require the approved sapien==3.0.3+concon.physx5.6.1.a4 port; the validated a2
-and a3 builds and a5 are also supported (a3 lacks the external-forces scene option;
-only a5 runs the snap relay automatically).
+require the approved sapien==3.0.3+concon.physx5.6.1.a5 port (it runs the snap relay
+automatically); the validated a2, a3 and a4 builds are also supported (a3 lacks the
+external-forces scene option; on a3/a4 call robotwin.update_snap(scene) each step).
 Stock/a1 do not enable the required swing limits.
 """

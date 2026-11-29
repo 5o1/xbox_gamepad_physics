@@ -79,7 +79,7 @@ def create_scene(*, timestep=0.004, render=True, lighting=True):
     Uses the caller's current global renderer settings (SAPIEN defaults to
     rasterization); never selects a global shader or changes PhysX SDF settings.
     On SAPIEN builds that bind ``enable_external_forces_every_iteration``
-    (3.0.3+concon.physx5.6.1.a4) with a TGS global config, that option is
+    (3.0.3+concon.physx5.6.1.a4 and later) with a TGS global config, that option is
     temporarily set to True for this scene's creation only, and the previous
     global PhysX scene config is restored afterwards (also on error). PhysX
     fixes the option at creation, so the new scene keeps it; scenes created
