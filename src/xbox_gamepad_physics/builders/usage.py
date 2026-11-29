@@ -26,7 +26,11 @@ def write_resource_readme(directory, usages: tuple[UsageSpec, ...] | None = None
     text = README if usages is None else "# Generated gamepad resources\n\n" + "\n".join(
         item.warning + "\n\n```python\n" + item.example + "```\n\n" + item.guide_command + "\n"
         for item in usages)
-    (directory / "README.md").write_text(text, encoding="utf-8")
+    readme = directory / "README.md"
+    # Loading an up-to-date installed resource root must not modify it.
+    if readme.is_file() and readme.read_text(encoding="utf-8") == text:
+        return
+    readme.write_text(text, encoding="utf-8")
 
 
 def document_outputs(directory, usage: UsageSpec | None = None):
