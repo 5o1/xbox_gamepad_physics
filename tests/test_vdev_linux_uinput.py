@@ -301,7 +301,7 @@ class ControllerEndToEndTests(unittest.TestCase):
     def test_controller_states_reach_device_events(self):
         from xbox_gamepad_physics.vdev import VirtualGamepadOutput
         controller = self.controller()
-        r_on = controller.contact_thresholds["south"]
+        thresholds = controller.contact_thresholds
         clock = [0]
         sink = self.sink_type()
         output = VirtualGamepadOutput(sink, clock_ns=lambda: clock[0],
@@ -310,10 +310,10 @@ class ControllerEndToEndTests(unittest.TestCase):
                      "left_trigger": 0.4, "right_trigger": 1.0}
         cases = []
         for index, (name, _) in enumerate(BUTTON_CODES):
-            travel = r_on + 0.1 if index % 2 == 0 else r_on - 0.1
+            travel = thresholds[name] + 0.1 if index % 2 == 0 else thresholds[name] - 0.1
             cases.append((name, travel))
             mechanism[name] = travel
-        mechanism["dpad_x"], mechanism["dpad_y"] = -1.0, 0.7
+        mechanism["dpad_x"], mechanism["dpad_y"] = -1.0, 0.8
         state = controller.encode(mechanism)
         self.assertTrue(all(state.channel(name) in (0.0, 1.0) for name, _ in BUTTON_CODES))
         output.submit(state)
@@ -324,13 +324,14 @@ class ControllerEndToEndTests(unittest.TestCase):
         self.assertEqual(frame[-1], (0, 0, 0))
         keys = {code: value for kind, code, value in frame if kind == EV_KEY}
         for (name, code), (_, travel) in zip(BUTTON_CODES, cases):
-            self.assertEqual(keys[code], int(travel >= r_on), name)
+            self.assertEqual(keys[code], int(travel >= thresholds[name]), name)
         axes = {code: value for kind, code, value in frame if kind == EV_ABS}
         self.assertEqual(axes[ABS_CODES[0]], round(32767 * 0.5))
         self.assertEqual(axes[ABS_CODES[1]], round(32768 * -0.25))
         self.assertEqual(axes[ABS_CODES[2]], round(255 * 0.4))
         self.assertEqual(axes[ABS_CODES[5]], 255)
-        # dpad_x=-1, dpad_y=0.7 projects to radius 1: left 0.82 and down 0.57, both closed.
+        # dpad_x=-1, dpad_y=0.8 projects to radius 1: left 0.78 and down 0.62, both closed
+        # (D-pad r_on 0.575).
         self.assertEqual((axes[ABS_CODES[6]], axes[ABS_CODES[7]]), (-1, 1))
         self.assertEqual(ui.writes[-20:], list(NEUTRAL_REPORT.events()) + [(0, 0, 0)])
         self.assertEqual(output.stats["emitted"], 2)

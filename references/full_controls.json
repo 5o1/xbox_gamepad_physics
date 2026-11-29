@@ -507,79 +507,114 @@
           "unit": "normalized joint travel u = q/T (dimensionless)",
           "source": "experiments/common/snap_prototype/protocol_v3.json",
           "parameter_source": "experiments/common/snap_prototype/protocol.json curves.placeholder_positions_u; unchanged by protocol_v2.json and protocol_v3.json",
-          "status": "placeholder derived from the registered snap curve; no 1708 contact measurement",
+          "status": "placeholder positions from the registered snap protocol v3; no 1708 contact measurement. Used only to carry the L3/R3 threshold: Owner 2026-11-29 ('\u4fdd\u6301\u7ebf\u6027\u6a21\u578b', keep the linear model): the stick click keeps the owner's 2026-11-05 preloaded linear drive (control_groups.sticks.click_threshold_model: 7.4 N preload, 1000 N/m, T 0.4 mm, no snap-through, no drop segment). Its r_on 0.55 is retained from the protocol-v3 placeholder curve midpoint as a modeling choice; it is not derived from the stick's force curve. The snap relay does not apply to L3/R3.",
+          "hardware_measured": false
+        },
+        "rubber_dome_v1": {
+          "u_p_peak": 0.35,
+          "u_v_valley": 0.75,
+          "u_r_release": 0.7,
+          "u_a_unload_rejoin": 0.25,
+          "unit": "normalized joint travel u = q/T (dimensionless)",
+          "source": "snap_switch_model.families.rubber_dome_v1 (this file)",
+          "parameter_source": "docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md",
+          "status": "Modeling choice (owner 2026-11-29); derived from vendor force-stroke windows and simulation needs; no 1708 contact measurement",
+          "hardware_measured": false
+        },
+        "tact_switch_v1": {
+          "u_p_peak": 0.35,
+          "u_v_valley": 0.75,
+          "u_r_release": 0.7,
+          "u_a_unload_rejoin": 0.25,
+          "unit": "normalized joint travel u = q/T (dimensionless)",
+          "source": "snap_switch_model.families.tact_switch_v1 (this file)",
+          "parameter_source": "docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md",
+          "status": "Modeling choice (owner 2026-11-29); derived from vendor force-stroke windows and simulation needs; no 1708 contact measurement",
+          "hardware_measured": false
+        },
+        "dpad_metal_dome_v1": {
+          "u_p_peak": 0.4,
+          "u_v_valley": 0.75,
+          "u_r_release": 0.7,
+          "u_a_unload_rejoin": 0.25,
+          "unit": "normalized joint travel u = q/T (dimensionless)",
+          "source": "snap_switch_model.families.dpad_metal_dome_v1 (this file)",
+          "parameter_source": "docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md",
+          "status": "Modeling choice (owner 2026-11-29); derived from vendor force-stroke windows and simulation needs; no 1708 contact measurement",
           "hardware_measured": false
         }
       },
       "channels": {
         "south": {
-          "curve": "snap_prototype_placeholder_v3",
+          "curve": "rubber_dome_v1",
           "r_on": 0.55
         },
         "east": {
-          "curve": "snap_prototype_placeholder_v3",
+          "curve": "rubber_dome_v1",
           "r_on": 0.55
         },
         "west": {
-          "curve": "snap_prototype_placeholder_v3",
+          "curve": "rubber_dome_v1",
           "r_on": 0.55
         },
         "north": {
-          "curve": "snap_prototype_placeholder_v3",
+          "curve": "rubber_dome_v1",
           "r_on": 0.55
         },
         "back": {
-          "curve": "snap_prototype_placeholder_v3",
+          "curve": "rubber_dome_v1",
           "r_on": 0.55
         },
         "guide": {
-          "curve": "snap_prototype_placeholder_v3",
+          "curve": "rubber_dome_v1",
           "r_on": 0.55
         },
         "start": {
-          "curve": "snap_prototype_placeholder_v3",
+          "curve": "rubber_dome_v1",
           "r_on": 0.55
         },
         "left_stick": {
           "curve": "snap_prototype_placeholder_v3",
-          "r_on": 0.55
+          "r_on": 0.55,
+          "basis": "Owner 2026-11-29 ('\u4fdd\u6301\u7ebf\u6027\u6a21\u578b', keep the linear model): the stick click keeps the owner's 2026-11-05 preloaded linear drive (control_groups.sticks.click_threshold_model: 7.4 N preload, 1000 N/m, T 0.4 mm, no snap-through, no drop segment). Its r_on 0.55 is retained from the protocol-v3 placeholder curve midpoint as a modeling choice; it is not derived from the stick's force curve. The snap relay does not apply to L3/R3."
         },
         "right_stick": {
           "curve": "snap_prototype_placeholder_v3",
-          "r_on": 0.55
+          "r_on": 0.55,
+          "basis": "Owner 2026-11-29 ('\u4fdd\u6301\u7ebf\u6027\u6a21\u578b', keep the linear model): the stick click keeps the owner's 2026-11-05 preloaded linear drive (control_groups.sticks.click_threshold_model: 7.4 N preload, 1000 N/m, T 0.4 mm, no snap-through, no drop segment). Its r_on 0.55 is retained from the protocol-v3 placeholder curve midpoint as a modeling choice; it is not derived from the stick's force curve. The snap relay does not apply to L3/R3."
         },
         "left_shoulder": {
-          "curve": "snap_prototype_placeholder_v3",
+          "curve": "tact_switch_v1",
           "r_on": 0.55
         },
         "right_shoulder": {
-          "curve": "snap_prototype_placeholder_v3",
+          "curve": "tact_switch_v1",
           "r_on": 0.55
         },
         "dpad_up": {
-          "curve": "snap_prototype_placeholder_v3",
-          "r_on": 0.55
+          "curve": "dpad_metal_dome_v1",
+          "r_on": 0.575
         },
         "dpad_down": {
-          "curve": "snap_prototype_placeholder_v3",
-          "r_on": 0.55
+          "curve": "dpad_metal_dome_v1",
+          "r_on": 0.575
         },
         "dpad_left": {
-          "curve": "snap_prototype_placeholder_v3",
-          "r_on": 0.55
+          "curve": "dpad_metal_dome_v1",
+          "r_on": 0.575
         },
         "dpad_right": {
-          "curve": "snap_prototype_placeholder_v3",
-          "r_on": 0.55
+          "curve": "dpad_metal_dome_v1",
+          "r_on": 0.575
         }
       },
-      "status": "placeholder derived from the registered snap curve; no 1708 contact measurement",
+      "status": "mixed: per curve (see curves.*.status). The 13 face, small, shoulder and D-pad channels use modeling choice (owner 2026-11-29) mechanism-family curves; left_stick/right_stick keep r_on 0.55 from the protocol-v3 placeholder curve over the owner's linear stick-click model. No 1708 contact measurement.",
       "hardware_measured": false,
       "physical_contact_position": null,
       "physical_contact_position_reason": "No per-button Xbox One S 1708 electrical closure measurement exists, and the owner said none will be made (2026-11-19).",
       "physical_release_position": null,
       "physical_release_position_reason": "No 1708 electrical opening measurement. u_r_release is the snap prototype's mechanical release point, not an electrical opening threshold.",
-      "uncertainty": "All curve positions are cross-model placeholders shared by every button and D-pad direction. Under the snap model the loading crossing of r_on lies in an unstable segment, but the unloading crossing lies on the stable pressed branch (stable for u in [u_r_release, 1]), so a slowly released key can rest near r_on. The v0.4.3 baseline resources have no snap model, so fast passage through r_on is not established there.",
+      "uncertainty": "Family curves are modeling choice (owner 2026-11-29) inside vendor force-stroke windows (docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md), shared within each mechanism family and not measured on a 1708. For them u_p_peak < r_on < u_r_release < u_v_valley: no stable rest lies in (u_p_peak, u_r_release), so r_on is crossed only during the loading and the unloading snap. Caveat for L3/R3: their mechanics are the owner's preloaded linear drive with no snap, so a steady force near the force at r_on can hold a stick click at r_on while pressing or releasing; their threshold is a retained placeholder value (curve snap_prototype_placeholder_v3), not a drop midpoint of the stick's own curve. Real elastomer and dome switches close near the post-peak valley (vendor guides); r_on here follows the owner's midpoint rule.",
       "calibration": "Replace the curve with per-button evidence (force-travel curve plus electrical continuity on repeated press/release cycles, including D-pad diagonals) when a representative measurement of a similar structure is adopted."
     },
     "superseded_dpad_contact_closure": {
@@ -592,6 +627,624 @@
       "uncertainty": "No physical switch closure-angle measurement; the fraction may vary by direction, hysteresis, manufacturing tolerance and wear. A shared threshold is provisional.",
       "calibration": "Measure rocker angle/normalized travel while separately monitoring each electrical contact on repeated press/release cycles, including diagonals; estimate per-direction close/open thresholds and hysteresis, then replace this test value.",
       "superseded": "2026-11-29 by contact_closure (contract sdl3-gamepad-core-v2). Kept because recorded v1 traces and the frozen v1 acceptance scorers reproduce this sub-threshold suppression."
+    }
+  },
+  "snap_switch_model": {
+    "status": "Modeling choice (owner 2026-11-29); not hardware calibrated. Registered for the native snap model (docs/reports/2026-11-19-snap-prototype/PRODUCTIZATION_PLAN.md item 4). The current production button dynamics (control_groups.*.reference_force_n linear drives, sticks.click_*) are unchanged.",
+    "owner_decision": {
+      "date": "2026-11-29",
+      "verbatim": "\u6ca1\u6709\u5b9e\u6d4b\u503c\uff0c\u8bf7\u4f60\u63a8\u7406\u51fa\u4e00\u4e2a\u5408\u9002\u7684\u503c\uff08\u7ed3\u5408\u5b9e\u9645\u4ee5\u53ca\u9002\u5e94\u6211\u4eec\u9700\u8981\u7684\u4eff\u771f\u4efb\u52a1\u7684\u6309\u94ae\u884c\u4e3a\uff09",
+      "rendering": "There are no measured values; reason out suitable values that combine real devices with the button behavior our simulation tasks need."
+    },
+    "model": "Dual-branch relay (snap protocol v3 reduced model), u = q/T, forces in units of Fp. Released branch f_H(u) = f_preload + (1 - f_preload) u / u_p_peak; pressed branch f_L(u) = f_valley + s_L (u - u_v_valley) with s_L = (f_valley - f_release) / (u_v_valley - u_r_release); relay 0 -> 1 when u >= u_p_peak and 1 -> 0 when u <= u_r_release. u_a_unload_rejoin is used only by the continuous reference curve for scoring.",
+    "structure": "u_p_peak < r_on < u_r_release < u_v_valley, so no stable rest lies in (u_p_peak, u_r_release) and r_on is crossed only during the loading and unloading snaps",
+    "derivation_record": "docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md",
+    "families": {
+      "rubber_dome_v1": {
+        "mechanism": "one silicone rubber keypad over gold interdigitated PCB pads",
+        "mechanism_evidence": "https://fccid.io/C3K1708 internal photos (Config F p.6, p.9) and https://www.ifixit.com/Guide/Xbox+One+Wireless+Controller+Model+1708+Button+Replacement/98312 steps 14-16; model 1708",
+        "joints": [
+          "a_press",
+          "b_press",
+          "x_press",
+          "y_press",
+          "view_press",
+          "menu_press",
+          "guide_press"
+        ],
+        "u_p_peak": {
+          "value": 0.35,
+          "unit": "1",
+          "evidence": [
+            {
+              "source": "https://stacks.cdc.gov/view/cdc/187670/cdc_187670_DS1.pdf",
+              "locator": "Fig. 1 static force-displacement curves (doi:10.1016/j.jelekin.2008.03.011)",
+              "applicability": "Measured computer-keyboard rubber domes; keypad-size peak position is not published",
+              "derivation": "Modeling choice (owner 2026-11-29). Window 0.13-0.35 of total travel (measured keyboard domes); vendor schematic S1/S2 about 0.5 gives about 0.38 with u_v_valley 0.75 (https://www.diamondhmi.co.uk/wp-content/uploads/2025/10/Rubber-keypad-design-guide-2025.pdf p.8 Fig. 3). 0.35 keeps the released branch stiff and r_on = 0.55 mid-travel.",
+              "category": "simulation_estimate",
+              "uncertainty": null,
+              "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
+            }
+          ],
+          "missing_reason": null
+        },
+        "u_v_valley": {
+          "value": 0.75,
+          "unit": "1",
+          "evidence": [
+            {
+              "source": "https://www.diamondhmi.co.uk/wp-content/uploads/2025/10/Rubber-keypad-design-guide-2025.pdf",
+              "locator": "p.8 Fig. 3: S2 contact stroke at the post-peak valley, steep rise after it",
+              "applicability": "Generic silicone rubber keypad design guidance; not a 1708 measurement; also used for the rubber-dome family",
+              "derivation": "Modeling choice (owner 2026-11-29). Real closure is at the valley near the end of the contact stroke; the post-contact overstroke to the hard stop is not documented. 0.75 leaves 0.25 T of overstroke so r_on stays mid-travel (owner: no contact near the bottom) and leaves room for the steep pressed-branch rise. See docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md.",
+              "category": "simulation_estimate",
+              "uncertainty": null,
+              "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
+            }
+          ],
+          "missing_reason": null
+        },
+        "u_r_release": {
+          "value": 0.7,
+          "unit": "1",
+          "evidence": [
+            {
+              "source": "https://www.diamondhmi.co.uk/wp-content/uploads/2025/10/Rubber-keypad-design-guide-2025.pdf",
+              "locator": "p.8 Fig. 3: return curve minimum FR near the contact stroke S2",
+              "applicability": "Generic silicone rubber keypad design guidance; not a 1708 measurement; metal domes rebound near closure (Nicomatic datasheet p.3); also used for the rubber-dome family",
+              "derivation": "Modeling choice (owner 2026-11-29). The return snap happens near the valley in real domes. Placed above r_on with at least 0.125 T margin: u_p_peak < r_on < u_r_release < u_v_valley, so no stable rest lies in (u_p_peak, u_r_release) and r_on is crossed only during the loading and unloading snaps. See docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md.",
+              "category": "simulation_estimate",
+              "uncertainty": null,
+              "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
+            }
+          ],
+          "missing_reason": null
+        },
+        "u_a_unload_rejoin": {
+          "value": 0.25,
+          "unit": "1",
+          "evidence": [
+            {
+              "source": "https://www.diamondhmi.co.uk/wp-content/uploads/2025/10/Rubber-keypad-design-guide-2025.pdf",
+              "locator": "p.8 Fig. 3: return curve peak below the push peak near S1",
+              "applicability": "Generic silicone rubber keypad design guidance; not a 1708 measurement; used only by the continuous reference curve for scoring",
+              "derivation": "Modeling choice (owner 2026-11-29). Below u_p_peak so the released branch at u_a (0.74-0.80 Fp) exceeds f_release and the unloading segment [u_a, u_r] has negative stiffness, as the reference model requires.",
+              "category": "simulation_estimate",
+              "uncertainty": null,
+              "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
+            }
+          ],
+          "missing_reason": null
+        },
+        "f_valley": {
+          "value": 0.5,
+          "unit": "1",
+          "evidence": [
+            {
+              "source": "https://www.diamondhmi.co.uk/wp-content/uploads/2025/10/Rubber-keypad-design-guide-2025.pdf",
+              "locator": "p.7-8: snap ratio (F1-F2)/F1; 'ratios of around 40-60%'",
+              "applicability": "Generic silicone rubber keypad design guidance; not a 1708 measurement; also https://nelson-miller.com/what-is-snap-ratio-in-silicone-rubber-keypads ('about 40% to 60%')",
+              "derivation": "Modeling choice (owner 2026-11-29). f_valley = 1 - snap ratio; window 0.40-0.60; 0.50 is the centre.",
+              "category": "simulation_estimate",
+              "uncertainty": null,
+              "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
+            }
+          ],
+          "missing_reason": null
+        },
+        "f_release": {
+          "value": 0.35,
+          "unit": "1",
+          "evidence": [
+            {
+              "source": "https://www.diamondhmi.co.uk/wp-content/uploads/2025/10/Rubber-keypad-design-guide-2025.pdf",
+              "locator": "p.8: 'Return force should also be set at around 30 ~ 35g'",
+              "applicability": "Generic silicone rubber keypad design guidance; not a 1708 measurement; tact: ALPS minimum return force >= 0.26 of operating force (https://atta.szlcsc.com/upload/public/pdf/source/20210810/E9D668B3CD873EF2E1D697CD6499F0D8.pdf item 7.3); metal: Fr/Ft 0.25-0.41 (https://configurator.nicomatic.com/sites/default/files/library/2025-03/Switch%27Air%20domes%20datasheet.pdf p.3)",
+              "derivation": "Modeling choice (owner 2026-11-29). Ratio rule 0.20-0.28 at 125-150 g peaks; the absolute anti-stick rule 30-35 g at the 88 g measured face-button peak gives 0.34-0.40. 0.35 (about 31 g) is the lower end and inside the tact and metal windows.",
+              "category": "simulation_estimate",
+              "uncertainty": null,
+              "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
+            }
+          ],
+          "missing_reason": null
+        },
+        "f_preload": {
+          "value": 0.3,
+          "unit": "1",
+          "evidence": [
+            {
+              "source": "https://www.diamondhmi.co.uk/wp-content/uploads/2025/10/Rubber-keypad-design-guide-2025.pdf",
+              "locator": "p.8 Fig. 3: free-part push curve starts near zero force",
+              "applicability": "Assembled keypad preload is not documented in the sources reviewed",
+              "derivation": "Modeling choice (owner 2026-11-29). A definite preload keeps the released cap on its top stop against contact noise; the protocol-v3 validated value is kept.",
+              "category": "simulation_estimate",
+              "uncertainty": null,
+              "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
+            }
+          ],
+          "missing_reason": null
+        }
+      },
+      "tact_switch_v1": {
+        "mechanism": "side-actuated tactile switches (LB SW1/RB SW3 by position; Pair SW2)",
+        "mechanism_evidence": "https://fccid.io/C3K1708 internal photos (Config F p.9) and https://www.ifixit.com/Guide/Xbox+One+Wireless+Controller+Model+1708+Button+Replacement/98312 step 14; model 1708",
+        "joints": [
+          "left_shoulder_press",
+          "right_shoulder_press",
+          "pair_press"
+        ],
+        "u_p_peak": {
+          "value": 0.35,
+          "unit": "1",
+          "evidence": [
+            {
+              "source": "https://atta.szlcsc.com/upload/public/pdf/source/20210810/E9D668B3CD873EF2E1D697CD6499F0D8.pdf",
+              "locator": "p.2 items 7.1-7.4 figure: peak before ON; no numeric peak position",
+              "applicability": "Generic tact switch specification; not the 1708 part",
+              "derivation": "Modeling choice (owner 2026-11-29). Peak position not documented for tact switches; the rubber-dome value is used.",
+              "category": "simulation_estimate",
+              "uncertainty": null,
+              "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
+            }
+          ],
+          "missing_reason": null
+        },
+        "u_v_valley": {
+          "value": 0.75,
+          "unit": "1",
+          "evidence": [
+            {
+              "source": "https://www.diamondhmi.co.uk/wp-content/uploads/2025/10/Rubber-keypad-design-guide-2025.pdf",
+              "locator": "p.8 Fig. 3: S2 contact stroke at the post-peak valley, steep rise after it",
+              "applicability": "Generic silicone rubber keypad design guidance; not a 1708 measurement; also used for the tact-switch family",
+              "derivation": "Modeling choice (owner 2026-11-29). Real closure is at the valley near the end of the contact stroke; the post-contact overstroke to the hard stop is not documented. 0.75 leaves 0.25 T of overstroke so r_on stays mid-travel (owner: no contact near the bottom) and leaves room for the steep pressed-branch rise. See docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md.",
+              "category": "simulation_estimate",
+              "uncertainty": null,
+              "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
+            }
+          ],
+          "missing_reason": null
+        },
+        "u_r_release": {
+          "value": 0.7,
+          "unit": "1",
+          "evidence": [
+            {
+              "source": "https://www.diamondhmi.co.uk/wp-content/uploads/2025/10/Rubber-keypad-design-guide-2025.pdf",
+              "locator": "p.8 Fig. 3: return curve minimum FR near the contact stroke S2",
+              "applicability": "Generic silicone rubber keypad design guidance; not a 1708 measurement; metal domes rebound near closure (Nicomatic datasheet p.3); also used for the tact-switch family",
+              "derivation": "Modeling choice (owner 2026-11-29). The return snap happens near the valley in real domes. Placed above r_on with at least 0.125 T margin: u_p_peak < r_on < u_r_release < u_v_valley, so no stable rest lies in (u_p_peak, u_r_release) and r_on is crossed only during the loading and unloading snaps. See docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md.",
+              "category": "simulation_estimate",
+              "uncertainty": null,
+              "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
+            }
+          ],
+          "missing_reason": null
+        },
+        "u_a_unload_rejoin": {
+          "value": 0.25,
+          "unit": "1",
+          "evidence": [
+            {
+              "source": "https://www.diamondhmi.co.uk/wp-content/uploads/2025/10/Rubber-keypad-design-guide-2025.pdf",
+              "locator": "p.8 Fig. 3: return curve peak below the push peak near S1",
+              "applicability": "Generic silicone rubber keypad design guidance; not a 1708 measurement; used only by the continuous reference curve for scoring",
+              "derivation": "Modeling choice (owner 2026-11-29). Below u_p_peak so the released branch at u_a (0.74-0.80 Fp) exceeds f_release and the unloading segment [u_a, u_r] has negative stiffness, as the reference model requires.",
+              "category": "simulation_estimate",
+              "uncertainty": null,
+              "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
+            }
+          ],
+          "missing_reason": null
+        },
+        "f_valley": {
+          "value": 0.5,
+          "unit": "1",
+          "evidence": [
+            {
+              "source": "https://atta.szlcsc.com/upload/public/pdf/source/20210810/E9D668B3CD873EF2E1D697CD6499F0D8.pdf",
+              "locator": "p.2 item 7.4: click ratio 53 +/- 10 %",
+              "applicability": "Generic tact switch specification; not the 1708 part",
+              "derivation": "Modeling choice (owner 2026-11-29). Reading the click ratio as the force drop gives f_valley 0.37-0.57; 0.50 is inside.",
+              "category": "simulation_estimate",
+              "uncertainty": null,
+              "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
+            }
+          ],
+          "missing_reason": null
+        },
+        "f_release": {
+          "value": 0.35,
+          "unit": "1",
+          "evidence": [
+            {
+              "source": "https://www.diamondhmi.co.uk/wp-content/uploads/2025/10/Rubber-keypad-design-guide-2025.pdf",
+              "locator": "p.8: 'Return force should also be set at around 30 ~ 35g'",
+              "applicability": "Generic silicone rubber keypad design guidance; not a 1708 measurement; tact: ALPS minimum return force >= 0.26 of operating force (https://atta.szlcsc.com/upload/public/pdf/source/20210810/E9D668B3CD873EF2E1D697CD6499F0D8.pdf item 7.3); metal: Fr/Ft 0.25-0.41 (https://configurator.nicomatic.com/sites/default/files/library/2025-03/Switch%27Air%20domes%20datasheet.pdf p.3)",
+              "derivation": "Modeling choice (owner 2026-11-29). Ratio rule 0.20-0.28 at 125-150 g peaks; the absolute anti-stick rule 30-35 g at the 88 g measured face-button peak gives 0.34-0.40. 0.35 (about 31 g) is the lower end and inside the tact and metal windows.",
+              "category": "simulation_estimate",
+              "uncertainty": null,
+              "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
+            }
+          ],
+          "missing_reason": null
+        },
+        "f_preload": {
+          "value": 0.3,
+          "unit": "1",
+          "evidence": [
+            {
+              "source": "https://www.diamondhmi.co.uk/wp-content/uploads/2025/10/Rubber-keypad-design-guide-2025.pdf",
+              "locator": "p.8 Fig. 3: free-part push curve starts near zero force",
+              "applicability": "Assembled keypad preload is not documented in the sources reviewed",
+              "derivation": "Modeling choice (owner 2026-11-29). A definite preload keeps the released cap on its top stop against contact noise; the protocol-v3 validated value is kept.",
+              "category": "simulation_estimate",
+              "uncertainty": null,
+              "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
+            }
+          ],
+          "missing_reason": null
+        }
+      },
+      "dpad_metal_dome_v1": {
+        "mechanism": "four domed elements under a white film at 90 degrees; metal type per community sources (one tagged model 1697) and retail listings, not shown as metal in 1708 photos",
+        "mechanism_evidence": "https://www.ifixit.com/Guide/Xbox+One+Wireless+Controller+Model+1708+Button+Replacement/98312 step 15 photo and https://fccid.io/C3K1708 Config F p.9 (model 1708); metal type: https://www.ifixit.com/Answers/View/469133/How+to+fix+my+dpad (unidentified/1697)",
+        "joints": [
+          "dpad_vertical",
+          "dpad_horizontal"
+        ],
+        "applies_to": "each D-pad direction (both halves of both rocker joints), in joint coordinates",
+        "u_p_peak": {
+          "value": 0.4,
+          "unit": "1",
+          "evidence": [
+            {
+              "source": "https://patents.google.com/patent/US7378609B1/en",
+              "locator": "Table 1: forces at 0.11 mm and 0.2 mm (contact-closed) travel",
+              "applicability": "One metal-dome patent example; low confidence",
+              "derivation": "Modeling choice (owner 2026-11-29). Peak at about 0.55 of contact travel, i.e. about 0.41 with u_v_valley 0.75; 0.40 chosen.",
+              "category": "simulation_estimate",
+              "uncertainty": null,
+              "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
+            }
+          ],
+          "missing_reason": null
+        },
+        "u_v_valley": {
+          "value": 0.75,
+          "unit": "1",
+          "evidence": [
+            {
+              "source": "https://www.diamondhmi.co.uk/wp-content/uploads/2025/10/Rubber-keypad-design-guide-2025.pdf",
+              "locator": "p.8 Fig. 3: S2 contact stroke at the post-peak valley, steep rise after it",
+              "applicability": "Generic silicone rubber keypad design guidance; not a 1708 measurement; also used for the D-pad metal-dome family",
+              "derivation": "Modeling choice (owner 2026-11-29). Real closure is at the valley near the end of the contact stroke; the post-contact overstroke to the hard stop is not documented. 0.75 leaves 0.25 T of overstroke so r_on stays mid-travel (owner: no contact near the bottom) and leaves room for the steep pressed-branch rise. See docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md.",
+              "category": "simulation_estimate",
+              "uncertainty": null,
+              "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
+            }
+          ],
+          "missing_reason": null
+        },
+        "u_r_release": {
+          "value": 0.7,
+          "unit": "1",
+          "evidence": [
+            {
+              "source": "https://www.diamondhmi.co.uk/wp-content/uploads/2025/10/Rubber-keypad-design-guide-2025.pdf",
+              "locator": "p.8 Fig. 3: return curve minimum FR near the contact stroke S2",
+              "applicability": "Generic silicone rubber keypad design guidance; not a 1708 measurement; metal domes rebound near closure (Nicomatic datasheet p.3); also used for the D-pad metal-dome family",
+              "derivation": "Modeling choice (owner 2026-11-29). The return snap happens near the valley in real domes. Placed above r_on with at least 0.125 T margin: u_p_peak < r_on < u_r_release < u_v_valley, so no stable rest lies in (u_p_peak, u_r_release) and r_on is crossed only during the loading and unloading snaps. See docs/reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md.",
+              "category": "simulation_estimate",
+              "uncertainty": null,
+              "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
+            }
+          ],
+          "missing_reason": null
+        },
+        "u_a_unload_rejoin": {
+          "value": 0.25,
+          "unit": "1",
+          "evidence": [
+            {
+              "source": "https://www.diamondhmi.co.uk/wp-content/uploads/2025/10/Rubber-keypad-design-guide-2025.pdf",
+              "locator": "p.8 Fig. 3: return curve peak below the push peak near S1",
+              "applicability": "Generic silicone rubber keypad design guidance; not a 1708 measurement; used only by the continuous reference curve for scoring",
+              "derivation": "Modeling choice (owner 2026-11-29). Below u_p_peak so the released branch at u_a (0.74-0.80 Fp) exceeds f_release and the unloading segment [u_a, u_r] has negative stiffness, as the reference model requires.",
+              "category": "simulation_estimate",
+              "uncertainty": null,
+              "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
+            }
+          ],
+          "missing_reason": null
+        },
+        "f_valley": {
+          "value": 0.55,
+          "unit": "1",
+          "evidence": [
+            {
+              "source": "https://patents.google.com/patent/US7378609B1/en",
+              "locator": "Table 1 and snap-ratio statements: snap ratio 41-49 %",
+              "applicability": "One metal-dome patent example; low confidence",
+              "derivation": "Modeling choice (owner 2026-11-29). f_valley 0.51-0.59 from the example; 0.55 is inside.",
+              "category": "simulation_estimate",
+              "uncertainty": null,
+              "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
+            }
+          ],
+          "missing_reason": null
+        },
+        "f_release": {
+          "value": 0.35,
+          "unit": "1",
+          "evidence": [
+            {
+              "source": "https://www.diamondhmi.co.uk/wp-content/uploads/2025/10/Rubber-keypad-design-guide-2025.pdf",
+              "locator": "p.8: 'Return force should also be set at around 30 ~ 35g'",
+              "applicability": "Generic silicone rubber keypad design guidance; not a 1708 measurement; tact: ALPS minimum return force >= 0.26 of operating force (https://atta.szlcsc.com/upload/public/pdf/source/20210810/E9D668B3CD873EF2E1D697CD6499F0D8.pdf item 7.3); metal: Fr/Ft 0.25-0.41 (https://configurator.nicomatic.com/sites/default/files/library/2025-03/Switch%27Air%20domes%20datasheet.pdf p.3)",
+              "derivation": "Modeling choice (owner 2026-11-29). Ratio rule 0.20-0.28 at 125-150 g peaks; the absolute anti-stick rule 30-35 g at the 88 g measured face-button peak gives 0.34-0.40. 0.35 (about 31 g) is the lower end and inside the tact and metal windows.",
+              "category": "simulation_estimate",
+              "uncertainty": null,
+              "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
+            }
+          ],
+          "missing_reason": null
+        },
+        "f_preload": {
+          "value": 0.3,
+          "unit": "1",
+          "evidence": [
+            {
+              "source": "https://www.diamondhmi.co.uk/wp-content/uploads/2025/10/Rubber-keypad-design-guide-2025.pdf",
+              "locator": "p.8 Fig. 3: free-part push curve starts near zero force",
+              "applicability": "Assembled keypad preload is not documented in the sources reviewed",
+              "derivation": "Modeling choice (owner 2026-11-29). A definite preload keeps the released cap on its top stop against contact noise; the protocol-v3 validated value is kept.",
+              "category": "simulation_estimate",
+              "uncertainty": null,
+              "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
+            }
+          ],
+          "missing_reason": null
+        }
+      }
+    },
+    "peak_force": {
+      "a_press": {
+        "value": 0.867,
+        "unit": "N",
+        "evidence": [
+          {
+            "source": "https://www.x360ce.com/Controllers",
+            "locator": "'Max Pre-Actuation GRAM FORCE (gF)' table, row '1. Microsoft Xbox One', column 'Action B.' = 88.4 +/- 4.7 gF; raw HTML header cells checked 2026-11-29",
+            "applicability": "Single unit labeled 'Microsoft Xbox One'; the entry lists USB-C and a Share button, so it is likely model 1914 (2020 Xbox Wireless Controller), not 1708. Quantity: maximum force before the input changes (pre-actuation peak), not the force at contact. Applied to the 1708 face button at its load point.",
+            "derivation": "88.4 gF x 9.80665e-3 N/gF. Corrects the earlier 'cross-model group mean' description (experiments/common/snap_prototype/protocol.json evidence_note, frozen).",
+            "category": "proxy",
+            "uncertainty": {
+              "x360ce_within_group_deviation_gf": 4.7,
+              "vendor_tolerance_band": "+/-10 g to +/-25 % (rubber keypad actuation-force tolerances, Diamond p.13; Epec)",
+              "model_transfer_1914_to_1708": "unquantified",
+              "is_probability": false
+            },
+            "uncertainty_reason": null
+          }
+        ],
+        "missing_reason": null
+      },
+      "b_press": {
+        "value": 0.867,
+        "unit": "N",
+        "evidence": [
+          {
+            "source": "https://www.x360ce.com/Controllers",
+            "locator": "'Max Pre-Actuation GRAM FORCE (gF)' table, row '1. Microsoft Xbox One', column 'Action B.' = 88.4 +/- 4.7 gF; raw HTML header cells checked 2026-11-29",
+            "applicability": "Single unit labeled 'Microsoft Xbox One'; the entry lists USB-C and a Share button, so it is likely model 1914 (2020 Xbox Wireless Controller), not 1708. Quantity: maximum force before the input changes (pre-actuation peak), not the force at contact. Applied to the 1708 face button at its load point.",
+            "derivation": "88.4 gF x 9.80665e-3 N/gF. Corrects the earlier 'cross-model group mean' description (experiments/common/snap_prototype/protocol.json evidence_note, frozen).",
+            "category": "proxy",
+            "uncertainty": {
+              "x360ce_within_group_deviation_gf": 4.7,
+              "vendor_tolerance_band": "+/-10 g to +/-25 % (rubber keypad actuation-force tolerances, Diamond p.13; Epec)",
+              "model_transfer_1914_to_1708": "unquantified",
+              "is_probability": false
+            },
+            "uncertainty_reason": null
+          }
+        ],
+        "missing_reason": null
+      },
+      "x_press": {
+        "value": 0.867,
+        "unit": "N",
+        "evidence": [
+          {
+            "source": "https://www.x360ce.com/Controllers",
+            "locator": "'Max Pre-Actuation GRAM FORCE (gF)' table, row '1. Microsoft Xbox One', column 'Action B.' = 88.4 +/- 4.7 gF; raw HTML header cells checked 2026-11-29",
+            "applicability": "Single unit labeled 'Microsoft Xbox One'; the entry lists USB-C and a Share button, so it is likely model 1914 (2020 Xbox Wireless Controller), not 1708. Quantity: maximum force before the input changes (pre-actuation peak), not the force at contact. Applied to the 1708 face button at its load point.",
+            "derivation": "88.4 gF x 9.80665e-3 N/gF. Corrects the earlier 'cross-model group mean' description (experiments/common/snap_prototype/protocol.json evidence_note, frozen).",
+            "category": "proxy",
+            "uncertainty": {
+              "x360ce_within_group_deviation_gf": 4.7,
+              "vendor_tolerance_band": "+/-10 g to +/-25 % (rubber keypad actuation-force tolerances, Diamond p.13; Epec)",
+              "model_transfer_1914_to_1708": "unquantified",
+              "is_probability": false
+            },
+            "uncertainty_reason": null
+          }
+        ],
+        "missing_reason": null
+      },
+      "y_press": {
+        "value": 0.867,
+        "unit": "N",
+        "evidence": [
+          {
+            "source": "https://www.x360ce.com/Controllers",
+            "locator": "'Max Pre-Actuation GRAM FORCE (gF)' table, row '1. Microsoft Xbox One', column 'Action B.' = 88.4 +/- 4.7 gF; raw HTML header cells checked 2026-11-29",
+            "applicability": "Single unit labeled 'Microsoft Xbox One'; the entry lists USB-C and a Share button, so it is likely model 1914 (2020 Xbox Wireless Controller), not 1708. Quantity: maximum force before the input changes (pre-actuation peak), not the force at contact. Applied to the 1708 face button at its load point.",
+            "derivation": "88.4 gF x 9.80665e-3 N/gF. Corrects the earlier 'cross-model group mean' description (experiments/common/snap_prototype/protocol.json evidence_note, frozen).",
+            "category": "proxy",
+            "uncertainty": {
+              "x360ce_within_group_deviation_gf": 4.7,
+              "vendor_tolerance_band": "+/-10 g to +/-25 % (rubber keypad actuation-force tolerances, Diamond p.13; Epec)",
+              "model_transfer_1914_to_1708": "unquantified",
+              "is_probability": false
+            },
+            "uncertainty_reason": null
+          }
+        ],
+        "missing_reason": null
+      },
+      "view_press": {
+        "value": 0.867,
+        "unit": "N",
+        "evidence": [
+          {
+            "source": "https://www.diamondhmi.co.uk/wp-content/uploads/2025/10/Rubber-keypad-design-guide-2025.pdf",
+            "locator": "p.8: 'Actuation force 80 ~ 150g for keys 10 ~ 15mm high'",
+            "applicability": "Same 1708 keypad sheet as ABXY (R1); no measurement of this key",
+            "derivation": "Modeling choice (owner 2026-11-29). Same as the measured face-button peak (88.4 gF), inside the vendor window.",
+            "category": "simulation_estimate",
+            "uncertainty": null,
+            "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
+          }
+        ],
+        "missing_reason": null
+      },
+      "menu_press": {
+        "value": 0.867,
+        "unit": "N",
+        "evidence": [
+          {
+            "source": "https://www.diamondhmi.co.uk/wp-content/uploads/2025/10/Rubber-keypad-design-guide-2025.pdf",
+            "locator": "p.8: 'Actuation force 80 ~ 150g for keys 10 ~ 15mm high'",
+            "applicability": "Same 1708 keypad sheet as ABXY (R1); no measurement of this key",
+            "derivation": "Modeling choice (owner 2026-11-29). Same as the measured face-button peak (88.4 gF), inside the vendor window.",
+            "category": "simulation_estimate",
+            "uncertainty": null,
+            "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
+          }
+        ],
+        "missing_reason": null
+      },
+      "guide_press": {
+        "value": 0.867,
+        "unit": "N",
+        "evidence": [
+          {
+            "source": "https://www.diamondhmi.co.uk/wp-content/uploads/2025/10/Rubber-keypad-design-guide-2025.pdf",
+            "locator": "p.8: 'Actuation force 80 ~ 150g for keys 10 ~ 15mm high'",
+            "applicability": "Same 1708 keypad sheet as ABXY (R1); no measurement of this key",
+            "derivation": "Modeling choice (owner 2026-11-29). Same as the measured face-button peak (88.4 gF), inside the vendor window.",
+            "category": "simulation_estimate",
+            "uncertainty": null,
+            "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
+          }
+        ],
+        "missing_reason": null
+      },
+      "left_shoulder_press": {
+        "value": 2.18,
+        "unit": "N",
+        "evidence": [
+          {
+            "source": "https://www.x360ce.com/Controllers",
+            "locator": "'Max Pre-Actuation GRAM FORCE (gF)' table, row '1. Microsoft Xbox One', column 'Bumper B.' = 222.2 +/- 10.0 gF; raw HTML header cells checked 2026-11-29",
+            "applicability": "Single unit labeled 'Microsoft Xbox One'; the entry lists USB-C and a Share button, so it is likely model 1914 (2020 Xbox Wireless Controller), not 1708. Quantity: maximum force before the input changes (pre-actuation peak), not the force at contact. Applied at the 1708 shoulder cap press point.",
+            "derivation": "222.2 gF x 9.80665e-3 N/gF. Corrects the earlier 'cross-model group mean' description (experiments/common/snap_prototype/protocol.json evidence_note, frozen).",
+            "category": "proxy",
+            "uncertainty": {
+              "x360ce_within_group_deviation_gf": 10.0,
+              "vendor_tolerance_band": "+/-12 % to +/-33 % (tact switch operating-force tolerances, ALPS/Omron/Panasonic specs)",
+              "model_transfer_1914_to_1708": "unquantified",
+              "is_probability": false
+            },
+            "uncertainty_reason": null
+          }
+        ],
+        "missing_reason": null
+      },
+      "right_shoulder_press": {
+        "value": 2.18,
+        "unit": "N",
+        "evidence": [
+          {
+            "source": "https://www.x360ce.com/Controllers",
+            "locator": "'Max Pre-Actuation GRAM FORCE (gF)' table, row '1. Microsoft Xbox One', column 'Bumper B.' = 222.2 +/- 10.0 gF; raw HTML header cells checked 2026-11-29",
+            "applicability": "Single unit labeled 'Microsoft Xbox One'; the entry lists USB-C and a Share button, so it is likely model 1914 (2020 Xbox Wireless Controller), not 1708. Quantity: maximum force before the input changes (pre-actuation peak), not the force at contact. Applied at the 1708 shoulder cap press point.",
+            "derivation": "222.2 gF x 9.80665e-3 N/gF. Corrects the earlier 'cross-model group mean' description (experiments/common/snap_prototype/protocol.json evidence_note, frozen).",
+            "category": "proxy",
+            "uncertainty": {
+              "x360ce_within_group_deviation_gf": 10.0,
+              "vendor_tolerance_band": "+/-12 % to +/-33 % (tact switch operating-force tolerances, ALPS/Omron/Panasonic specs)",
+              "model_transfer_1914_to_1708": "unquantified",
+              "is_probability": false
+            },
+            "uncertainty_reason": null
+          }
+        ],
+        "missing_reason": null
+      },
+      "pair_press": {
+        "value": 1.6,
+        "unit": "N",
+        "evidence": [
+          {
+            "source": "https://atta.szlcsc.com/upload/public/pdf/source/20210810/E9D668B3CD873EF2E1D697CD6499F0D8.pdf",
+            "locator": "p.1 operating force; tact operating forces 0.98-3.8 N across the parts reviewed",
+            "applicability": "Generic tact switches; no Pair measurement",
+            "derivation": "Modeling choice (owner 2026-11-29). Chosen inside the tact range; Pair is a physical event, not a game channel.",
+            "category": "simulation_estimate",
+            "uncertainty": null,
+            "uncertainty_reason": "The window states the range the value was picked from; it is not a confidence interval."
+          }
+        ],
+        "missing_reason": null
+      },
+      "dpad_vertical": {
+        "value": 0.0144,
+        "unit": "N*m",
+        "evidence": [
+          {
+            "source": "https://www.x360ce.com/Controllers",
+            "locator": "'Max Pre-Actuation GRAM FORCE (gF)' table, row '1. Microsoft Xbox One', column 'POV B.' = 147.2 +/- 3.2 gF; raw HTML header cells checked 2026-11-29",
+            "applicability": "Single unit labeled 'Microsoft Xbox One'; the entry lists USB-C and a Share button, so it is likely model 1914 (2020 Xbox Wireless Controller), not 1708. Quantity: maximum force before the input changes (pre-actuation peak), not the force at contact. Applied as 1.44 N at the prototype 0.01 m lever from the rocker axis; the measured application point on the rocker is not stated.",
+            "derivation": "147.2 gF x 9.80665e-3 N/gF. Corrects the earlier 'cross-model group mean' description (experiments/common/snap_prototype/protocol.json evidence_note, frozen).",
+            "category": "proxy",
+            "uncertainty": {
+              "x360ce_within_group_deviation_gf": 3.2,
+              "vendor_tolerance_band": "+/-30 g (metal dome trip-force tolerance, Snaptron/Diamond); lever arm unknown",
+              "model_transfer_1914_to_1708": "unquantified",
+              "is_probability": false
+            },
+            "uncertainty_reason": null
+          }
+        ],
+        "missing_reason": null
+      },
+      "dpad_horizontal": {
+        "value": 0.0144,
+        "unit": "N*m",
+        "evidence": [
+          {
+            "source": "https://www.x360ce.com/Controllers",
+            "locator": "'Max Pre-Actuation GRAM FORCE (gF)' table, row '1. Microsoft Xbox One', column 'POV B.' = 147.2 +/- 3.2 gF; raw HTML header cells checked 2026-11-29",
+            "applicability": "Single unit labeled 'Microsoft Xbox One'; the entry lists USB-C and a Share button, so it is likely model 1914 (2020 Xbox Wireless Controller), not 1708. Quantity: maximum force before the input changes (pre-actuation peak), not the force at contact. Applied as 1.44 N at the prototype 0.01 m lever from the rocker axis; the measured application point on the rocker is not stated.",
+            "derivation": "147.2 gF x 9.80665e-3 N/gF. Corrects the earlier 'cross-model group mean' description (experiments/common/snap_prototype/protocol.json evidence_note, frozen).",
+            "category": "proxy",
+            "uncertainty": {
+              "x360ce_within_group_deviation_gf": 3.2,
+              "vendor_tolerance_band": "+/-30 g (metal dome trip-force tolerance, Snaptron/Diamond); lever arm unknown",
+              "model_transfer_1914_to_1708": "unquantified",
+              "is_probability": false
+            },
+            "uncertainty_reason": null
+          }
+        ],
+        "missing_reason": null
+      }
+    },
+    "excluded": {
+      "left_stick_click": "Owner 2026-11-29 ('\u4fdd\u6301\u7ebf\u6027\u6a21\u578b', keep the linear model): the stick click keeps the owner's 2026-11-05 preloaded linear drive (control_groups.sticks.click_threshold_model: 7.4 N preload, 1000 N/m, T 0.4 mm, no snap-through, no drop segment). Its r_on 0.55 is retained from the protocol-v3 placeholder curve midpoint as a modeling choice; it is not derived from the stick's force curve. The snap relay does not apply to L3/R3. x360ce 'Stick B.' 841.7 gF (likely model 1914) only corroborates the force scale.",
+      "right_stick_click": "As left_stick_click."
     }
   },
   "known_unknowns": [
