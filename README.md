@@ -109,9 +109,9 @@ Download the wheel and resource zip from the
 The package is distributed through Release attachments rather than PyPI.
 
 ```sh
-python3.10 -m pip install "./xbox_gamepad_physics-0.4.3-py3-none-any.whl[build,robotwin]"
+python3.10 -m pip install "./xbox_gamepad_physics-0.5.0-py3-none-any.whl[build,robotwin]"
 python3.10 -m xbox_gamepad_physics build-resources \
-  --archive ./xbox_gamepad_physics-resources-0.4.3.zip \
+  --archive ./xbox_gamepad_physics-resources-0.5.0.zip \
   --resources ./gamepad_resources --offline
 export XBOX_GAMEPAD_PHYSICS_RESOURCES="$PWD/gamepad_resources"
 ```
@@ -120,7 +120,7 @@ For MuJoCo on Linux x86_64 with Python 3.10 or 3.11, install the `mujoco`
 extra (add `build` when generating resources):
 
 ```sh
-python -m pip install "./xbox_gamepad_physics-0.4.3-py3-none-any.whl[mujoco]"
+python -m pip install "./xbox_gamepad_physics-0.5.0-py3-none-any.whl[mujoco]"
 ```
 
 The extra selects a matching wheel directly from the owner-maintained
@@ -137,7 +137,7 @@ installation and its compatible torch. Install the wheel in that environment
 (or a venv inheriting it); these platform dependencies are external:
 
 ```sh
-python -m pip install "./xbox_gamepad_physics-0.4.3-py3-none-any.whl[build,isaac]"
+python -m pip install "./xbox_gamepad_physics-0.5.0-py3-none-any.whl[build,isaac]"
 ```
 
 Start AppLauncher before the dedicated `isaac.build_usd` path. The generic

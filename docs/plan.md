@@ -1,9 +1,9 @@
 # Xbox One S 物理手柄：计划
 
-更新于 2026-11-10。目标是把 Xbox One S 手柄做成可交互的物理资产，供下游的灵巧手操作、游戏强化学习和视觉-语言-动作实验使用。
+更新于 2026-11-30。目标是把 Xbox One S 手柄做成可交互的物理资产，供下游的灵巧手操作、游戏强化学习和视觉-语言-动作实验使用。
 
-- **当前发布准备**：v0.4.3 纳入按物理步长选择 RoboTwin 求解迭代；包含RoboTwin/SAPIEN、MuJoCo和Isaac预览。当前已发布版本仍为 [v0.4.2](https://github.com/5o1/xbox_gamepad_physics/releases/tag/v0.4.2)。
-- **默认碰撞体**：三个后端均使用 SDF；SAPIEN full_controls 需要随Release提供的 PhysX 5.6.1/a3 port，MuJoCo 需要负责人 fork，Isaac 预览默认使用 0.5 mm 网格。CoACD 保留为可显式选择的变体。
+- **当前发布准备**：v0.5.0 纳入信号契约 v2（数字通道 0/1）、修正外壳默认资产、SAPIEN a5 上的弹片按键继电器（含松开阶梯与无钩子时的生产驱动回退）、取消关节速度上限和 T4 探针 v2；包含 RoboTwin/SAPIEN、MuJoCo 和 Isaac 预览。当前已发布版本为 [v0.4.3](https://github.com/5o1/xbox_gamepad_physics/releases/tag/v0.4.3)。
+- **默认碰撞体**：三个后端均使用 SDF；SAPIEN full_controls 需要 5o1/SAPIEN fork Release 的 PhysX 5.6.1/a5 port（a2/a3/a4 仍兼容），MuJoCo 需要负责人 fork，Isaac 预览默认使用 0.5 mm 网格。CoACD 保留为可显式选择的变体。
 - **完整过程与证据**：见阶段报告 `docs/reports/xbox_one_s_physics_asset_report.html`。
 - **需要负责人确认或实物测量的事项**：见 `docs/pending_user_review.md`。
 
@@ -28,7 +28,18 @@
 | MuJoCo 小球端到端按压（同一份 26 项冻结用例） | SDF 下 25/26；仅 Pair 失败，不是实时性能验收 | `build/experiments/mb_m2/acceptance_round_20261020/` |
 | Isaac 小球端到端按压（同一份 26 项冻结用例） | SDF 0.5 mm 下 22/26；Guide、Pair、L3、R3 失败，预览交付 | `build/experiments/mb_i2/` |
 
-### 版本 v0.4.3 发布准备（2026-11-10）
+### 版本 v0.5.0 发布准备（2026-11-30）
+
+负责人 2026-11-30 要求发布新版本（“发布新版本”），版本号定为 0.5.0：信号契约 v2 对消费者不兼容，默认资产也已改变。在 `release/v0.5.0` 准备主 wheel、输入 zip、`SHA256SUMS` 和英文发布说明，不推送、不打 tag。
+
+- 契约 `sdl3-gamepad-core-v2`：数字通道只取 0/1，在 `r_on` 处闭合；原始行程经 `encode_travel()` / `travel()` 读取。
+- 默认资产为负责人批准的修正外壳链（R7），质量改由碰撞体积推导；输入 zip 打包解析器选中的全部资源（100 个文件）。
+- RoboTwin extra 固定 5o1/SAPIEN fork 的 a5；a5 CPU 场景自动运行弹片继电器，a2/a3/a4 与 GPU 保持生产线性驱动，可用 `enable_snap(manual=True)` 显式开启（仅 CPU）。
+- 关节速度上限取消（null 并写明原因）；T4 探针 v2 为可选套件，冻结评分仍用 v1。
+
+验收（全新环境安装最终 wheel、CPU 物理、从输入 zip 离线构建资源）：负责人 2026-11-30 决定按生产配置建场景（外力选项开），RoboTwin 在 1 ms 和 4 ms 均为 6/12/6/10/25（仅 Pair 失败），探针 v2 同为 25/26。外力选项关时与 v0.4.3 在同一节点逐例对比：1 ms 为 6/12/5/10/25（圆锥右摇杆 +Y 为负责人已接受的 5/6），4 ms 为 6/12/6/10/23，其余逐例相同；MuJoCo 26 例 25/26（Pair），逐例相同。干净用户流程、继电器、viewer、回归与私有信息扫描见 [v0.5.0 验收记录](reports/v0.5.0/README.md)。
+
+### 版本 v0.4.3（2026-11-10）
 
 负责人已批准发布 `d5bf88e` 的按步长求解策略（基于诊断提交 `af2c7b7`）；在 `release/v0.4.3` 准备主 wheel、仅 One S 输入 zip 和发布说明。1 ms 默认 10/1、4 ms 默认 64/16，超过 4 ms 警告，可显式覆盖并读回 `pad.solver_policy`。按键与摇杆物性、MuJoCo/Isaac 实现、SAPIEN a3 引擎和源几何/2K 贴图保持不变。原 4 ms 冻结 T4 为 23/26，1 ms 正式入口的历史复跑为 25/26，分别保留 Pair/L3/R3 与 Pair 失败。
 
