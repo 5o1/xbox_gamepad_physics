@@ -31,9 +31,12 @@ Per step the hot path is one batched ``get_qpos()`` per articulation and three
 in-place numpy comparisons against preallocated band arrays; drives are written
 only for joints whose drive changed (a branch switch or a plateau boundary). One callback per scene updates every pad.
 On SAPIEN builds with ``PhysxSystem.register_pre_step_callback`` (a5) the relay
-runs automatically before each step; otherwise the caller must call
-``update_snap(scene)`` (or ``pad.update_snap()``) before every ``scene.step()``.
-CPU PhysX only for now.
+runs automatically before each step. Without the hook (a3, a4, upstream SAPIEN) and on
+GPU PhysX the snap law is disabled at load: the buttons keep the production linear
+drive, bitwise as before the relay existed, and a ``SnapUpdateWarning`` says so. On
+CPU builds without the hook a caller can opt in with ``pad.enable_snap(manual=True)``;
+from then on it must call ``update_snap(scene)`` (or ``pad.update_snap()``) before
+every ``scene.step()``, otherwise the buttons stay on their last snap branch.
 """
 
 from __future__ import annotations
@@ -50,6 +53,7 @@ HOOK_REGISTER = "register_pre_step_callback"
 BAND_REGISTER = "register_pre_step_band_callback"
 SNAP = "snap"
 SCRIPTED = "scripted"
+PRODUCTION = "production"  # snap law disabled: production linear drive (no hook, or GPU)
 _SCENE_ATTRIBUTE = "_xbox_gamepad_physics_snap_relay"
 # Relay drive force limit: at least this factor times the largest branch force the
 # law can request (the released branch at the release point or the pressed branch
@@ -249,7 +253,7 @@ def pressed_branch(state: int) -> bool:
 class PadRelay:
     """Relay state of one gamepad articulation. Not thread-safe; CPU PhysX."""
 
-    def __init__(self, articulation, laws, joints, offsets, production):
+    def __init__(self, articulation, laws, joints, offsets, production, enabled=True):
         import numpy as np
 
         self._np = np
@@ -268,9 +272,27 @@ class PadRelay:
         self._side = {offset: 1 for offset in self._laws}
         self._written = {offset: None for offset in self._laws}  # (stiffness, target) last written
         self._band_sink = None  # callable(lo, hi) pushing the bands to a C++ band gate
-        self._mode = {offset: SNAP for offset in self._laws}
+        self._enabled = bool(enabled)
+        self.automatic = False  # set by attach(): the scene runs the relay before each step
+        self.gpu = False  # set by attach(): GPU PhysX scene, snap law unavailable
+        self._mode = {offset: (SNAP if self._enabled else PRODUCTION) for offset in self._laws}
+        if self._enabled:
+            for offset in self._laws:
+                self._resync(offset, float(q[offset]))
+
+    @property
+    def enabled(self) -> bool:
+        return self._enabled
+
+    def enable(self) -> None:
+        """Switch the snap law on (writes the snap drives, re-synced from the positions)."""
+        if self._enabled:
+            return
+        self._enabled = True
+        q = self._get_qpos()
         for offset in self._laws:
             self._resync(offset, float(q[offset]))
+        self._push_bands()
 
     # Hot path ---------------------------------------------------------------
     def check(self) -> None:
@@ -349,18 +371,24 @@ class PadRelay:
     def joint_names(self) -> tuple[str, ...]:
         return tuple(self._offset_by_name)
 
+    def active_joint_names(self) -> tuple[str, ...]:
+        """Snap joints whose drives the relay owns: all of them when enabled, none otherwise."""
+        return tuple(self._offset_by_name) if self._enabled else ()
+
     def modes(self) -> dict[str, str]:
         return {name: self._mode[offset] for name, offset in self._offset_by_name.items()}
 
     def states(self) -> dict[str, str]:
+        if not self._enabled:
+            return {}
         names = {RELEASED: "released", UNARMED: "pressing", ARMED: "pressed"}
         return {name: names.get(self._state[offset], "releasing") for name, offset in self._offset_by_name.items()}
 
     def script(self, name: str) -> None:
         """Hand one joint to scripted targets: production linear drive, relay off."""
         offset = self._offset_by_name.get(name)
-        if offset is None or self._mode[offset] == SCRIPTED:
-            return
+        if not self._enabled or offset is None or self._mode[offset] == SCRIPTED:
+            return  # disabled: the production drive is already in place
         self._mode[offset] = SCRIPTED
         self._written[offset] = None
         self._lo[offset], self._hi[offset] = -math.inf, math.inf
@@ -370,6 +398,8 @@ class PadRelay:
 
     def restore(self) -> None:
         """Return every scripted joint to the snap law, re-synced from its position."""
+        if not self._enabled:
+            return
         q = self._get_qpos()
         changed = False
         for offset, mode in self._mode.items():
@@ -409,36 +439,43 @@ class SceneSnapRelay:
 
     def step(self) -> None:
         for pad in self.pads:
-            pad.check()
+            if pad.enabled:
+                pad.check()
 
 
 def attach(scene, articulation, laws, joints, offsets, production, *, sapien_version=None) -> PadRelay:
     """Register a pad with its scene's relay; warn when it cannot run automatically."""
 
     system = getattr(scene, "physx_system", None)
-    pad = PadRelay(articulation, laws, joints, offsets, production)
     if type(system).__name__ == "PhysxGpuSystem":
+        pad = PadRelay(articulation, laws, joints, offsets, production, enabled=False)
+        pad.gpu = True
         warnings.warn(
-            "The snap-switch relay supports CPU PhysX only; on this GPU scene the buttons keep their "
-            "released branch and do not snap. Loading continues.", SnapUpdateWarning, stacklevel=3)
+            "The snap-switch relay supports CPU PhysX only; on this GPU scene the snap law is disabled "
+            "and the buttons keep the production linear drive. Loading continues.",
+            SnapUpdateWarning, stacklevel=3)
         return pad
     relay = getattr(scene, _SCENE_ATTRIBUTE, None)
     if relay is None:
         relay = SceneSnapRelay(system)
         setattr(scene, _SCENE_ATTRIBUTE, relay)
+    pad = PadRelay(articulation, laws, joints, offsets, production, enabled=relay.automatic)
+    pad.automatic = relay.automatic
     relay.add(pad, articulation)
     if not relay.automatic and len(relay.pads) == 1:
         warnings.warn(
             f"SAPIEN {sapien_version or '(unknown)'} has no PhysxSystem.{HOOK_REGISTER} (added in "
-            "3.0.3+concon.physx5.6.1.a5): call xbox_gamepad_physics.robotwin.update_snap(scene) before "
-            "every scene.step(). Without it the buttons stay on their current branch as plain linear "
-            "springs (no snap) while signals still follow travel. Loading continues.",
+            "3.0.3+concon.physx5.6.1.a5), so the snap law is disabled: the buttons keep the production "
+            "linear drive (no snap) while signals still follow travel. To use the snap law, call "
+            "pad.enable_snap(manual=True) and then xbox_gamepad_physics.robotwin.update_snap(scene) "
+            "before every scene.step(). Loading continues.",
             SnapUpdateWarning, stacklevel=3)
     return pad
 
 
 def update_snap(scene) -> None:
-    """Manual relay update for SAPIEN builds without the pre-step hook (a3, a4)."""
+    """Manual relay update for SAPIEN builds without the pre-step hook (a3, a4); it advances
+    only pads that opted in with ``enable_snap(manual=True)``."""
 
     relay = getattr(getattr(scene, "scene", scene), _SCENE_ATTRIBUTE, None)
     if relay is not None and not relay.automatic:

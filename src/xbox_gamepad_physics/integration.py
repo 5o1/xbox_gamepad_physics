@@ -18,9 +18,11 @@ GUIDE = """Xbox One S integration guide
    (sapien.physx.set_scene_config before creating it; see robotwin.recommended_scene_config()).
    load_into_scene warns (SceneFlagWarning) when the option is off or cannot be read back.
    Snap buttons: on SAPIEN a5 CPU scenes the loader's relay runs automatically. On a3/a4
-   it warns (SnapUpdateWarning); call robotwin.update_snap(scene) before every
-   scene.step(). GPU PhysX scenes do not snap. set_joint_target/set_gamepad_targets
-   switch snap keys to scripted mode until restore_passive_targets().
+   and GPU scenes the snap law is disabled and the buttons keep the production linear
+   drive (SnapUpdateWarning). On a3/a4 CPU, pad.enable_snap(manual=True) opts in; then
+   robotwin.update_snap(scene) is required before every scene.step().
+   set_joint_target/set_gamepad_targets switch snap keys to scripted mode until
+   restore_passive_targets().
    Do not import internal examples modules. Export runnable examples with:
      xbox-gamepad-physics example export ./gamepad_example
 
@@ -183,6 +185,7 @@ cap applies only to the spring drive. Later set_qf overwrites remove preload;
 compose caller loads with the existing qf. native_d6_cone full-controls defaults
 require the approved sapien==3.0.3+concon.physx5.6.1.a5 port (it runs the snap relay
 automatically); the validated a2, a3 and a4 builds are also supported (a3 lacks the
-external-forces scene option; on a3/a4 call robotwin.update_snap(scene) each step).
+external-forces scene option; on a3/a4 the buttons keep the production linear drive
+unless pad.enable_snap(manual=True) is called and update_snap runs each step).
 Stock/a1 do not enable the required swing limits.
 """

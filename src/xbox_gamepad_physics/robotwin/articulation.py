@@ -281,21 +281,43 @@ class XboxOneSArticulation(SignalHandleMixin):
         setter(number)
 
     def snap_modes(self) -> dict[str, str]:
-        """Read-only per-joint relay mode of the snap buttons: "snap" or "scripted"."""
+        """Read-only per-joint relay mode of the snap buttons: "snap", "scripted", or
+        "production" while the snap law is disabled (no pre-step hook, or GPU PhysX)."""
         snap = getattr(self, "_snap", None)
         return snap.modes() if snap is not None else {}
 
     def snap_states(self) -> dict[str, str]:
-        """Read-only relay state per snap button: "released", "pressing", "pressed" or "releasing"."""
+        """Read-only relay state per snap button: "released", "pressing", "pressed" or
+        "releasing"; empty while the snap law is disabled."""
         snap = getattr(self, "_snap", None)
         return snap.states() if snap is not None else {}
 
     def update_snap(self) -> None:
-        """Advance this pad's snap relay once; needed before every ``scene.step()`` only on
-        SAPIEN builds without the pre-step hook (see ``robotwin.update_snap``)."""
+        """Advance this pad's snap relay once; needed before every ``scene.step()`` only after
+        ``enable_snap(manual=True)`` on SAPIEN builds without the pre-step hook."""
         snap = getattr(self, "_snap", None)
-        if snap is not None:
+        if snap is not None and snap.enabled:
             snap.check()
+
+    def enable_snap(self, manual: bool = False) -> None:
+        """Turn the snap law on for this pad's snap buttons.
+
+        With SAPIEN a5 on CPU PhysX it is on from load and this does nothing. Without the
+        pre-step hook (a3, a4, upstream SAPIEN) the buttons keep the production linear drive
+        until ``enable_snap(manual=True)``; from then on the caller must call
+        ``robotwin.update_snap(scene)`` (or ``pad.update_snap()``) before every
+        ``scene.step()``, otherwise the buttons stay on their last snap branch. Not available
+        on GPU PhysX."""
+        snap = getattr(self, "_snap", None)
+        if snap is None or snap.enabled:
+            return
+        if snap.gpu:
+            raise RuntimeError("the snap relay supports CPU PhysX only; this pad is in a GPU scene")
+        if not manual:
+            raise ValueError(
+                "this SAPIEN build has no pre-step hook, so the snap relay cannot run automatically; "
+                "call enable_snap(manual=True) and then update_snap(scene) before every scene.step()")
+        snap.enable()
 
 
     def root_pose(self) -> Pose:
@@ -307,9 +329,10 @@ class XboxOneSArticulation(SignalHandleMixin):
                 tuple(float(v) for v in self._articulation.get_root_angular_velocity()))
 
     def restore_passive_targets(self) -> None:
-        """Restore passive targets; snap buttons return to the snap law, re-synced from q."""
+        """Restore passive targets; snap buttons return to the snap law, re-synced from q
+        (while the snap law is disabled they get their production passive targets)."""
         snap = getattr(self, "_snap", None)
-        snapped = set(snap.joint_names()) if snap is not None else set()
+        snapped = set(snap.active_joint_names()) if snap is not None else set()
         for name, value in self._passive_targets.items():
             if name not in snapped:
                 self._write_target(name, float(value))

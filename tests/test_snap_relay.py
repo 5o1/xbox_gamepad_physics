@@ -230,6 +230,7 @@ class SceneRegistrationTest(unittest.TestCase):
         scene = SimpleNamespace(physx_system=system)
         _, _, _, law, name = make()
         art, joint = Articulation(), Joint()
+        self.joint = joint
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
             pad = snap.attach(scene, art, (law,), {name: joint}, {name: 1}, {name: PRODUCTION}, sapien_version="x")
@@ -274,13 +275,41 @@ class SceneRegistrationTest(unittest.TestCase):
         self.assertEqual(float(lo[1]), np.float32(0.6 * T))
         self.assertTrue(math.isinf(float(hi[1])))
 
-    def test_no_hook_warns_and_update_snap_drives_the_relay(self):
+    def test_no_hook_keeps_the_production_drive_until_manual_opt_in(self):
         scene, pad, art, caught = self._attach(SimpleNamespace())
         self.assertEqual(len(caught), 1)
+        self.assertIn("enable_snap(manual=True)", str(caught[0].message))
         self.assertIn("update_snap(scene)", str(caught[0].message))
+        # Disabled: no drive writes at load, so the loader's production drive stays as it was.
+        self.assertEqual(self.joint.writes, [])
+        self.assertFalse(pad.enabled)
+        self.assertEqual(pad.modes(), {"button": snap.PRODUCTION})
+        self.assertEqual(pad.states(), {})
+        self.assertEqual(pad.active_joint_names(), ())
         art.q[1] = 0.9 * T
-        snap.update_snap(scene)
+        snap.update_snap(scene)  # does nothing for a pad that did not opt in
+        pad.script("button")
+        pad.restore()
+        self.assertEqual(self.joint.writes, [])
+        # Opt-in: the snap law is written, re-synced from the position, and update_snap drives it.
+        pad.enable()
+        self.assertEqual(pad.modes(), {"button": snap.SNAP})
         self.assertEqual(pad.states()["button"], "pressed")
+        self.assertNotEqual(self.joint.writes, [])
+        art.q[1] = 0.5 * T
+        snap.update_snap(scene)
+        self.assertEqual(pad.states()["button"], "releasing")
+
+    def test_gpu_scene_keeps_the_production_drive(self):
+        class PhysxGpuSystem:
+            pass
+        scene, pad, art, caught = self._attach(PhysxGpuSystem())
+        self.assertEqual(len(caught), 1)
+        self.assertIn("CPU PhysX only", str(caught[0].message))
+        self.assertTrue(pad.gpu)
+        self.assertFalse(pad.enabled)
+        self.assertEqual(self.joint.writes, [])
+        self.assertEqual(pad.modes(), {"button": snap.PRODUCTION})
 
 
 if __name__ == "__main__":

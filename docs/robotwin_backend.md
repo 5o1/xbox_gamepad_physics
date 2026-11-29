@@ -2,7 +2,7 @@
 
 ## 安装与构建
 
-当前 full_controls 默认面向 Linux x86_64、Python 3.10 和 SAPIEN `3.0.3+concon.physx5.6.1.a5`；已实测同物理语义的 a2、a3、a4 也受支持（a3 没有每迭代外力场景选项，加载时会警告；a3/a4 没有步前回调，弹片继电器需每步调用 `update_snap(scene)`）。stock/a1 不满足原生角锥能力，旧 left_stick profile 不自动套用 full_controls 策略。CPU物理可与GPU渲染组合。
+当前 full_controls 默认面向 Linux x86_64、Python 3.10 和 SAPIEN `3.0.3+concon.physx5.6.1.a5`；已实测同物理语义的 a2、a3、a4 也受支持（a3 没有每迭代外力场景选项，加载时会警告；a3/a4 没有步前回调，弹片按键保持生产线性驱动，除非显式调用 `pad.enable_snap(manual=True)` 并每步调用 `update_snap(scene)`）。stock/a1 不满足原生角锥能力，旧 left_stick profile 不自动套用 full_controls 策略。CPU物理可与GPU渲染组合。
 从 Release 取得 wheel、输入 zip 和 `SHA256SUMS`，安装 wheel 的 `[build,robotwin]`
 依赖；不通过 PyPI 分发。
 
@@ -389,8 +389,8 @@ print(pad.scene_flags)
 
 **运行方式。**
 - SAPIEN `3.0.3+concon.physx5.6.1.a5`，CPU PhysX：每个手柄注册一个 C++ 区间门（`PhysxSystem.register_pre_step_band_callback`）。C++ 每步读一次关节位置，与当前区间比较；只有某个键离开区间时才调用 Python，由 Python 换状态、写驱动、更新区间。无需调用方做任何事。
-- a3、a4 和上游 SAPIEN：没有步前回调，加载时发出 `SnapUpdateWarning`（`RuntimeWarning` 的子类）。调用方需要在每次 `scene.step()` 之前调用 `xbox_gamepad_physics.robotwin.update_snap(scene)`。不调用时按键停在当前分支，相当于普通线性弹簧，信号仍按行程输出。
-- GPU PhysX：不支持，发出 `SnapUpdateWarning`；按键保持未按下分支，不会翻转。加载继续。
+- a3、a4 和上游 SAPIEN：没有步前回调，翻转模型默认关闭：弹片按键保持生产线性驱动（与加入继电器之前逐位相同），`pad.snap_modes()` 报告 `"production"`，加载时发出 `SnapUpdateWarning`（`RuntimeWarning` 的子类）。要在这些版本上使用翻转模型，调用 `pad.enable_snap(manual=True)`；此后必须在每次 `scene.step()` 之前调用 `xbox_gamepad_physics.robotwin.update_snap(scene)`，否则按键停在最后的翻转分支上。
+- GPU PhysX：不支持，翻转模型关闭，按键保持生产线性驱动，发出 `SnapUpdateWarning`；不能开启。加载继续。
 
 a5 的构建配方、接口和验证见 `experiments/robotwin/sapien_a5/README.md`。a5 发布在 5o1/SAPIEN fork（分支 `concon/3.0.3-physx5.6.1`，[Release 3.0.3-concon.physx5.6.1.a5](https://github.com/5o1/SAPIEN/releases/tag/3.0.3-concon.physx5.6.1.a5)），`robotwin` extra 安装它。
 

@@ -178,5 +178,85 @@ class PadReleaseSweepTest(unittest.TestCase):
         self.sweep(0.004, "dpad_vertical", "dpad_up", -1.0)
 
 
+def _has_pre_step_hook():
+    try:
+        import sapien
+    except ImportError:
+        return None
+    return hasattr(sapien.physx.PhysxSystem, "register_pre_step_callback")
+
+
+@unittest.skipUnless(_has_pre_step_hook() is False, "requires a SAPIEN build without the pre-step hook (a3, a4)")
+class PadWithoutHookTest(unittest.TestCase):
+    """Without the pre-step hook the snap law is disabled at load: the snap buttons keep the
+    production linear drive exactly; enable_snap(manual=True) plus update_snap() opts in."""
+
+    def setUp(self):
+        from xbox_gamepad_physics.errors import ResourceNotFoundError
+        from xbox_gamepad_physics.resources import resource_path
+        try:
+            resource_path("robotwin", "full_controls", "mobility.urdf", prepare=False)
+        except ResourceNotFoundError as error:
+            self.skipTest(f"built full_controls resources are unavailable: {error}")
+        import sapien
+        from xbox_gamepad_physics.robotwin import SnapUpdateWarning, load_into_scene
+        self.sapien = sapien
+        self.scene = sapien.Scene([sapien.physx.PhysxCpuSystem()])
+        self.scene.set_timestep(0.001)
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            self.pad = load_into_scene(self.scene, sapien.Pose([0, 0, 0.1]), True, attach_visual=False)
+        self.snap_warnings = [str(w.message) for w in caught if issubclass(w.category, SnapUpdateWarning)]
+
+    def test_production_drive_is_kept_and_reported(self):
+        pad = self.pad
+        self.assertEqual(len(self.snap_warnings), 1)
+        self.assertIn("enable_snap(manual=True)", self.snap_warnings[0])
+        modes = pad.snap_modes()
+        self.assertEqual(len(modes), 12)
+        self.assertEqual(set(modes.values()), {"production"})
+        self.assertEqual(pad.snap_states(), {})
+        relay = pad._snap
+        for name, offset in relay._offset_by_name.items():
+            joint, drive = relay._joints[offset], relay._production[offset]
+            self.assertEqual(float(joint.stiffness), float(self._f32(drive.stiffness)), name)
+            self.assertEqual(float(joint.damping), float(self._f32(drive.damping)), name)
+            self.assertEqual(float(joint.force_limit), float(self._f32(drive.force_limit)), name)
+            self.assertEqual(float(joint.get_drive_target()[0]), float(self._f32(pad._passive_targets[name])), name)
+
+    @staticmethod
+    def _f32(value):
+        import numpy as np
+        return np.float32(value)
+
+    def test_manual_opt_in_runs_the_snap_law(self):
+        import numpy as np
+        from xbox_gamepad_physics.robotwin import update_snap
+        from xbox_gamepad_physics.robotwin.snap import packaged_snap_record
+        pad = self.pad
+        with self.assertRaises(ValueError):
+            pad.enable_snap()
+        pad.enable_snap(manual=True)
+        self.assertEqual(set(pad.snap_modes().values()), {"snap"})
+        relay = pad._snap
+        offset = relay._offset_by_name["a_press"]
+        law = relay._laws[offset]
+        self.assertAlmostEqual(float(relay._joints[offset].stiffness), law.k_released, places=2)
+        fp = float(packaged_snap_record()["peak_force"]["a_press"]["value"])
+        art, index = pad.articulation, pad._binding("a_press").qpos_offset
+        base = np.asarray(art.get_qf(), dtype=np.float32).copy()
+        states = []
+        for i in range(4000):
+            level = 2.0 * (i / 2000 if i < 2000 else (4000 - i) / 2000)
+            qf = base.copy()
+            qf[index] += level * fp
+            art.set_qf(qf)
+            update_snap(self.scene)
+            self.scene.step()
+            states.append(pad.snap_states()["a_press"])
+        sequence = [s for k, s in enumerate(states) if k == 0 or s != states[k - 1]]
+        self.assertEqual(sequence, ["released", "pressing", "pressed", "releasing", "released"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
