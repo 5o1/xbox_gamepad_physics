@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "purpose": "PhysX scene settings under which the RoboTwin acceptance harnesses create their CPU scenes. A run configuration changes how the scene is created, never the frozen cases, criteria or thresholds.",
+  "default": "production",
+  "configurations": {
+    "production": {
+      "registered": "2026-11-30",
+      "decision": "Owner 2026-11-30: \"按生产配置建场景\" (create scenes with the production config).",
+      "settings": {
+        "enable_tgs": true,
+        "enable_external_forces_every_iteration": true
+      },
+      "source": "xbox_gamepad_physics.robotwin.recommended_scene_config(timestep_s), the settings documented for callers since 2026-11-22",
+      "applies_when": "enable_tgs always; enable_external_forces_every_iteration only when the installed SAPIEN binds it (3.0.3+concon.physx5.6.1.a4 and later). Runs record the native readback; on builds without the binding it is recorded as null.",
+      "how": "The global PhysX scene config is set for the scene's creation only and restored afterwards (PhysX fixes the option at creation).",
+      "expectations": "None registered in advance: a run is accepted when its native readbacks match and no frozen-baseline case regresses."
+    },
+    "physx_default": {
+      "registered": "2026-11-30 (records the configuration of every earlier run)",
+      "settings": {
+        "enable_tgs": "inherited global config (the suites set TGS)",
+        "enable_external_forces_every_iteration": false
+      },
+      "source": "sapien.Scene([sapien.physx.PhysxCpuSystem()]) with the inherited global config; the harness default until 2026-11-30",
+      "status": "History. All frozen RoboTwin results up to and including the v0.4.3 release and the v0.5.0 flag-off comparison used it. Kept selectable to reproduce them.",
+      "expectations": "timestep_suite: 1 ms T1 6, T2 12, cone 6, T3v2 10, T4 25 (Pair fails); 4 ms the same with T4 23 (Pair, L3, R3 fail)."
+    }
+  }
+}

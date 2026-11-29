@@ -33,6 +33,9 @@ def main():
     p.add_argument('--baseline-source',type=Path)
     p.add_argument('--suite',type=Path,help='T4 press suite record (default: the frozen ruling20 v1)')
     p.add_argument('--timestep',type=float,choices=[.001,.004],help='T4 only: resample the suite and physics clock')
+    p.add_argument('--scene-config',choices=['production','physx_default'],default='production',
+                   help='production: external forces on every TGS iteration, as the package requires of scene creators; '
+                        'physx_default: the setting of every run before 2026-11-30 (history)')
     AppLauncher.add_app_launcher_args(p)
     a=p.parse_args();a.output.mkdir(parents=True,exist_ok=True)
     if (a.suite or a.timestep) and a.test!='T4':raise ValueError('--suite and --timestep apply to T4 only')
@@ -108,7 +111,11 @@ def main():
         usd=artifact.usd_path
         if not a.baseline_resources:result['usd']=readback_usd(artifact,motion=motion,physical=physical,appearance=appearance,collision_sources=collisions)
         result['abxy_upper_m']={n:motion.joint_by_name[n+'_press'].upper for n in 'abxy'}
-        sim=SimulationContext(SimulationCfg(dt=dt,device=a.device,gravity=tuple(P['gravity_m_s2']),log_dir=str(a.output/'lab_logs')))
+        sim_cfg=SimulationCfg(dt=dt,device=a.device,gravity=tuple(P['gravity_m_s2']),log_dir=str(a.output/'lab_logs'))
+        # Registered run configuration (owner 2026-11-30: create scenes with the production config).
+        sim_cfg.physx.enable_external_forces_every_iteration=a.scene_config=='production'
+        result['scene_config']=a.scene_config
+        sim=SimulationContext(sim_cfg)
         cfg=make_articulation_cfg(usd,motion=motion,physical=physical,root_pose=root_pose,
                                   activate_contact_sensors=a.test in ['T3','T4'])
         # Exercise class_type initialization directly, with no binder for preload initialization.
