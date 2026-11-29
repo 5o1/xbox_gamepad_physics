@@ -1,0 +1,81 @@
+{
+  "suite_id": "ruling20_sdf303_v2",
+  "registered": "2026-11-30",
+  "status": "Preregistered before any v2 execution.",
+  "owner_approval": "The owner approved replacing the T4 probe's explicit per-step PD force with an implicit solver drive (2026-11-30).",
+  "base_suite": {
+    "file": "ruling20_sdf303_v1.json",
+    "suite_id": "ruling20_sdf303_v1",
+    "sha256": "fa6b38f77316f1dce959ce3ed23856d6a5c87d77f93ef48348e718797fff30fa",
+    "inherited_unchanged": [
+      "cases: all 26 case ids, plans, start points, press directions, root poses, joint limits, timelines, baselines and source paths",
+      "settings: probe radius 0.004 m, mass 0.05 kg, stiffness 3000 N/m, damping 12 N*s/m, force limit 16 N, approach clearance, press speed, maximum stroke, hold and observe durations, thresholds",
+      "press_stop: signal goal, blocked window, blocked range and force fraction",
+      "fixture: gravity, sphere material (static 0.8, dynamic 0.6, restitution 0), sphere inertia 2*m*r^2/5, dt 0.004 s, contact and rest offsets, collision groups",
+      "criteria: digital, analog and D-pad thresholds, neutral epsilon, hold steps",
+      "scoring: tests/acceptance/scoring.py unchanged",
+      "trajectory: tests/acceptance/runner.py PressTrajectory unchanged (same moving targets per step)"
+    ]
+  },
+  "v1_status": "ruling20_sdf303_v1 stays frozen as history and remains the default; its runner path is unchanged and must reproduce bit-identically.",
+  "change": "Probe actuation only. Every other field is read from the v1 file above, whose SHA-256 the loader verifies.",
+  "probe_actuation": {
+    "schema": "implicit_joint_drive_v1",
+    "summary": "The probe sphere is held from a fixed world anchor by three driven prismatic joints. Each joint drive is a solver-integrated (implicit) spring-damper with the v1 gains. No force or torque is written to the probe during a case; the runner only sets drive position targets.",
+    "anchor": {
+      "position": "start_m - 0.015 m * unit(direction): the v1 probe start point",
+      "orientation": "drive frame below"
+    },
+    "drive_frame": {
+      "axis_3": "unit(case plan direction): the press direction",
+      "axis_1": "unit(h - (h . axis_3) axis_3), where h is the world unit axis with the smallest |h . axis_3| (lowest index on ties)",
+      "axis_2": "axis_3 x axis_1",
+      "purpose": "The 16 N per-axis limit then applies along the press direction, as v1's 16 N norm limit did; LT and RT press obliquely."
+    },
+    "joints": [
+      "prismatic along axis_1, driven",
+      "prismatic along axis_2, driven",
+      "prismatic along axis_3 (press), driven",
+      "undriven, unlimited rotation of the sphere, as v1's free sphere"
+    ],
+    "drive": {
+      "stiffness_n_per_m": 3000.0,
+      "damping_n_s_per_m": 12.0,
+      "force_limit_n": 16.0,
+      "force_limit_scope": "per driven axis; v1 clipped the norm of its 3D force",
+      "position_target_m": "(PressTrajectory target - anchor) . axis_i, set before every step",
+      "velocity_target_m_per_s": 0.0,
+      "velocity_target_basis": "v1's damping term was -damping * absolute probe velocity",
+      "source": "v1 settings stiffness_n_m, damping_ns_m and force_limit_n, unchanged"
+    },
+    "gravity": "Gravity on the probe is cancelled by the engine (gravity disabled or full gravity compensation). v1 cancelled m*g inside its commanded force; v2 does not count it against the drive limit.",
+    "rotation": "Free and undriven, as v1. MuJoCo uses one ball joint. PhysX articulations (SAPIEN, Isaac) use three unlimited revolute joints about axis_1, axis_2, axis_3 after the prismatic joints, because SAPIEN's articulation builder has no spherical joint; Isaac uses the same chain.",
+    "carrier_links": {
+      "applies_to": "PhysX articulations (SAPIEN, Isaac) only; MuJoCo puts all probe joints on the sphere body",
+      "count": 5,
+      "mass_kg": 1e-05,
+      "principal_inertia_kg_m2": 1e-12,
+      "collision": "none",
+      "gravity": "disabled",
+      "effect": "Adds at most 5e-05 kg (0.1 %) to the translational mass seen by a drive axis (3e-05 kg along the press axis) and 1e-12 kg*m^2 to the rotational inertia; the sphere link mass and inertia equal v1."
+    },
+    "solver_iterations": "The probe articulation uses the solver iteration counts the v1 probe rigid body had on that engine (SAPIEN: 10/1 as read back from v1 receipts; Isaac: the PhysX rigid-body schema defaults the v1 probe used). MuJoCo has no per-body iterations.",
+    "press_stop_force": "The force passed to the unchanged PressStop is the drive law evaluated by the shared runner from the probe state after each step: sum over axes of clip(stiffness*(target_i - x_i) - damping*v_i, -16, 16) * axis_i, with x_i and v_i the probe position relative to the anchor and velocity along axis_i. It is bookkeeping only and is not applied to the simulation.",
+    "explicit_probe_force": "None. In v2 the runner never calls apply_ball_force, and no backend writes a probe force, torque or actuation effort per step.",
+    "backends": {
+      "robotwin": "SAPIEN articulation with fixed root at the anchor: three prismatic joints with force-mode drives (stiffness 3000, damping 12, force limit 16), then three 'continuous' revolute joints, last link 'test_ball' with the v1 sphere collision, material, mass, inertia, collision groups and offsets; probe gravity disabled; articulation solver iterations 10/1.",
+      "mujoco": "Probe body at the anchor in the drive frame with three slide joints along axis_1..3 and one ball joint; gravcomp=1; mass and inertia as v1. Stiffness: one position actuator per slide joint, kp=3000, forcerange +-16 N (MuJoCo actuator position feedback). Damping: slide joint damping 12 N*s/m. Integrator: the reviewed model policy, 'discrete' (build_data/calibration/mujoco_m2.json); per MuJoCo 3.16.0 doc/computation/index.rst (Integrators), joint damping and stiffness and actuator gains enter the implicit D and K terms and 'discrete' is implicit in position. The damping is joint damping because that document lists joint damping, not a position actuator's kv velocity bias, among the implicit terms; joint damping is therefore not clipped by forcerange.",
+      "isaac": "PhysX articulation authored in USD with a fixed joint to the world at the anchor: three prismatic joints with force-type linear drives (stiffness 3000, damping 12, maxForce 16), three unlimited revolute joints without drives, sphere link spawned with the v1 sphere shape, mass, collision offsets and material and gravity disabled. Targets are written with the native set_dof_position_targets; contact sensors filter the sphere link."
+    }
+  },
+  "timestep_variants": "v2 is run at the frozen 0.004 s clock and, where the backend supports it, at 0.001 s with the existing time resampling (tests/acceptance/robotwin/timestep_protocol.py): all seconds-based quantities unchanged, step counts rescaled.",
+  "rationale": {
+    "finding": "With the v1 explicit PD (evaluated once per 4 ms step from the probe state of the previous step) the probe and a stick click held against its 0.4 mm stop form a sampled limit cycle while the probe stays in contact. A constant applied force at the same point does not chatter, and the amplitude follows the probe gains, the probe mass and the step size.",
+    "evidence": {
+      "isaac_hold_window": "build/experiments/isaac_r7/phase4/analysis/isaac_chatter.json: R7 L3 at 4 ms peak-to-peak 0.029 mm with a 5-step cycle, constant point force 0.000 mm, probe gains x2 0.390 mm, gains x0.5 0.0086 mm, probe mass x2 0.0057 mm, 2 ms physics 0.012 mm",
+      "sapien_traces": "build/experiments/isaac_r7/phase4/sapien/sapien_chatter.json: RoboTwin 4 ms L3/R3 peak-to-peak 0.047/0.041 mm alternating every step; 1 ms 0.005/0.007 mm",
+      "images": "build/experiments/isaac_r7/phase4/images/chatter_isaac_r7_L3.png, isaac_variants.png, engines_dt.png"
+    },
+    "evidence_status": "Git-ignored diagnostic run outputs of 2026-11-29 (not committed)."
+  }
+}
