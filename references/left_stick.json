@@ -69,7 +69,8 @@
     "joint_friction_nm": 0.0,
     "joint_friction_status": "unknown_explicit_zero_for_first_identification_run",
     "drive_force_limit_nm": 0.024,
-    "velocity_limit_rad_s": 10.0
+    "velocity_limit_rad_s": null,
+    "velocity_limit_missing_reason": "No evidence for a joint speed limit. The earlier numerical caps (face, small and shoulder buttons 1 m/s, stick clicks 0.2 m/s, triggers, D-pad and stick tilts 10 rad/s) are not adopted (owner decision 2026-11-30: no velocity limit). Backends do not author a velocity limit; each engine's default applies."
   },
   "contact_material": {
     "static_friction": 0.5,

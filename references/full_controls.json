@@ -1617,5 +1617,21 @@
         ]
       }
     }
+  },
+  "joint_velocity_limit": {
+    "value": null,
+    "unit": "m/s for prismatic joints, rad/s for revolute joints",
+    "applies_to": "every full_controls joint",
+    "missing_reason": "No evidence for a joint speed limit. The earlier numerical caps (face, small and shoulder buttons 1 m/s, stick clicks 0.2 m/s, triggers, D-pad and stick tilts 10 rad/s) are not adopted (owner decision 2026-11-30: no velocity limit). Backends do not author a velocity limit; each engine's default applies.",
+    "superseded_numerical_caps": {
+      "face_buttons": 1.0,
+      "small_buttons": 1.0,
+      "shoulders": 1.0,
+      "stick_clicks": 0.2,
+      "triggers": 10.0,
+      "dpad": 10.0,
+      "stick_tilts": 10.0
+    },
+    "superseded_basis": "Legacy numerical policy in backends/common/physical.py (derive_joint_dynamics) and references/left_stick.json; no source, measurement or derivation was recorded."
   }
 }

@@ -91,6 +91,19 @@ class PhysicalTests(unittest.TestCase):
         self.assertIsNone(law.armature.value)
         self.assertIsNone(description.contact_materials[0].torsional_resistance_length.value)
 
+    def test_no_joint_velocity_limit_is_adopted(self):
+        full_joints = joints()
+        for axis in ("x", "y"):
+            full_joints[f"right_stick_{axis}"] = dict(full_joints[f"left_stick_{axis}"], id=f"right_stick_{axis}")
+        records = {**derive_joint_dynamics("full_controls", full_joints, FULL, LEFT),
+                   **derive_joint_dynamics("left_stick", {k: v for k, v in joints().items() if k != "a_press"}, LEFT)}
+        self.assertEqual({record["velocity"] for record in records.values()}, {None})
+        self.assertIsNone(FULL["joint_velocity_limit"]["value"])
+        self.assertIsNone(LEFT["passive_dynamics"]["velocity_limit_rad_s"])
+        self.assertTrue(FULL["joint_velocity_limit"]["missing_reason"])
+        from xbox_gamepad_physics.robotwin.physical import URDF_UNSET_VELOCITY_LIMIT, urdf_velocity
+        self.assertEqual(urdf_velocity(None), URDF_UNSET_VELOCITY_LIMIT)
+
     def test_left_slice_preserves_explicit_damping_and_masses(self):
         records = derive_joint_dynamics("left_stick", {name: item for name, item in joints().items() if name != "a_press"}, LEFT)
         self.assertEqual(records["left_stick_x"]["drive_damping"], .00035)

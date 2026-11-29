@@ -43,7 +43,7 @@ def make_articulation_cfg(usd_path, *, motion, physical, prim_path='/World/Gamep
             joint_names_expr=[j.name for j in motion.joints],
             stiffness=values('stiffness'), damping=values('drive_damping'),
             viscous_friction=values('passive_damping'),
-            effort_limit_sim=values('effort_limit'), velocity_limit_sim=values('velocity_limit'))})
+            effort_limit_sim=values('effort_limit'))})
 
 
 class IsaacGamepadHandle(SignalHandleMixin):

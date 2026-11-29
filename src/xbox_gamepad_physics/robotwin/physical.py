@@ -16,6 +16,22 @@ NATIVE_D6_COMPATIBLE_VERSIONS = ("3.0.3+concon.physx5.6.1.a2", "3.0.3+concon.phy
                                  "3.0.3+concon.physx5.6.1.a4", NATIVE_D6_SAPIEN_VERSION)
 
 
+# URDF requires <limit velocity> on revolute and prismatic joints, but no joint speed limit is
+# adopted (references/full_controls.json#joint_velocity_limit). The SAPIEN URDF loader never reads
+# the attribute (joints keep the PhysX default), so this non-physical value only keeps the file
+# valid for URDF parsers; it is not a measured or engine-applied limit.
+URDF_UNSET_VELOCITY_LIMIT = 1e6
+URDF_VELOCITY_COMMENT = (
+    "<limit velocity> is a non-physical placeholder (1e6, m/s or rad/s): URDF requires the attribute "
+    "but no joint speed limit is adopted (references/full_controls.json#joint_velocity_limit). "
+    "The SAPIEN URDF loader does not read it; joints keep the PhysX default.")
+
+
+def urdf_velocity(value) -> float:
+    """URDF attribute value for a common velocity limit (null means not adopted)."""
+    return URDF_UNSET_VELOCITY_LIMIT if value is None else float(value)
+
+
 def require_native_cone_engine(policy, installed):
     if policy.get("mechanism") == "native_d6_cone" and installed not in NATIVE_D6_COMPATIBLE_VERSIONS:
         raise ValueError(f"native_d6_cone requires sapien=={NATIVE_D6_SAPIEN_VERSION} (validated a2, a3 and a4 also supported) with the swing-motion fix; installed {installed}. a1/stock set_limit_cone is incompatible.")

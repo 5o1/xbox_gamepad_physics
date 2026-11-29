@@ -69,9 +69,11 @@ def readback_usd(artifact, *, motion, physical, appearance, collision_sources):
             ('passive_damping',p.GetAttribute('physxJointAxis:'+('angular' if angular else 'linear')+':viscousFrictionCoefficient').Get()*scale,law.passive_damping.value),
             ('effort',drive.GetMaxForceAttr().Get(),law.effort_limit.value),
             ('target',drive.GetTargetPositionAttr().Get()/scale,passive_target(j.name,law)),
-            ('target_velocity',drive.GetTargetVelocityAttr().Get(),0.),
-            ('velocity_limit',PhysxSchema.PhysxJointAPI(p).GetMaxJointVelocityAttr().Get()/scale,law.velocity_limit.value)):
+            ('target_velocity',drive.GetTargetVelocityAttr().Get(),0.)):
             compare(j.name+'.'+field,actual,expected)
+        # No velocity limit is adopted: maxJointVelocity must stay unauthored (engine default).
+        assert law.velocity_limit.value is None and law.velocity_limit.missing_reason,(j.name,law.velocity_limit)
+        assert not p.HasAPI(PhysxSchema.PhysxJointAPI) or not PhysxSchema.PhysxJointAPI(p).GetMaxJointVelocityAttr().HasAuthoredValue(),j.name
     colliders=[p for p in stage.Traverse() if p.HasAPI(UsdPhysics.CollisionAPI)]
     bindings=bind_collision_to_links(collision_sources,motion)
     expected=sum(len(i.source.convex_hulls if artifact.collision_mode=='coacd' else i.source.triangle_shells) for i in bindings)
@@ -111,7 +113,7 @@ def readback_articulation(articulation, *, motion, physical):
     def array(t):return t.detach().cpu().numpy()
     for field,getter in (
         ('stiffness',view.get_dof_stiffnesses),('drive_damping',view.get_dof_dampings),
-        ('effort_limit',view.get_dof_max_forces),('velocity_limit',view.get_dof_max_velocities)):
+        ('effort_limit',view.get_dof_max_forces)):
         check(field,array(getter())[0],[getattr(physical.return_laws[n],field).value for n in names])
     check('limits',array(view.get_dof_limits())[0],[[motion.joint_by_name[n].lower,motion.joint_by_name[n].upper] for n in names])
     friction=array(view.get_dof_friction_properties())[0]
@@ -121,5 +123,6 @@ def readback_articulation(articulation, *, motion, physical):
     # PhysX tensors return centroidal inertia in the body's local frame.
     check('inertia',array(view.get_inertias())[0].reshape(-1,3,3),[by_link[n].inertia_com_kg_m2.value for n in articulation.body_names],atol=1e-11)
     return {'status':'passed','rtol':5e-5,'checks':checks,
-        'effective_joint_friction':friction.tolist(),'effective_armature':array(view.get_dof_armatures())[0].tolist(),
+        'effective_joint_friction':friction.tolist(),
+        'effective_max_joint_velocity_engine_default':array(view.get_dof_max_velocities())[0].tolist(),'effective_armature':array(view.get_dof_armatures())[0].tolist(),
         'is_fixed_base':articulation.is_fixed_base,'joint_names':list(names),'body_names':list(articulation.body_names)}

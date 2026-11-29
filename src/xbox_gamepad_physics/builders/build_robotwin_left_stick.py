@@ -13,7 +13,7 @@ from .build_kinematics import build as build_kinematics
 
 from .paths import DATA_ROOT, ROOT
 from .usage import document_outputs
-from ..robotwin.physical import calibrated_contact, configure_robotwin_dynamics
+from ..robotwin.physical import URDF_VELOCITY_COMMENT, calibrated_contact, configure_robotwin_dynamics, urdf_velocity
 from ..backends.common.physical import derive_joint_dynamics, left_stick_links
 SOURCE = DATA_ROOT / "references" / "left_stick.json"
 VISUAL_MANIFEST = (
@@ -171,6 +171,7 @@ def build(output: Path, *, kinematics: Path | None = None,
     (output / "visual").mkdir(exist_ok=True)
 
     robot = ET.Element("robot", name="xbox_one_s_left_stick")
+    robot.append(ET.Comment(" " + URDF_VELOCITY_COMMENT + " "))
     body = ET.SubElement(robot, "link", name="controller_body")
     _inertial(
         body,
@@ -230,7 +231,7 @@ def build(output: Path, *, kinematics: Path | None = None,
     def joint_values(name):
         record = joint_dynamics[name]
         return dict(limit=float(k["half_sweep_rad"]), effort=record["effort"],
-                    velocity=record["velocity"], damping=record["passive_damping"], friction=record["friction"])
+                    velocity=urdf_velocity(record["velocity"]), damping=record["passive_damping"], friction=record["friction"])
     _joint(
         robot,
         "left_stick_x",
