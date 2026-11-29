@@ -235,8 +235,9 @@ def test_public_cones_use_native_tendons_and_report_strict_limit_unsupported(com
                 law[field].update(value=0.,unit='rad')
             for field,value,unit in (('stiffness',.03,'N*m/rad'),('drive_damping',.001,'N*m*s/rad'),
                 ('passive_damping',.00001,'N*m*s/rad'),('effort_limit',.024,'N*m'),
-                ('velocity_limit',1.,'rad/s'),('effective_mass_or_inertia',1e-6,'kg*m^2')):
+                ('effective_mass_or_inertia',1e-6,'kg*m^2')):
                 law[field].update(value=value,unit=unit)
+            law['velocity_limit']['unit']='rad/s'
             law['dry_friction_effort']['unit']='N*m'
             law['armature']['unit']='kg*m^2'
         physical['return_laws'][name]=law

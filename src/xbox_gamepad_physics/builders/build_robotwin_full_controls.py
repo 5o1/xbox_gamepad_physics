@@ -12,7 +12,7 @@ import numpy as np
 import trimesh
 
 from .build_kinematics import build as build_kinematics
-from ..robotwin.physical import calibrated_contact, configure_robotwin_dynamics
+from ..robotwin.physical import URDF_VELOCITY_COMMENT, calibrated_contact, configure_robotwin_dynamics, urdf_velocity
 from ..backends.common.physical import derive_joint_dynamics, derive_component_mass, mass_mesh, link_transforms, frame_mass_properties, body_mass_properties
 from .usage import document_outputs
 
@@ -118,7 +118,7 @@ def _joint_element(robot: ET.Element, record: dict, parent: str, child: str, ori
         lower=_fmt(record["limits"][0]),
         upper=_fmt(record["limits"][1]),
         effort=_fmt(record["effort"]),
-        velocity=_fmt(record["velocity"]),
+        velocity=_fmt(urdf_velocity(record["velocity"])),
     )
     ET.SubElement(
         joint,
@@ -186,6 +186,7 @@ def build(output: Path, *, kinematics: Path | None = None,
     (output / "visual").mkdir(exist_ok=True)
 
     robot = ET.Element("robot", name="xbox_one_s_full_controls")
+    robot.append(ET.Comment(" " + URDF_VELOCITY_COMMENT + " "))
     link_elements = {"controller_body": ET.SubElement(robot, "link", name="controller_body")}
     collision_records = {"controller_body": {"coacd": [], "sdf": [], "hull_count": 0}}
 

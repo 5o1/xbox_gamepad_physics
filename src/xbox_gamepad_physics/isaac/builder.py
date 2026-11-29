@@ -117,9 +117,10 @@ def build_usd(output_path, *, motion, physical, appearance, collision_sources,
         raise ValueError('appearance must be bound to the common motion links')
     for name, law in physical.return_laws.items():
         for field in ('initial_position', 'neutral_target', 'stiffness', 'drive_damping',
-                      'passive_damping', 'effort_limit', 'velocity_limit'):
+                      'passive_damping', 'effort_limit'):
             _known(getattr(law, field), f'{name}.{field}')
-        for field in ('dry_friction_effort', 'armature'):
+        # No velocity limit is adopted: maxJointVelocity stays unauthored (engine default).
+        for field in ('dry_friction_effort', 'armature', 'velocity_limit'):
             if getattr(law, field).value is not None:
                 raise ValueError(f'{name}.{field}: no adopted Isaac mapping')
     validate_initial_positions(motion, physical)
@@ -180,7 +181,6 @@ def build_usd(output_path, *, motion, physical, appearance, collision_sources,
         drive.CreateMaxForceAttr(law.effort_limit.value)
         drive.CreateTargetPositionAttr(passive_target(j.name, law)*scale)
         drive.CreateTargetVelocityAttr(0.)
-        PhysxSchema.PhysxJointAPI.Apply(usd.GetPrim()).CreateMaxJointVelocityAttr(law.velocity_limit.value*scale)
         # Sim 5.1 ships this codeless schema in PhysxSchemaAddition. The native
         # experimental Articulation API uses the same linear/angular instances.
         axis_name = 'angular' if angular else 'linear'

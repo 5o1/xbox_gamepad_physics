@@ -218,7 +218,7 @@ def build(output: Path, *, resource_root: Path, kinematics: Path | None = None):
             "dry_friction_effort": law.dry_friction_effort.value,
             "frictionloss": law.dry_friction_effort.value,
             "armature": law.armature.value,
-            "unmapped": {"velocity_limit": "No equivalent scalar joint velocity constraint; common value is retained.",
+            "unmapped": {"velocity_limit": "No equivalent scalar joint velocity constraint; the common value is null (no limit adopted).",
                          "dry_friction_effort": law.dry_friction_effort.missing_reason,
                          "armature": law.armature.missing_reason},
             "missing_native_terms": "Null frictionloss/armature are omitted and native zero means disabled, not measured zero.",

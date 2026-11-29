@@ -79,6 +79,10 @@ class ReturnForce:
     missing_reason: str = "Dry friction and load-dependent solver terms are not modeled."
 
 
+def _optional_float(value) -> float | None:
+    return None if value is None else float(value)
+
+
 def critical_damping(stiffness: float, effective_mass: float, ratio: float) -> float:
     return 2.0 * ratio * math.sqrt(stiffness * effective_mass)
 
@@ -91,7 +95,7 @@ def derive_joint_dynamics(profile: str, joints: Mapping[str, dict], source: dict
         dynamics = source["passive_dynamics"]
         result = {name: {**record,
             "effort": float(dynamics["drive_force_limit_nm"]),
-            "velocity": float(dynamics["velocity_limit_rad_s"]),
+            "velocity": _optional_float(dynamics["velocity_limit_rad_s"]),
             "stiffness": dynamics["linear_equivalent_stiffness_nm_per_rad"],
             "drive_damping": dynamics["damping_nms_per_rad"],
             "passive_damping": float(dynamics["damping_nms_per_rad"]),
@@ -115,6 +119,7 @@ def derive_joint_dynamics(profile: str, joints: Mapping[str, dict], source: dict
     preload_fraction = float(
         source["passive_preload_policy"]["preload_fraction"]
     )
+    velocity = _optional_float(source["joint_velocity_limit"]["value"])
 
     joints = {name: dict(record) for name, record in joints.items()}
     dynamics = {}
@@ -122,32 +127,31 @@ def derive_joint_dynamics(profile: str, joints: Mapping[str, dict], source: dict
         travel = float(joint["limits"][1] - joint["limits"][0])
         if name in face:
             force = float(source["control_groups"]["face_buttons"]["reference_force_n"])
-            stiffness, effort, velocity, effective = force / travel, 2 * force, 1.0, 0.001
+            stiffness, effort, effective = force / travel, 2 * force, 0.001
         elif name in small:
             force = float(source["control_groups"]["small_buttons"]["reference_force_n"])
-            stiffness, effort, velocity, effective = force / travel, 2 * force, 1.0, 0.0005
+            stiffness, effort, effective = force / travel, 2 * force, 0.0005
         elif name in shoulders:
             force = float(source["control_groups"]["shoulders"]["reference_force_n"])
-            stiffness, effort, velocity, effective = force / travel, 2 * force, 1.0, 0.003
+            stiffness, effort, effective = force / travel, 2 * force, 0.003
         elif name in triggers:
             torque = float(source["control_groups"]["triggers"]["endpoint_torque_nm"])
-            stiffness, effort, velocity, effective = torque / travel, 0.024, 10.0, 1e-6
+            stiffness, effort, effective = torque / travel, 0.024, 1e-6
         elif name in stick_tilts:
             record = left_stick["passive_dynamics"]
             stiffness = float(record["linear_equivalent_stiffness_nm_per_rad"])
             effort = float(record["drive_force_limit_nm"])
-            velocity = float(record["velocity_limit_rad_s"])
             effective = 0.8e-6
         elif name in stick_clicks:
             group = source["control_groups"]["sticks"]
             stiffness = float(group["click_stiffness_n_per_m"])
             effort = float(group["click_force_limit_n"])
-            velocity, effective = 0.2, 0.004
+            effective = 0.004
         elif name in dpad:
             group = source["control_groups"]["dpad"]
             stiffness = float(group["stiffness_nm_per_rad"])
             effort = float(group["force_limit_nm"])
-            velocity, effective = 10.0, 1e-6
+            effective = 1e-6
         else:
             raise ValueError(f"joint {name!r} has no dynamics policy")
         ratio = (float(source["control_groups"]["sticks"]["click_damping_ratio"])
@@ -339,6 +343,8 @@ def derive_physical(motion, geometry: MassGeometry, calibration: ResolvedCalibra
             evidence(record["com_m"], "m", "com"), evidence(tensor.tolist(), "kg*m^2", "inertia"), name,
             evidence(moments, "kg*m^2", "principal_inertia"), evidence(orientation, "1", "principal_orientation")))
     dynamics = _apply_joint_calibration({key: dict(value) for key, value in geometry.dynamics.items()}, calibration)
+    velocity_reason = (geometry.left_stick_source["passive_dynamics"]["velocity_limit_missing_reason"]
+                       if geometry.profile == "left_stick" else geometry.source["joint_velocity_limit"]["missing_reason"])
     laws = {}
     for name, record in dynamics.items():
         unit = record.get("unit", "rad")
@@ -358,6 +364,8 @@ def derive_physical(motion, geometry: MassGeometry, calibration: ResolvedCalibra
                     item.category, item.uncertainty, item.uncertainty_reason) for item in preload.evidence), preload.missing_reason)
             if override is not None:
                 return override
+            if field == "velocity_limit" and value is None:
+                return _unknown(field_unit, velocity_reason)
             if value is None:
                 return _unknown(field_unit, "No explicit applicable value is available.")
             reference = source_name
@@ -380,7 +388,7 @@ def derive_physical(motion, geometry: MassGeometry, calibration: ResolvedCalibra
                     reference = "builders/build_robotwin_full_controls.py@7c79b29"
                     locator = "build: joint dynamics policy; _critical_damping"
                     category = "legacy_numerical_assumption"
-                    derivation = "D_drive=2*.7*sqrt(k*effective); D_passive=.05*D_drive; effort, velocity and effective values preserve the explicit old policy."
+                    derivation = "D_drive=2*.7*sqrt(k*effective); D_passive=.05*D_drive; effort and effective values preserve the explicit old policy."
             if field in {"initial_position", "rest_position", "effective_mass_or_inertia", "damping_ratio"}:
                 reference = f"builders/build_robotwin_{geometry.profile}.py@7c79b29"
                 locator = "build: joint initialization and numerical damping assumptions"
