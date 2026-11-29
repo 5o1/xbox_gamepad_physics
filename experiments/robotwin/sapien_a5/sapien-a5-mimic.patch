@@ -1,0 +1,369 @@
+diff --git a/include/sapien/physx/articulation.h b/include/sapien/physx/articulation.h
+index 5cfdf036340b4b224e575c36986ec755bad7ddaf..fc9eac803d6b53753214e32821012ed8e953d3a0 100644
+--- a/include/sapien/physx/articulation.h
++++ b/include/sapien/physx/articulation.h
+@@ -19,6 +19,7 @@
+ #include <Eigen/Eigen>
+ #include <PxPhysicsAPI.h>
+ #include <memory>
++#include <string>
+ #include <vector>
+ 
+ namespace sapien {
+@@ -96,6 +97,28 @@ public:
+                          float offset, float stiffness, float damping, float low, float high,
+                          float limitStiffness);
+ 
++  struct MimicJointInfo {
++    int handle;
++    std::string jointA;
++    std::string axisA;
++    std::string jointB;
++    std::string axisB;
++    float gearRatio;
++    float offset;
++    float naturalFrequency;
++    float dampingRatio;
++  };
++
++  // Native PhysX mimic joint enforcing qA + gearRatio * qB + offset = 0; a hard constraint
++  // when naturalFrequency or dampingRatio is <= 0. Axis: "auto", "twist", "swing1",
++  // "swing2", "x", "y" or "z". Like fixed tendons, the articulation is taken out of its
++  // PhysX scene for the call.
++  int createMimicJoint(std::shared_ptr<PhysxArticulationJoint> jointA, std::string const &axisA,
++                       std::shared_ptr<PhysxArticulationJoint> jointB, std::string const &axisB,
++                       float gearRatio, float offset, float naturalFrequency, float dampingRatio);
++  void removeMimicJoint(int handle);
++  std::vector<MimicJointInfo> getMimicJoints() const;
++
+   int getGpuIndex() const;
+   int getGpuDataIndex() const;
+ 
+@@ -115,6 +138,9 @@ private:
+ 
+   Scene *mScene{};
+   uint32_t mLinksAddedToScene{};
++
++  std::vector<std::pair<int, ::physx::PxArticulationMimicJoint *>> mMimicJoints;
++  int mNextMimicJointHandle{1};
+   std::string mName;
+ };
+ 
+diff --git a/python/py_package/pysapien/physx.pyi b/python/py_package/pysapien/physx.pyi
+index 2654439a430ec9c06934a901f5d3afa58090e872..9b865e5bc35c63725adec96f582a5f81655e74f7 100644
+--- a/python/py_package/pysapien/physx.pyi
++++ b/python/py_package/pysapien/physx.pyi
+@@ -27,6 +27,10 @@ class PhysxArticulation:
+         ...
+     def create_fixed_tendon(self, link_chain: list[PhysxArticulationLinkComponent], coefficients: list[float], recip_coefficients: list[float], rest_length: float = 0, offset: float = 0, stiffness: float = 0, damping: float = 0, low: float = -3.4028234663852886e+38, high: float = 3.4028234663852886e+38, limit_stiffness: float = 0) -> None:
+         ...
++    def create_mimic_joint(self, joint_a: PhysxArticulationJoint, axis_a: str, joint_b: PhysxArticulationJoint, axis_b: str, gear_ratio: float, offset: float, natural_frequency: float = 0.0, damping_ratio: float = 0.0) -> int:
++        """
++        Create a native PhysX mimic joint enforcing q_a + gear_ratio * q_b + offset = 0.
++        """
+     def find_joint_by_name(self, name: str) -> PhysxArticulationJoint:
+         ...
+     def find_link_by_name(self, name: str) -> PhysxArticulationLinkComponent:
+@@ -43,6 +47,10 @@ class PhysxArticulation:
+         ...
+     def get_links(self) -> list[PhysxArticulationLinkComponent]:
+         ...
++    def get_mimic_joints(self) -> list[dict]:
++        """
++        Mimic joints created by create_mimic_joint, with parameters read back from PhysX.
++        """
+     def get_name(self) -> str:
+         ...
+     def get_pose(self) -> sapien.pysapien.Pose:
+@@ -75,6 +83,10 @@ class PhysxArticulation:
+         ...
+     def get_solver_velocity_iterations(self) -> int:
+         ...
++    def remove_mimic_joint(self, handle: int) -> None:
++        """
++        Release a mimic joint created by create_mimic_joint.
++        """
+     def set_name(self, name: str) -> None:
+         ...
+     def set_pose(self, pose: sapien.pysapien.Pose) -> None:
+@@ -118,6 +130,9 @@ class PhysxArticulation:
+     def links(self) -> list[PhysxArticulationLinkComponent]:
+         ...
+     @property
++    def mimic_joints(self) -> list[dict]:
++        ...
++    @property
+     def qacc(self) -> typing.Annotated[numpy.typing.NDArray[numpy.float32], "[m, 1]"]:
+         ...
+     @qacc.setter
+diff --git a/python/py_package/wrapper/articulation_builder.py b/python/py_package/wrapper/articulation_builder.py
+index 98fe9db38e99c239a36e6e49361fe767c280d71a..513ffa831ca709963545938f38799373c2a1575e 100644
+--- a/python/py_package/wrapper/articulation_builder.py
++++ b/python/py_package/wrapper/articulation_builder.py
+@@ -82,6 +82,10 @@ class ArticulationBuilder:
+         self.initial_pose = sapien.Pose()
+         self.link_builders: List[LinkBuilder] = []
+         self.mimic_joint_records: List[MimicJointRecord] = []
++        # False (default): <mimic> records become fixed tendons as before. True: native
++        # PhysX mimic joints (A = mimicking joint, B = mimicked joint, gear = -multiplier,
++        # offset = -offset), so that q_joint = multiplier * q_mimic + offset.
++        self.native_mimic_joints = False
+ 
+     def set_initial_pose(self, pose):
+         self.initial_pose = pose
+@@ -153,7 +157,17 @@ class ArticulationBuilder:
+             .articulation
+         )
+ 
+-        if build_mimic_joints:
++        if build_mimic_joints and self.native_mimic_joints:
++            for mimic in self.mimic_joint_records:
++                articulation.create_mimic_joint(
++                    articulation.find_joint_by_name(mimic.joint),
++                    "auto",
++                    articulation.find_joint_by_name(mimic.mimic),
++                    "auto",
++                    -mimic.multiplier,
++                    -mimic.offset,
++                )
++        elif build_mimic_joints:
+             for mimic in self.mimic_joint_records:
+                 joint = articulation.find_joint_by_name(mimic.joint)
+                 mimic_joint = articulation.find_joint_by_name(mimic.mimic)
+diff --git a/python/py_package/wrapper/urdf_loader.py b/python/py_package/wrapper/urdf_loader.py
+index 2f335f6facf5e5d53b262281a539ef98fad3b66e..c8d472ded9d1c8b1ebc65b9244bed520cc5f342c 100644
+--- a/python/py_package/wrapper/urdf_loader.py
++++ b/python/py_package/wrapper/urdf_loader.py
+@@ -67,6 +67,8 @@ class URDFLoader:
+ 
+         self.collision_is_visual = False
+         self.revolute_unwrapped = False
++        # Build URDF <mimic> as native PhysX mimic joints instead of fixed tendons.
++        self.native_mimic_joints = False
+         self.scale = 1.0
+ 
+         self._material = None
+@@ -468,6 +470,7 @@ class URDFLoader:
+ 
+     def _parse_articulation(self, root, fix_base):
+         builder = self.scene.create_articulation_builder()
++        builder.native_mimic_joints = self.native_mimic_joints
+         stack = [root]
+ 
+         link2builder = dict()
+diff --git a/python/pybind/physx.cpp b/python/pybind/physx.cpp
+index 9fca492bf983ec80e2bb71cc835a068c99198b1a..aedd64470b85ec9b51ef231403b6be4df68a1714 100644
+--- a/python/pybind/physx.cpp
++++ b/python/pybind/physx.cpp
+@@ -1156,6 +1156,54 @@ to disable all friction. Fixed/root joints have no active axes.)doc")
+            py::arg("low") = -PX_MAX_F32, py::arg("high") = PX_MAX_F32,
+            py::arg("limit_stiffness") = 0)
+ 
++      .def("create_mimic_joint", &PhysxArticulation::createMimicJoint, py::arg("joint_a"),
++           py::arg("axis_a"), py::arg("joint_b"), py::arg("axis_b"), py::arg("gear_ratio"),
++           py::arg("offset"), py::arg("natural_frequency") = 0.f, py::arg("damping_ratio") = 0.f,
++           "Create a native PhysX mimic joint enforcing q_a + gear_ratio * q_b + offset = 0. "
++           "It is a hard constraint when natural_frequency or damping_ratio is <= 0. Axes: "
++           "\"auto\" (prismatic -> x, revolute -> twist), \"twist\", \"swing1\", \"swing2\", "
++           "\"x\", \"y\" or \"z\". Returns a handle. The articulation is taken out of its "
++           "PhysX scene for the call, as for fixed tendons.")
++      .def("remove_mimic_joint", &PhysxArticulation::removeMimicJoint, py::arg("handle"),
++           "Release a mimic joint created by create_mimic_joint.")
++      .def(
++          "get_mimic_joints",
++          [](PhysxArticulation &a) {
++            py::list out;
++            for (auto const &m : a.getMimicJoints()) {
++              py::dict d;
++              d["handle"] = m.handle;
++              d["joint_a"] = m.jointA;
++              d["axis_a"] = m.axisA;
++              d["joint_b"] = m.jointB;
++              d["axis_b"] = m.axisB;
++              d["gear_ratio"] = m.gearRatio;
++              d["offset"] = m.offset;
++              d["natural_frequency"] = m.naturalFrequency;
++              d["damping_ratio"] = m.dampingRatio;
++              out.append(d);
++            }
++            return out;
++          },
++          "Mimic joints created by create_mimic_joint, with parameters read back from PhysX.")
++      .def_property_readonly("mimic_joints", [](PhysxArticulation &a) {
++        py::list out;
++        for (auto const &m : a.getMimicJoints()) {
++          py::dict d;
++          d["handle"] = m.handle;
++          d["joint_a"] = m.jointA;
++          d["axis_a"] = m.axisA;
++          d["joint_b"] = m.jointB;
++          d["axis_b"] = m.axisB;
++          d["gear_ratio"] = m.gearRatio;
++          d["offset"] = m.offset;
++          d["natural_frequency"] = m.naturalFrequency;
++          d["damping_ratio"] = m.dampingRatio;
++          out.append(d);
++        }
++        return out;
++      })
++
+       .def(
+           "find_link_by_name",
+           [](PhysxArticulation &a, std::string const &name) {
+diff --git a/src/physx/articulation.cpp b/src/physx/articulation.cpp
+index d5f51c7ac852bfe0fd472a281ddcd7a31d99eea2..b1a3c675b355f2953b6d4b42421e09930bf0ce32 100644
+--- a/src/physx/articulation.cpp
++++ b/src/physx/articulation.cpp
+@@ -503,6 +503,152 @@ void PhysxArticulation::createFixedTendon(
+   }
+ }
+ 
++// PhysxArticulationJoint::getPxJoint() is private; the joint's PhysX object is the inbound
++// joint of its child link (as create_fixed_tendon uses it). Null for the root.
++static PxArticulationJointReducedCoordinate *pxJointOf(PhysxArticulationJoint const &joint) {
++  auto link = joint.getChildLink();
++  return link ? link->getPxActor()->getInboundJoint() : nullptr;
++}
++
++static PxArticulationAxis::Enum mimicAxis(PhysxArticulationJoint const &joint,
++                                          std::string const &axis) {
++  if (axis == "auto") {
++    switch (joint.getType()) {
++    case PxArticulationJointType::ePRISMATIC:
++      return PxArticulationAxis::eX;
++    case PxArticulationJointType::eREVOLUTE:
++    case PxArticulationJointType::eREVOLUTE_UNWRAPPED:
++      return PxArticulationAxis::eTWIST;
++    default:
++      throw std::runtime_error(
++          "failed to create mimic joint: axis \"auto\" requires a prismatic or revolute joint");
++    }
++  }
++  if (axis == "twist") {
++    return PxArticulationAxis::eTWIST;
++  }
++  if (axis == "swing1") {
++    return PxArticulationAxis::eSWING1;
++  }
++  if (axis == "swing2") {
++    return PxArticulationAxis::eSWING2;
++  }
++  if (axis == "x") {
++    return PxArticulationAxis::eX;
++  }
++  if (axis == "y") {
++    return PxArticulationAxis::eY;
++  }
++  if (axis == "z") {
++    return PxArticulationAxis::eZ;
++  }
++  throw std::runtime_error("failed to create mimic joint: unknown axis \"" + axis + "\"");
++}
++
++static std::string mimicAxisName(PxArticulationAxis::Enum axis) {
++  switch (axis) {
++  case PxArticulationAxis::eTWIST:
++    return "twist";
++  case PxArticulationAxis::eSWING1:
++    return "swing1";
++  case PxArticulationAxis::eSWING2:
++    return "swing2";
++  case PxArticulationAxis::eX:
++    return "x";
++  case PxArticulationAxis::eY:
++    return "y";
++  case PxArticulationAxis::eZ:
++    return "z";
++  default:
++    return "unknown";
++  }
++}
++
++int PhysxArticulation::createMimicJoint(std::shared_ptr<PhysxArticulationJoint> jointA,
++                                        std::string const &axisA,
++                                        std::shared_ptr<PhysxArticulationJoint> jointB,
++                                        std::string const &axisB, float gearRatio, float offset,
++                                        float naturalFrequency, float dampingRatio) {
++  if (!jointA || !jointB) {
++    throw std::runtime_error("failed to create mimic joint: both joints are required");
++  }
++  for (auto const &joint : {jointA, jointB}) {
++    if (!joint->getChildLink() || joint->getChildLink()->getArticulation().get() != this) {
++      throw std::runtime_error(
++          "failed to create mimic joint: the joint does not belong to this articulation");
++    }
++    if (!pxJointOf(*joint)) {
++      throw std::runtime_error("failed to create mimic joint: the root link has no joint");
++    }
++  }
++  auto a = mimicAxis(*jointA, axisA);
++  auto b = mimicAxis(*jointB, axisB);
++  if (jointA == jointB && a == b) {
++    throw std::runtime_error("failed to create mimic joint: joint_a and joint_b are the same axis");
++  }
++  for (auto const &[joint, axis] : {std::pair{jointA, a}, std::pair{jointB, b}}) {
++    if (pxJointOf(*joint)->getMotion(axis) == PxArticulationMotion::eLOCKED) {
++      throw std::runtime_error("failed to create mimic joint: the axis of joint \"" +
++                               joint->getName() + "\" is locked");
++    }
++  }
++
++  PxScene *scene = mPxArticulation->getScene();
++  if (scene) {
++    scene->removeArticulation(*mPxArticulation);
++  }
++  auto mimic = mPxArticulation->createMimicJoint(*pxJointOf(*jointA), a, *pxJointOf(*jointB), b,
++                                                 gearRatio, offset, naturalFrequency,
++                                                 dampingRatio);
++  if (scene) {
++    scene->addArticulation(*mPxArticulation);
++  }
++  if (!mimic) {
++    throw std::runtime_error("failed to create mimic joint: PhysX rejected the joint pair");
++  }
++  int handle = mNextMimicJointHandle++;
++  mMimicJoints.push_back({handle, mimic});
++  return handle;
++}
++
++void PhysxArticulation::removeMimicJoint(int handle) {
++  for (auto it = mMimicJoints.begin(); it != mMimicJoints.end(); ++it) {
++    if (it->first == handle) {
++      PxScene *scene = mPxArticulation->getScene();
++      if (scene) {
++        scene->removeArticulation(*mPxArticulation);
++      }
++      it->second->release();
++      if (scene) {
++        scene->addArticulation(*mPxArticulation);
++      }
++      mMimicJoints.erase(it);
++      return;
++    }
++  }
++  throw std::runtime_error("unknown mimic joint handle");
++}
++
++std::vector<PhysxArticulation::MimicJointInfo> PhysxArticulation::getMimicJoints() const {
++  auto joints = getJoints();
++  auto nameOf = [&](PxArticulationJointReducedCoordinate const &pxJoint) {
++    for (auto const &joint : joints) {
++      if (pxJointOf(*joint) == &pxJoint) {
++        return joint->getName();
++      }
++    }
++    return std::string();
++  };
++  std::vector<MimicJointInfo> result;
++  for (auto const &[handle, mimic] : mMimicJoints) {
++    result.push_back({handle, nameOf(mimic->getJointA()), mimicAxisName(mimic->getAxisA()),
++                      nameOf(mimic->getJointB()), mimicAxisName(mimic->getAxisB()),
++                      mimic->getGearRatio(), mimic->getOffset(), mimic->getNaturalFrequency(),
++                      mimic->getDampingRatio()});
++  }
++  return result;
++}
++
+ PhysxArticulation::~PhysxArticulation() {
+   if (mCache) {
+     mCache->release();

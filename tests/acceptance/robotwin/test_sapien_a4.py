@@ -219,6 +219,139 @@ class SapienA5HookTest(unittest.TestCase):
         self.assertEqual(system.step_count, 3)
 
 
+MIMIC_URDF = """<?xml version="1.0"?>
+<robot name="finger">
+  <link name="base"><inertial><mass value="0.1"/><inertia ixx="1e-4" iyy="1e-4" izz="1e-4" ixy="0" ixz="0" iyz="0"/></inertial></link>
+  <link name="proximal"><inertial><origin xyz="0 0.025 0"/><mass value="0.02"/><inertia ixx="5e-6" iyy="1e-6" izz="5e-6" ixy="0" ixz="0" iyz="0"/></inertial></link>
+  <link name="distal"><inertial><origin xyz="0 0.02 0"/><mass value="0.01"/><inertia ixx="2e-6" iyy="5e-7" izz="2e-6" ixy="0" ixz="0" iyz="0"/></inertial></link>
+  <joint name="leader" type="revolute"><parent link="base"/><child link="proximal"/><axis xyz="1 0 0"/>
+    <limit lower="-3" upper="3" effort="10" velocity="100"/></joint>
+  <joint name="follower" type="revolute"><parent link="proximal"/><child link="distal"/><origin xyz="0 0.05 0"/><axis xyz="1 0 0"/>
+    <limit lower="-3" upper="3" effort="10" velocity="100"/><mimic joint="leader" multiplier="0.6" offset="0.05"/></joint>
+</robot>
+"""
+
+
+@unittest.skipUnless(INSTALLED == A5_VERSION, "requires the SAPIEN a5 wheel")
+class SapienA5MimicTest(unittest.TestCase):
+    """a5 rev3: native PhysX mimic joints (owner 2026-11-30). PhysX enforces
+    q_a + gear_ratio * q_b + offset = 0; URDF mimic maps to a = follower, b = leader,
+    gear_ratio = -multiplier, offset = -URDF offset."""
+
+    M, O = 0.6, 0.05
+
+    def setUp(self):
+        import sapien
+        if not hasattr(sapien.physx.PhysxArticulation, "create_mimic_joint"):
+            self.skipTest("this a5 build has no mimic-joint binding (before rev3)")
+        self.sapien = sapien
+        self.addCleanup(sapien.physx.set_scene_config)
+        sapien.physx.set_scene_config(gravity=[0, 0, 0])
+        import tempfile
+        self.urdf = Path(tempfile.mkdtemp()) / "finger.urdf"
+        self.urdf.write_text(MIMIC_URDF)
+
+    def _load(self, native=False):
+        sapien = self.sapien
+        scene = sapien.Scene([sapien.physx.PhysxCpuSystem()])
+        scene.set_timestep(0.001)
+        loader = scene.create_urdf_loader()
+        loader.fix_root_link = True
+        loader.native_mimic_joints = native
+        art = loader.load(str(self.urdf))
+        for joint in art.get_active_joints():
+            joint.set_drive_properties(0.0, 0.0)
+            joint.set_friction(0.0)
+        return scene, art
+
+    def test_round_trip_and_rejections(self):
+        scene, art = self._load()
+        self.assertEqual(art.get_mimic_joints(), [])  # the default URDF path makes tendons only
+        leader, follower = art.find_joint_by_name("leader"), art.find_joint_by_name("follower")
+        handle = art.create_mimic_joint(follower, "auto", leader, "auto", -self.M, -self.O)
+        (info,) = art.get_mimic_joints()
+        self.assertEqual((info["handle"], info["joint_a"], info["axis_a"], info["joint_b"], info["axis_b"]),
+                         (handle, "follower", "twist", "leader", "twist"))
+        self.assertAlmostEqual(info["gear_ratio"], -self.M, places=6)
+        self.assertAlmostEqual(info["offset"], -self.O, places=6)
+        self.assertEqual((info["natural_frequency"], info["damping_ratio"]), (0.0, 0.0))
+        self.assertEqual(art.mimic_joints, art.get_mimic_joints())
+        soft = art.create_mimic_joint(follower, "twist", leader, "twist", 2.0, 0.0, 10.0, 1.0)
+        self.assertEqual([(m["handle"], m["natural_frequency"], m["damping_ratio"]) for m in art.mimic_joints][1],
+                         (soft, 10.0, 1.0))
+        art.remove_mimic_joint(handle)
+        self.assertEqual([m["handle"] for m in art.mimic_joints], [soft])
+        art.remove_mimic_joint(soft)
+        self.assertEqual(art.mimic_joints, [])
+        with self.assertRaises(RuntimeError):
+            art.remove_mimic_joint(handle)
+        with self.assertRaises(RuntimeError):  # the x axis of a revolute joint is locked
+            art.create_mimic_joint(follower, "x", leader, "auto", -self.M, 0.0)
+        with self.assertRaises(RuntimeError):
+            art.create_mimic_joint(follower, "sideways", leader, "auto", -self.M, 0.0)
+        _, other = self._load()
+        with self.assertRaises(RuntimeError):
+            art.create_mimic_joint(other.find_joint_by_name("follower"), "auto", leader, "auto", -self.M, 0.0)
+        scene.step()  # still a valid articulation in its scene
+
+    def test_urdf_switch_builds_native_mimic(self):
+        scene, art = self._load(native=True)
+        (info,) = art.get_mimic_joints()
+        self.assertEqual((info["joint_a"], info["joint_b"]), ("follower", "leader"))
+        self.assertAlmostEqual(info["gear_ratio"], -self.M, places=6)
+        self.assertAlmostEqual(info["offset"], -self.O, places=6)
+
+    def test_hard_mimic_holds_the_ratio_under_load(self):
+        import numpy as np
+        scene, art = self._load(native=True)
+        art.set_qpos(np.array([0.0, self.O], dtype=np.float32))
+        art.set_qf(np.array([0.004, -0.003], dtype=np.float32))  # N m on leader and follower
+        errors = []
+        for _ in range(800):
+            scene.step()
+            q = art.get_qpos()
+            errors.append(abs(float(q[1]) - (self.M * float(q[0]) + self.O)))
+        self.assertGreater(abs(float(art.get_qpos()[0])), 0.1)  # it actually moved
+        self.assertLess(max(errors), 1e-4)
+
+    def test_constraint_impulse_is_work_conjugate(self):
+        """From rest, a generalized force on the leader alone; the constraint's generalized
+        impulse g = M qdd - f must point along the gradient (-m, 1) (leader, follower)."""
+        import numpy as np
+        dt, f = 0.001, 1e-4
+        q0 = np.array([0.0, self.O], dtype=np.float32)
+
+        def accel(art, scene, load):
+            art.set_qpos(q0)
+            art.set_qvel(np.zeros(2, dtype=np.float32))
+            art.set_qf(np.asarray(load, dtype=np.float32))
+            scene.step()
+            return np.asarray(art.get_qvel(), dtype=float) / dt
+
+        scene, free = self._load_free()
+        inverse_mass = np.stack([accel(free, scene, [f, 0.0]) / f, accel(free, scene, [0.0, f]) / f], axis=1)
+        mass = np.linalg.inv(inverse_mass)
+        scene, art = self._load(native=True)
+        g = mass @ accel(art, scene, [f, 0.0]) - np.array([f, 0.0])
+        gradient = np.array([-self.M, 1.0])
+        cosine = abs(g @ gradient) / (np.linalg.norm(g) * np.linalg.norm(gradient))
+        self.assertGreater(cosine, 1 - 1e-6, f"g = {g}")
+
+    def _load_free(self):
+        sapien = self.sapien
+        scene = sapien.Scene([sapien.physx.PhysxCpuSystem()])
+        scene.set_timestep(0.001)
+        loader = scene.create_urdf_loader()
+        loader.fix_root_link = True
+        builder = loader.load_file_as_articulation_builder(str(self.urdf))
+        builder.mimic_joint_records.clear()
+        art = builder.build(fix_root_link=True)
+        for joint in art.get_active_joints():
+            joint.set_drive_properties(0.0, 0.0)
+            joint.set_friction(0.0)
+        return scene, art
+
+
 @unittest.skipUnless(util.find_spec("sapien"), "SAPIEN is not installed")
 class RealSceneFlagWarningTest(unittest.TestCase):
     def setUp(self):
