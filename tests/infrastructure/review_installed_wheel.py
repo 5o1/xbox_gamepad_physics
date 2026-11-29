@@ -41,7 +41,7 @@ def review(wheel, backend, output):
             for folder in os.environ.get('PYTHONPATH', '').split(os.pathsep) if folder),
     }
     result['passed'] = (not source_shadowing and not mismatches
-                        and result['runtime_version'] == distribution.version == '0.4.3'
+                        and result['runtime_version'] == distribution.version == '0.5.0'
                         and not result['qa_pythonpath_has_package_src'])
     output.write_text(json.dumps(result, indent=2) + '\n')
     print(json.dumps(result), flush=True)

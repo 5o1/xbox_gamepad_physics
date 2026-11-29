@@ -183,9 +183,9 @@ def audit(wheel, previous_wheel):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--wheel", type=Path, default=ROOT / "build/release/v0.4.3/xbox_gamepad_physics-0.4.3-py3-none-any.whl")
+    parser.add_argument("--wheel", type=Path, default=ROOT / "build/release/v0.5.0/xbox_gamepad_physics-0.5.0-py3-none-any.whl")
     parser.add_argument("--previous-wheel", type=Path, default=ROOT / "build/release_v042/downloaded/xbox_gamepad_physics-0.4.2-py3-none-any.whl")
-    parser.add_argument("--output", type=Path, default=ROOT / "docs/reports/v0.4.3/packaging_audit.json")
+    parser.add_argument("--output", type=Path, default=ROOT / "docs/reports/v0.5.0/packaging_audit.json")
     args = parser.parse_args()
     report = audit(args.wheel, args.previous_wheel)
     args.output.parent.mkdir(parents=True, exist_ok=True)
