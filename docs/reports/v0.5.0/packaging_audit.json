@@ -1,0 +1,1543 @@
+{
+  "release": "0.5.0",
+  "wheel_sha256": "81943b79a981070bc760ede15dec7f8ea8180355ce421442dcfd46fc61e9378d",
+  "v042_wheel_sha256": "ae7923f45e11c8b82829833c8e8aeacd5794b5bca3e367efcff1a309c4010079",
+  "source_of_expected_payload": "pyproject.toml package discovery/data, setup.py actual mirrored arguments, current src package Python files",
+  "setup_py_mirror": {
+    "version": true,
+    "package_dir": true,
+    "packages": true,
+    "package_data": true,
+    "include_package_data": true,
+    "extras": true,
+    "entry_points": true
+  },
+  "packages": [
+    "xbox_gamepad_physics",
+    "xbox_gamepad_physics.backends",
+    "xbox_gamepad_physics.backends.common",
+    "xbox_gamepad_physics.builders",
+    "xbox_gamepad_physics.builders.coacd_containment",
+    "xbox_gamepad_physics.builders.collision_meshbase_auto",
+    "xbox_gamepad_physics.builders.recipes",
+    "xbox_gamepad_physics.builders.shell_correction",
+    "xbox_gamepad_physics.builders.shell_textures",
+    "xbox_gamepad_physics.builders.shell_textures.layout",
+    "xbox_gamepad_physics.examples",
+    "xbox_gamepad_physics.isaac",
+    "xbox_gamepad_physics.muble",
+    "xbox_gamepad_physics.mujoco",
+    "xbox_gamepad_physics.robotwin",
+    "xbox_gamepad_physics.teleop",
+    "xbox_gamepad_physics.teleop.stream",
+    "xbox_gamepad_physics.vdev",
+    "xbox_gamepad_physics.web"
+  ],
+  "expected_package_files": 210,
+  "actual_package_files": 210,
+  "missing_package_files": [],
+  "unexpected_package_files": [],
+  "package_payload": [
+    {
+      "file": "xbox_gamepad_physics/__init__.py",
+      "wheel_sha256": "15c3158b2b98011d95f37d658c5cb57ef9666f7456445af28b6e892cb5f86214",
+      "source_sha256": "15c3158b2b98011d95f37d658c5cb57ef9666f7456445af28b6e892cb5f86214",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/__main__.py",
+      "wheel_sha256": "eb7995b06a47340bf3f20b4f85d602a4d323477384a97bf493df7305f59b773f",
+      "source_sha256": "eb7995b06a47340bf3f20b4f85d602a4d323477384a97bf493df7305f59b773f",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/_resource_cache.py",
+      "wheel_sha256": "58927e8d7259ebb9f8a363a290287db3a9a0d21d05bb83474f12612d53d9b964",
+      "source_sha256": "58927e8d7259ebb9f8a363a290287db3a9a0d21d05bb83474f12612d53d9b964",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/_resource_lock.json",
+      "wheel_sha256": "f0c349d4ed74679c73a48afd5fae9b04f5d601444744fbae2997f2ff47634483",
+      "source_sha256": "f0c349d4ed74679c73a48afd5fae9b04f5d601444744fbae2997f2ff47634483",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/asset_versions.py",
+      "wheel_sha256": "f971465d2e5695a4b59d49dc8c398668ae6ee7f067eba90f8dd4060d1d690cd3",
+      "source_sha256": "f971465d2e5695a4b59d49dc8c398668ae6ee7f067eba90f8dd4060d1d690cd3",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/backends/__init__.py",
+      "wheel_sha256": "0bdb401242de97d16b779c22e654af2c10b6b5f8af1b6f6b2804fc35168a9cf2",
+      "source_sha256": "0bdb401242de97d16b779c22e654af2c10b6b5f8af1b6f6b2804fc35168a9cf2",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/backends/common/__init__.py",
+      "wheel_sha256": "b6de2b4b06264973a6fc879cd00a9255acb3bac84107a7236c1f62928675c090",
+      "source_sha256": "b6de2b4b06264973a6fc879cd00a9255acb3bac84107a7236c1f62928675c090",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/backends/common/appearance.py",
+      "wheel_sha256": "3fec0e480c730a6f561420d6229c7ee16612579b67ba1e5552f1f7ea8e996860",
+      "source_sha256": "3fec0e480c730a6f561420d6229c7ee16612579b67ba1e5552f1f7ea8e996860",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/backends/common/calibration.py",
+      "wheel_sha256": "a75a91d0ec2351c2829136583489e264096ede4c714e21647089eb2e4ad0dda2",
+      "source_sha256": "a75a91d0ec2351c2829136583489e264096ede4c714e21647089eb2e4ad0dda2",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/backends/common/collision.py",
+      "wheel_sha256": "f6f3ee53727d08ea52e81375c8f2acd312f650b9d46bce3a709f6245b4118c19",
+      "source_sha256": "f6f3ee53727d08ea52e81375c8f2acd312f650b9d46bce3a709f6245b4118c19",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/backends/common/constraints.py",
+      "wheel_sha256": "9cdbbe8e799061603e87fce7cba358ddd2143a34e0c1dd5dd7fb280af84ba1a1",
+      "source_sha256": "9cdbbe8e799061603e87fce7cba358ddd2143a34e0c1dd5dd7fb280af84ba1a1",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/backends/common/diagnostics.py",
+      "wheel_sha256": "2efcf74c8e2e59bbcc67a4bb38fbc494ffef2d90dd8478b9a033ba2e0c0790fa",
+      "source_sha256": "2efcf74c8e2e59bbcc67a4bb38fbc494ffef2d90dd8478b9a033ba2e0c0790fa",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/backends/common/handle.py",
+      "wheel_sha256": "2f1f119b74f39ce9255fdf92d785f322ace979e5a3b12c23b35c67bb20b9faa8",
+      "source_sha256": "2f1f119b74f39ce9255fdf92d785f322ace979e5a3b12c23b35c67bb20b9faa8",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/backends/common/model.py",
+      "wheel_sha256": "f8b6a55c31f18e444ba7cb05396585aa5e79198cbbada0b19628fb06a9c7e3a0",
+      "source_sha256": "f8b6a55c31f18e444ba7cb05396585aa5e79198cbbada0b19628fb06a9c7e3a0",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/backends/common/physical.py",
+      "wheel_sha256": "60028acf1615ca6a1ec0bcf4bc84ae85b8322025d37e723e918267fc8e5861bf",
+      "source_sha256": "60028acf1615ca6a1ec0bcf4bc84ae85b8322025d37e723e918267fc8e5861bf",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/backends/common/signals_torch.py",
+      "wheel_sha256": "6ea696218778abf1a7e47fc03145b0539fbac96d3359762f42b673dfefd1dbfe",
+      "source_sha256": "6ea696218778abf1a7e47fc03145b0539fbac96d3359762f42b673dfefd1dbfe",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/backends/common/transforms.py",
+      "wheel_sha256": "6d9fb119fd8931ec3dd36ec71ece471db57135dd9f982c6eb25e0340cbacd0c5",
+      "source_sha256": "6d9fb119fd8931ec3dd36ec71ece471db57135dd9f982c6eb25e0340cbacd0c5",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/backends/registry.py",
+      "wheel_sha256": "920fed6d1eee375fb0392f6f9f710f58f058c2c0624ae2585cc6d2083e6ce487",
+      "source_sha256": "920fed6d1eee375fb0392f6f9f710f58f058c2c0624ae2585cc6d2083e6ce487",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/build_data/assets/asset_index.json",
+      "wheel_sha256": "cd3a264c2e754eb908d86fe69bd3a3fb2ee3b51d9edfe91dc647f13beecb1c53",
+      "source_sha256": "cd3a264c2e754eb908d86fe69bd3a3fb2ee3b51d9edfe91dc647f13beecb1c53",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/build_data/calibration/mujoco_m2.json",
+      "wheel_sha256": "8b1798cff2cad8e9161083414beaedc4128d114dda8dbd48ae4c3ec82c4bec04",
+      "source_sha256": "8b1798cff2cad8e9161083414beaedc4128d114dda8dbd48ae4c3ec82c4bec04",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/build_data/references/1708_dimensions.json",
+      "wheel_sha256": "38826ed1fdc890278411a8e76b042a31b31a39cfd7942d3d4e8c98c6bcf72403",
+      "source_sha256": "38826ed1fdc890278411a8e76b042a31b31a39cfd7942d3d4e8c98c6bcf72403",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/build_data/references/1708_face_button_travel.json",
+      "wheel_sha256": "ad09c272ee5df3e4b11ce6e253c4dac41d43213d0896524979682120eecdaceb",
+      "source_sha256": "ad09c272ee5df3e4b11ce6e253c4dac41d43213d0896524979682120eecdaceb",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/build_data/references/catalog.json",
+      "wheel_sha256": "85a0ec720f766fb565ab617a24a08963a9471880d121b941164dbe6899b515d3",
+      "source_sha256": "85a0ec720f766fb565ab617a24a08963a9471880d121b941164dbe6899b515d3",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/build_data/references/full_controls.json",
+      "wheel_sha256": "02f755ac5d6dcf4319987eb10b9069d57e6b1302bdfbff56b26046f21285a291",
+      "source_sha256": "02f755ac5d6dcf4319987eb10b9069d57e6b1302bdfbff56b26046f21285a291",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/build_data/references/left_stick.json",
+      "wheel_sha256": "59cb8a90c8f3f211441205dadc5b5dd7c76842da683f5927eb81741d3b4e7319",
+      "source_sha256": "59cb8a90c8f3f211441205dadc5b5dd7c76842da683f5927eb81741d3b4e7319",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/build_data/references/robotwin_v042_policy.json",
+      "wheel_sha256": "6d593e382990ab879cc3eb9e59829a9b3976898f9fdac64b0d5c84795e3dc791",
+      "source_sha256": "6d593e382990ab879cc3eb9e59829a9b3976898f9fdac64b0d5c84795e3dc791",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/build_data/references/stick_envelope.json",
+      "wheel_sha256": "b62a6fcebe5f9e0a4fa53b275bdbb08f5e4a66306de9c190ba455163913d6790",
+      "source_sha256": "b62a6fcebe5f9e0a4fa53b275bdbb08f5e4a66306de9c190ba455163913d6790",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/build_data/references/xbox_one_s_artist_animation_summary.json",
+      "wheel_sha256": "73c619a7b76358603c2a2b831b2d94ea4837ac8224e90bc25cf8927d9f8bdd95",
+      "source_sha256": "73c619a7b76358603c2a2b831b2d94ea4837ac8224e90bc25cf8927d9f8bdd95",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/build_data/specs/xbox_v1.json",
+      "wheel_sha256": "29a6b453f81a3104438f87552dcacd804d137b3c6b902ffec2c2a419edbc9e4b",
+      "source_sha256": "29a6b453f81a3104438f87552dcacd804d137b3c6b902ffec2c2a419edbc9e4b",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/__init__.py",
+      "wheel_sha256": "65d79567b39c76e7dc913b734986a99e4b4f9bfbd82bab70c73b3e81c4c5236e",
+      "source_sha256": "65d79567b39c76e7dc913b734986a99e4b4f9bfbd82bab70c73b3e81c4c5236e",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/asset_spec.py",
+      "wheel_sha256": "90ed720e0ef31268fb4e4410731e840c41debf0e6d04be72e962791a4a0a3301",
+      "source_sha256": "90ed720e0ef31268fb4e4410731e840c41debf0e6d04be72e962791a4a0a3301",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/build_common_motion.py",
+      "wheel_sha256": "4b37ea6f1453a190779752475043099c79c867955daa463bc98cef1c807d8c67",
+      "source_sha256": "4b37ea6f1453a190779752475043099c79c867955daa463bc98cef1c807d8c67",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/build_kinematics.py",
+      "wheel_sha256": "89ee8e1ea04902e23d2bb1699431c7b9bea93448108bf291f001289ff52e9dac",
+      "source_sha256": "89ee8e1ea04902e23d2bb1699431c7b9bea93448108bf291f001289ff52e9dac",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/build_resources.py",
+      "wheel_sha256": "4e6dfeccd1526134222f0eaafeba292eebe3b13a66676fd779f10c941b434a35",
+      "source_sha256": "4e6dfeccd1526134222f0eaafeba292eebe3b13a66676fd779f10c941b434a35",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/build_robotwin_full_controls.py",
+      "wheel_sha256": "bf6d4554505c432619e4e69794723365014a0a1a0472b409c3fd88cd8aa35842",
+      "source_sha256": "bf6d4554505c432619e4e69794723365014a0a1a0472b409c3fd88cd8aa35842",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/build_robotwin_left_stick.py",
+      "wheel_sha256": "4b704f6364f4cccedbbd8b03b144ed8299ee1c8be30191557b45627ea5628fe5",
+      "source_sha256": "4b704f6364f4cccedbbd8b03b144ed8299ee1c8be30191557b45627ea5628fe5",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/coacd_containment/__init__.py",
+      "wheel_sha256": "9c599a44ecdb614e26b643742e698d10bf1e1a4accf1bcb4f02315ab0a390985",
+      "source_sha256": "9c599a44ecdb614e26b643742e698d10bf1e1a4accf1bcb4f02315ab0a390985",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/coacd_containment/core.py",
+      "wheel_sha256": "fe5794248eb8dd68f6a70eb4d0f2595e6d5dc39d44b09e6035a6255579444dc0",
+      "source_sha256": "fe5794248eb8dd68f6a70eb4d0f2595e6d5dc39d44b09e6035a6255579444dc0",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/coacd_containment/proximity.py",
+      "wheel_sha256": "dea2ef065c7a0d25b0da4e9da09dc7169f8952ec603388ef065fb12154c63891",
+      "source_sha256": "dea2ef065c7a0d25b0da4e9da09dc7169f8952ec603388ef065fb12154c63891",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/collision_meshbase_auto/__init__.py",
+      "wheel_sha256": "b87521de369d8633bf24e51f55d023773dc2ff1e811d57c97c03639e80b3b8f6",
+      "source_sha256": "b87521de369d8633bf24e51f55d023773dc2ff1e811d57c97c03639e80b3b8f6",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/collision_meshbase_auto/boundary.py",
+      "wheel_sha256": "d6dd40fea61d5e7298b6c169e180fd3fc44be98c3e2d91f29f97483c31e24a8f",
+      "source_sha256": "d6dd40fea61d5e7298b6c169e180fd3fc44be98c3e2d91f29f97483c31e24a8f",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/collision_meshbase_auto/geometry.py",
+      "wheel_sha256": "13ba97f22e05a2038f3659327eed58b9905505f57bb353256dd9e765b231a2c5",
+      "source_sha256": "13ba97f22e05a2038f3659327eed58b9905505f57bb353256dd9e765b231a2c5",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/collision_meshbase_auto/openings.py",
+      "wheel_sha256": "8f42f1c62c2d78cbc7440ce8224e4a5dd6a9afbbe525e0b52b0fac415917f4a9",
+      "source_sha256": "8f42f1c62c2d78cbc7440ce8224e4a5dd6a9afbbe525e0b52b0fac415917f4a9",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/collision_meshbase_auto/repair.py",
+      "wheel_sha256": "29856e9014bc9ac6ac3c63c75eeb71ea41886d867e3512ea4e70a0e9c5ac9630",
+      "source_sha256": "29856e9014bc9ac6ac3c63c75eeb71ea41886d867e3512ea4e70a0e9c5ac9630",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/collision_meshbase_auto/validity.py",
+      "wheel_sha256": "7779ba1a5c9d103feec1efd1d5da1dfaa0a1b4106e9139a631a8e074b03248e3",
+      "source_sha256": "7779ba1a5c9d103feec1efd1d5da1dfaa0a1b4106e9139a631a8e074b03248e3",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/common_collision.py",
+      "wheel_sha256": "0676ab2248ff31da5324967f5edc79356f902bb76b022a84f113e8c26f6c9d16",
+      "source_sha256": "0676ab2248ff31da5324967f5edc79356f902bb76b022a84f113e8c26f6c9d16",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/export_sim_visual_assets.py",
+      "wheel_sha256": "f66acf47e052078ba985f8d9d01c85044a554345a60e94eebff9314aa4864271",
+      "source_sha256": "f66acf47e052078ba985f8d9d01c85044a554345a60e94eebff9314aa4864271",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/fixture_stl.py",
+      "wheel_sha256": "8e4af2fbbc455447b77bb5c3bc907b2a682987aa11f95ac78ef317dfe2391617",
+      "source_sha256": "8e4af2fbbc455447b77bb5c3bc907b2a682987aa11f95ac78ef317dfe2391617",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/maintainer_coacd.py",
+      "wheel_sha256": "ba87b24e68f3215c298945732a90f0c7cbfa9d3526d38b223c6e174948f4b49e",
+      "source_sha256": "ba87b24e68f3215c298945732a90f0c7cbfa9d3526d38b223c6e174948f4b49e",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/paths.py",
+      "wheel_sha256": "41991e95e6b9c79f9af6dc8b8c89cb46027204bb659aa80228e1307ef7e6386a",
+      "source_sha256": "41991e95e6b9c79f9af6dc8b8c89cb46027204bb659aa80228e1307ef7e6386a",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/recipes/__init__.py",
+      "wheel_sha256": "741972bad2965019b36149c28072d1ff5fe7e3869582ddf43e86c6540990f7ba",
+      "source_sha256": "741972bad2965019b36149c28072d1ff5fe7e3869582ddf43e86c6540990f7ba",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/recipes/collision_coacd.py",
+      "wheel_sha256": "e123fe1541167a52bf815d9137de4fadfbc2a39c8b2acaee2bc268bb0b106607",
+      "source_sha256": "e123fe1541167a52bf815d9137de4fadfbc2a39c8b2acaee2bc268bb0b106607",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/recipes/collision_meshbase.py",
+      "wheel_sha256": "9a5147e4c1a361a00552063926c24a5c2291d1bdfed339bf334446a8d66a26d8",
+      "source_sha256": "9a5147e4c1a361a00552063926c24a5c2291d1bdfed339bf334446a8d66a26d8",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/recipes/common.py",
+      "wheel_sha256": "7990844a285cbb7430df62e6c2b21a1a8d0fa506f61c8c080529f67892b2cb2a",
+      "source_sha256": "7990844a285cbb7430df62e6c2b21a1a8d0fa506f61c8c080529f67892b2cb2a",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/recipes/shell_textures.py",
+      "wheel_sha256": "8ef2b14a7717f1006a586613fd1d99d3a40e7b9ed5ff7378c5a26abe1d26f423",
+      "source_sha256": "8ef2b14a7717f1006a586613fd1d99d3a40e7b9ed5ff7378c5a26abe1d26f423",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/recipes/static_visual.py",
+      "wheel_sha256": "11fad721961ee7f9ce5076a14dc2e4f89d13fe7cabb278525ad5255ce02554ba",
+      "source_sha256": "11fad721961ee7f9ce5076a14dc2e4f89d13fe7cabb278525ad5255ce02554ba",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/recipes/visual_meshbase.py",
+      "wheel_sha256": "2b35ea9c5cecde3ed0fc8a73012caaa5d0c86cdd9d0c7b782aa8a13410534898",
+      "source_sha256": "2b35ea9c5cecde3ed0fc8a73012caaa5d0c86cdd9d0c7b782aa8a13410534898",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/shell_correction/__init__.py",
+      "wheel_sha256": "d51eae3c663f26d167b59b51bd1123bd7d8bed37d4538c2d08f1441359d8547c",
+      "source_sha256": "d51eae3c663f26d167b59b51bd1123bd7d8bed37d4538c2d08f1441359d8547c",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/shell_correction/algorithms.py",
+      "wheel_sha256": "0f0e6479fe06500770e3c8aad73d7c1fd93720f76523cb2d9e114527663d460f",
+      "source_sha256": "0f0e6479fe06500770e3c8aad73d7c1fd93720f76523cb2d9e114527663d460f",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/shell_correction/blender_stage.py",
+      "wheel_sha256": "adc2bc03d389bb433183ca274464a005474103c6934b19e048f2df19ecf5c7e5",
+      "source_sha256": "adc2bc03d389bb433183ca274464a005474103c6934b19e048f2df19ecf5c7e5",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/shell_correction/build.py",
+      "wheel_sha256": "dfb96922a99662830f91c7739e961296c0109ad7129e24519b6c5ebaa5885c21",
+      "source_sha256": "dfb96922a99662830f91c7739e961296c0109ad7129e24519b6c5ebaa5885c21",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/shell_correction/glb.py",
+      "wheel_sha256": "df9bcc0fde5ebbaab3f7cf8d6e4e1b3914a6a564839288482515783cd62fae14",
+      "source_sha256": "df9bcc0fde5ebbaab3f7cf8d6e4e1b3914a6a564839288482515783cd62fae14",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/shell_correction/normals_numpy.py",
+      "wheel_sha256": "529183128090710aa284da9de892af546eb1c7a3eaa58239e35e4e45fc57d7f8",
+      "source_sha256": "529183128090710aa284da9de892af546eb1c7a3eaa58239e35e4e45fc57d7f8",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/shell_correction/stage.py",
+      "wheel_sha256": "e8b02f89bf9fb75f75baea000b49acc96a1b78d3dbcb12f981a8d05f5d34f044",
+      "source_sha256": "e8b02f89bf9fb75f75baea000b49acc96a1b78d3dbcb12f981a8d05f5d34f044",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/shell_correction/topology_cleanup.py",
+      "wheel_sha256": "4dd606ee022b94f76afd288711f95ea058689cd0e01c550c01e2f87fe48c94cc",
+      "source_sha256": "4dd606ee022b94f76afd288711f95ea058689cd0e01c550c01e2f87fe48c94cc",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/shell_correction/transplant.py",
+      "wheel_sha256": "e38826075f5f33826abcca9ad89c14f0dce9363c393536573f554368975bc0ec",
+      "source_sha256": "e38826075f5f33826abcca9ad89c14f0dce9363c393536573f554368975bc0ec",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/shell_correction/verification.py",
+      "wheel_sha256": "c12ae0d8251f2c68fe2c122a68cf09dc8f03516e7bfe7c9942783f3957973722",
+      "source_sha256": "c12ae0d8251f2c68fe2c122a68cf09dc8f03516e7bfe7c9942783f3957973722",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/shell_correction/verify_blender.py",
+      "wheel_sha256": "d68f88e4db885739e18a7a81ad95d4f348c9956325d1a238923fe6038ec0c5db",
+      "source_sha256": "d68f88e4db885739e18a7a81ad95d4f348c9956325d1a238923fe6038ec0c5db",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/shell_correction/versioning.py",
+      "wheel_sha256": "6651c3c82db33b7b0c6931b317b2702dbb64854be6c479df8d0215a7aa96180b",
+      "source_sha256": "6651c3c82db33b7b0c6931b317b2702dbb64854be6c479df8d0215a7aa96180b",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/shell_textures/__init__.py",
+      "wheel_sha256": "9dff8aceccd2ffb3ea506acce5e86653d45752badcb8a8e80763b47bd56efb83",
+      "source_sha256": "9dff8aceccd2ffb3ea506acce5e86653d45752badcb8a8e80763b47bd56efb83",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/shell_textures/bake.py",
+      "wheel_sha256": "3b6d8d649355aa5a781fb614c9d8a8e3d576446419bf695c8ee6e4b275063850",
+      "source_sha256": "3b6d8d649355aa5a781fb614c9d8a8e3d576446419bf695c8ee6e4b275063850",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/shell_textures/blender_stage.py",
+      "wheel_sha256": "fe057641af04a9a16208545109f3559dd9ff5a16545f912ebff01f7e45d11acf",
+      "source_sha256": "fe057641af04a9a16208545109f3559dd9ff5a16545f912ebff01f7e45d11acf",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/shell_textures/build.py",
+      "wheel_sha256": "3e25d4075a3db016106c0bf265b3aa2d60feb9165b85e7ebe01f8c9f465888b0",
+      "source_sha256": "3e25d4075a3db016106c0bf265b3aa2d60feb9165b85e7ebe01f8c9f465888b0",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/shell_textures/compose.py",
+      "wheel_sha256": "736fd2365b0acec7c7cf682d62abfc70206fa345e62218e094f846942f2578e4",
+      "source_sha256": "736fd2365b0acec7c7cf682d62abfc70206fa345e62218e094f846942f2578e4",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/shell_textures/coverage.py",
+      "wheel_sha256": "ee68ef7478d3169610aca8197c853258f97711eed29fdef20ea9fbe7bd047f40",
+      "source_sha256": "ee68ef7478d3169610aca8197c853258f97711eed29fdef20ea9fbe7bd047f40",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/shell_textures/glb.py",
+      "wheel_sha256": "0cdd2099af5f27fef121c3af6148d3f6f8fe0d62ab037719d4c2fc145c79b4fd",
+      "source_sha256": "0cdd2099af5f27fef121c3af6148d3f6f8fe0d62ab037719d4c2fc145c79b4fd",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/shell_textures/layout/__init__.py",
+      "wheel_sha256": "0bb20277c373e5563d09111847d3f462465477c07d9982449a20fe79b8dd6c6d",
+      "source_sha256": "0bb20277c373e5563d09111847d3f462465477c07d9982449a20fe79b8dd6c6d",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/shell_textures/layout/blender.py",
+      "wheel_sha256": "16970a903d0f882cd7f22ab15afbed4b3d8868b85b2bf4c5ec0ee30b575c1d8e",
+      "source_sha256": "16970a903d0f882cd7f22ab15afbed4b3d8868b85b2bf4c5ec0ee30b575c1d8e",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/shell_textures/layout/geometry.py",
+      "wheel_sha256": "1159736af1bd9c1383752530c205437880f4758939776240cd537265eb88fb6f",
+      "source_sha256": "1159736af1bd9c1383752530c205437880f4758939776240cd537265eb88fb6f",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/shell_textures/layout/packing.py",
+      "wheel_sha256": "2cb338559b3f0533be0c164ed612fa8b94a6963eae7838baa48f12d0cdbc520e",
+      "source_sha256": "2cb338559b3f0533be0c164ed612fa8b94a6963eae7838baa48f12d0cdbc520e",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/shell_textures/normal.py",
+      "wheel_sha256": "528225c75b8ec78d7946d0e42d64c6c0ec2b45faca344eac7dccff01cf4ee7a2",
+      "source_sha256": "528225c75b8ec78d7946d0e42d64c6c0ec2b45faca344eac7dccff01cf4ee7a2",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/shell_textures/normal_blender.py",
+      "wheel_sha256": "059718f826c7a6a72b2f61109926562653826e46a6aadefde33d43469992660e",
+      "source_sha256": "059718f826c7a6a72b2f61109926562653826e46a6aadefde33d43469992660e",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/stick_envelope.py",
+      "wheel_sha256": "f0a134b5731496ab26aad9692edbf5f8a5d90e08f87893a9406cb1953430d69b",
+      "source_sha256": "f0a134b5731496ab26aad9692edbf5f8a5d90e08f87893a9406cb1953430d69b",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/builders/usage.py",
+      "wheel_sha256": "c307fa2925abd80cd2522cd59b8837394990dd669b8dedf6959387c9c82b3744",
+      "source_sha256": "c307fa2925abd80cd2522cd59b8837394990dd669b8dedf6959387c9c82b3744",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/cli.py",
+      "wheel_sha256": "060bcf8658b2cadc363f966d5de736bc525e3ab444e43bc1c3e6bb0a37dc97be",
+      "source_sha256": "060bcf8658b2cadc363f966d5de736bc525e3ab444e43bc1c3e6bb0a37dc97be",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/controller.py",
+      "wheel_sha256": "03dc67fce5f218cef434287f376524a6768f7a2fb7b3f5a398ef720b104c1f74",
+      "source_sha256": "03dc67fce5f218cef434287f376524a6768f7a2fb7b3f5a398ef720b104c1f74",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/errors.py",
+      "wheel_sha256": "32eea9a29457f8398bf06c49c74ff296ff014757ce7b2a9ab2a6d4120e49e64e",
+      "source_sha256": "32eea9a29457f8398bf06c49c74ff296ff014757ce7b2a9ab2a6d4120e49e64e",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/examples/__init__.py",
+      "wheel_sha256": "0d5a7927c93a99a88b960708aa8f1a0f6dcb7005d81d35dbb22f57923247d69e",
+      "source_sha256": "0d5a7927c93a99a88b960708aa8f1a0f6dcb7005d81d35dbb22f57923247d69e",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/examples/export.py",
+      "wheel_sha256": "81332fc013962e5e4e7db01491d8b37beba3b163ba993a4d771a4c84006f770b",
+      "source_sha256": "81332fc013962e5e4e7db01491d8b37beba3b163ba993a4d771a4c84006f770b",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/examples/render_review.py",
+      "wheel_sha256": "200967a83332bb77870537332d3a74428c1e9003d2f759888eb742ab039c5e13",
+      "source_sha256": "200967a83332bb77870537332d3a74428c1e9003d2f759888eb742ab039c5e13",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/examples/runner.py",
+      "wheel_sha256": "b6d407658a9ba63356f6ec31111a3bf31acf3ad84d2a675a9d9e20f424124278",
+      "source_sha256": "b6d407658a9ba63356f6ec31111a3bf31acf3ad84d2a675a9d9e20f424124278",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/examples/scene.py",
+      "wheel_sha256": "66ae9720ce5c8c2fd7d7442689da2eedc6bbb0c913980121e6d6a50926460b20",
+      "source_sha256": "66ae9720ce5c8c2fd7d7442689da2eedc6bbb0c913980121e6d6a50926460b20",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/examples/smoke.py",
+      "wheel_sha256": "3fd932e6407abc503fc23a3c417323e6652dede35ebcd75b587e213b58ca687b",
+      "source_sha256": "3fd932e6407abc503fc23a3c417323e6652dede35ebcd75b587e213b58ca687b",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/examples/templates/render_review.yaml",
+      "wheel_sha256": "a9f949e030088ab526eaf322a4cd24a44a5b96744672e65e3e59fe7438caacbd",
+      "source_sha256": "a9f949e030088ab526eaf322a4cd24a44a5b96744672e65e3e59fe7438caacbd",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/examples/templates/run_robotwin.py",
+      "wheel_sha256": "79d2c473cedd7443e5afd81a73297b5b6887da51738b975158d6f6de480b06fa",
+      "source_sha256": "79d2c473cedd7443e5afd81a73297b5b6887da51738b975158d6f6de480b06fa",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/examples/templates/smoke_full_controls.yaml",
+      "wheel_sha256": "6c6a899d4186222e871527d4e9268aa28f3a38aea834bdc36d939d6a266b5527",
+      "source_sha256": "6c6a899d4186222e871527d4e9268aa28f3a38aea834bdc36d939d6a266b5527",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/gpu.py",
+      "wheel_sha256": "a7b05ac6d6375906f480df4a97bf9c86c1787404bb0552d5795ad0ae282b5c84",
+      "source_sha256": "a7b05ac6d6375906f480df4a97bf9c86c1787404bb0552d5795ad0ae282b5c84",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/integration.py",
+      "wheel_sha256": "5f2c874f4ab9d0ae0f22bd56d29cbebab7694161c0c2049204104f96897bb0a6",
+      "source_sha256": "5f2c874f4ab9d0ae0f22bd56d29cbebab7694161c0c2049204104f96897bb0a6",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/isaac/__init__.py",
+      "wheel_sha256": "bdc84a3c2fa6d4d347423c7f076984228bad3a4a95c7b1518ab98a3f8d69d22b",
+      "source_sha256": "bdc84a3c2fa6d4d347423c7f076984228bad3a4a95c7b1518ab98a3f8d69d22b",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/isaac/articulation.py",
+      "wheel_sha256": "1813dca8c074fd582cebc67bb987442d68542910cbfdeaffef50e3a5e44dd4ce",
+      "source_sha256": "1813dca8c074fd582cebc67bb987442d68542910cbfdeaffef50e3a5e44dd4ce",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/isaac/batch.py",
+      "wheel_sha256": "d52ca7c2b0d16ebfd2ceb0deb6014b6ea21261d8cfe5a898af6daa86b482b391",
+      "source_sha256": "d52ca7c2b0d16ebfd2ceb0deb6014b6ea21261d8cfe5a898af6daa86b482b391",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/isaac/builder.py",
+      "wheel_sha256": "d07b1143f0be7f6fa58c34df01d7d5f7c62608c4c6326857ee7c26bf78104c80",
+      "source_sha256": "d07b1143f0be7f6fa58c34df01d7d5f7c62608c4c6326857ee7c26bf78104c80",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/isaac/constraints.py",
+      "wheel_sha256": "38a51838c7ac569019095c6be7b7c7dc75f6dc49b573a4d70b04f05d3411e916",
+      "source_sha256": "38a51838c7ac569019095c6be7b7c7dc75f6dc49b573a4d70b04f05d3411e916",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/isaac/guide_clearance.py",
+      "wheel_sha256": "f50e1f34c5d30ca975ac5f9103d79add198e48a7ff094b1e89ce0e8c4b2e2b99",
+      "source_sha256": "f50e1f34c5d30ca975ac5f9103d79add198e48a7ff094b1e89ce0e8c4b2e2b99",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/isaac/native_asset.py",
+      "wheel_sha256": "140dc2a655a6e88d1b29bb633cb03b8c9b4c70aae8fed6152f24c9557d7a6a0a",
+      "source_sha256": "140dc2a655a6e88d1b29bb633cb03b8c9b4c70aae8fed6152f24c9557d7a6a0a",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/isaac/preload.py",
+      "wheel_sha256": "70a074e16b8b768372ba412c514bdc52e8f250ece7528fc68ea201e74dc4a7bf",
+      "source_sha256": "70a074e16b8b768372ba412c514bdc52e8f250ece7528fc68ea201e74dc4a7bf",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/isaac/shaft_limits.py",
+      "wheel_sha256": "02be6f6ef668203827d3963fcf71c1e891a454cb22e5b0ef0a47e1f9f5185eb3",
+      "source_sha256": "02be6f6ef668203827d3963fcf71c1e891a454cb22e5b0ef0a47e1f9f5185eb3",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/isaac/signals_torch.py",
+      "wheel_sha256": "c2d8c5d1f48ba9f0b391835f9eea5f2b24c2db443e65eef198a72c3fa2b62394",
+      "source_sha256": "c2d8c5d1f48ba9f0b391835f9eea5f2b24c2db443e65eef198a72c3fa2b62394",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/isaac/stepping.py",
+      "wheel_sha256": "97fe5313defe2bef6cdbf9868caf3342f136e297380ce367773e66439d33666f",
+      "source_sha256": "97fe5313defe2bef6cdbf9868caf3342f136e297380ce367773e66439d33666f",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/motion.py",
+      "wheel_sha256": "51754f10c0e52f3bd88e9b48af9de990e807662c25951c5e98e9c0cda40de734",
+      "source_sha256": "51754f10c0e52f3bd88e9b48af9de990e807662c25951c5e98e9c0cda40de734",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/muble/__init__.py",
+      "wheel_sha256": "c353dda1c3e441bace44c90edcadfde2bdec839655f4337bcc923a15dcaebe2a",
+      "source_sha256": "c353dda1c3e441bace44c90edcadfde2bdec839655f4337bcc923a15dcaebe2a",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/muble/blender_adapter.py",
+      "wheel_sha256": "864e476c10e84ce324d589137669e7e7ff93cec31c6d09dbde3c07133f5d0da0",
+      "source_sha256": "864e476c10e84ce324d589137669e7e7ff93cec31c6d09dbde3c07133f5d0da0",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/muble/pose_export.py",
+      "wheel_sha256": "b82be64dec6ef0a96e5538ceaca7630735c2d1f686b5a3ddd0f43affac5c8d63",
+      "source_sha256": "b82be64dec6ef0a96e5538ceaca7630735c2d1f686b5a3ddd0f43affac5c8d63",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/mujoco/__init__.py",
+      "wheel_sha256": "4dc646c4e4ec9fa243ea501004da9afdac2e9eb729dc64058bba440b945f2c78",
+      "source_sha256": "4dc646c4e4ec9fa243ea501004da9afdac2e9eb729dc64058bba440b945f2c78",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/mujoco/_backend.py",
+      "wheel_sha256": "5154fa628ce247b6c67f45223b927c68d369684080988ca0e4fb9b2f834b3300",
+      "source_sha256": "5154fa628ce247b6c67f45223b927c68d369684080988ca0e4fb9b2f834b3300",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/mujoco/_spec.py",
+      "wheel_sha256": "a4c40c833c412db0289dfa2af0edb0a6b08624a0d506ec7f7e79b3fb56ce0fa8",
+      "source_sha256": "a4c40c833c412db0289dfa2af0edb0a6b08624a0d506ec7f7e79b3fb56ce0fa8",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/mujoco/attach.py",
+      "wheel_sha256": "c550432a55a1fe8c3ebb564037849c1073cfeb031bd9d81797845a6d2a12173c",
+      "source_sha256": "c550432a55a1fe8c3ebb564037849c1073cfeb031bd9d81797845a6d2a12173c",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/mujoco/builder.py",
+      "wheel_sha256": "695733b2d31e673291b1b79971954a33380e97c6f34591d1e02d9389b2a4c216",
+      "source_sha256": "695733b2d31e673291b1b79971954a33380e97c6f34591d1e02d9389b2a4c216",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/mujoco/diagnostics.py",
+      "wheel_sha256": "627a19a0ecfb7559419fe4311086ef3dd3f1287b612759448bb8e58a2fbb38b4",
+      "source_sha256": "627a19a0ecfb7559419fe4311086ef3dd3f1287b612759448bb8e58a2fbb38b4",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/mujoco/handle.py",
+      "wheel_sha256": "89e773ffe806f1bfdb5d1cb08a20e008ab36718549d6951cd436b493f6a8d87b",
+      "source_sha256": "89e773ffe806f1bfdb5d1cb08a20e008ab36718549d6951cd436b493f6a8d87b",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/mujoco/limits.py",
+      "wheel_sha256": "aa179da396d194400bcbc8b8e428e0b86bfab2e0dadd8bafa71d7e5995dfc830",
+      "source_sha256": "aa179da396d194400bcbc8b8e428e0b86bfab2e0dadd8bafa71d7e5995dfc830",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/mujoco/loader.py",
+      "wheel_sha256": "9dbc47f93b121095abe3a29ea5ae72fcfa06b78cbe2ed80336f10e36f5ff7614",
+      "source_sha256": "9dbc47f93b121095abe3a29ea5ae72fcfa06b78cbe2ed80336f10e36f5ff7614",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/mujoco/numerics.py",
+      "wheel_sha256": "ed68f33fd0dbec2827f0d0e80ff1b7e991df7d89f7beccb8aae596427b8e050f",
+      "source_sha256": "ed68f33fd0dbec2827f0d0e80ff1b7e991df7d89f7beccb8aae596427b8e050f",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/profiles.py",
+      "wheel_sha256": "f774518b6623d969cbeff87b1d167fb6280c1d888e53cbb1105bfce39b3b5113",
+      "source_sha256": "f774518b6623d969cbeff87b1d167fb6280c1d888e53cbb1105bfce39b3b5113",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/resources.py",
+      "wheel_sha256": "8498f779e2bdfe97f1267ca0e59849623af0432bed08146d0dec8f918ee77b58",
+      "source_sha256": "8498f779e2bdfe97f1267ca0e59849623af0432bed08146d0dec8f918ee77b58",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/robotwin/__init__.py",
+      "wheel_sha256": "a9cf021794fd24ff5b851595e0af8994a15391fc577f5b79bc5cc362973c2852",
+      "source_sha256": "a9cf021794fd24ff5b851595e0af8994a15391fc577f5b79bc5cc362973c2852",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/robotwin/articulation.py",
+      "wheel_sha256": "3da3ec0600e06fb01e6ba54a0149ab95c137c677269d25184a453ed7d10a4210",
+      "source_sha256": "3da3ec0600e06fb01e6ba54a0149ab95c137c677269d25184a453ed7d10a4210",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/robotwin/diagnostics.py",
+      "wheel_sha256": "6df391bc971c6a3517fcd75c32efc556f819ce947528a8c97aee7f0017696e43",
+      "source_sha256": "6df391bc971c6a3517fcd75c32efc556f819ce947528a8c97aee7f0017696e43",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/robotwin/errors.py",
+      "wheel_sha256": "20c938b008946aacba14873694ac9bf26df17a61d4659cc551696e63176e3455",
+      "source_sha256": "20c938b008946aacba14873694ac9bf26df17a61d4659cc551696e63176e3455",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/robotwin/install.py",
+      "wheel_sha256": "3aa98fada2d64a9bf1b5770cd4e07ca7f39d1bba7cd7b1e89ff333a4949d8eaf",
+      "source_sha256": "3aa98fada2d64a9bf1b5770cd4e07ca7f39d1bba7cd7b1e89ff333a4949d8eaf",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/robotwin/loader.py",
+      "wheel_sha256": "e5d0e459232eea17be1f0901fb1689f7e16a4441488e0a8bd15a4028f3470100",
+      "source_sha256": "e5d0e459232eea17be1f0901fb1689f7e16a4441488e0a8bd15a4028f3470100",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/robotwin/mappings.py",
+      "wheel_sha256": "52e86d14bfb009592a1c2a4ad2437b9a9d2c23617de7745274d92032eef5153c",
+      "source_sha256": "52e86d14bfb009592a1c2a4ad2437b9a9d2c23617de7745274d92032eef5153c",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/robotwin/physical.py",
+      "wheel_sha256": "a219d0f30db508ac550c6e4bc2e16430826beb522bfa06c5600971df3e77a46f",
+      "source_sha256": "a219d0f30db508ac550c6e4bc2e16430826beb522bfa06c5600971df3e77a46f",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/robotwin/scene.py",
+      "wheel_sha256": "eff80436aea7ff534cde558088efb7b634d956ba0c79a7a9f939addd1230f916",
+      "source_sha256": "eff80436aea7ff534cde558088efb7b634d956ba0c79a7a9f939addd1230f916",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/robotwin/scene_flags.py",
+      "wheel_sha256": "04acd71d427d0ceaa95c65c89b752435219f1cec0644e0c63fc7be478b23b007",
+      "source_sha256": "04acd71d427d0ceaa95c65c89b752435219f1cec0644e0c63fc7be478b23b007",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/robotwin/snap.py",
+      "wheel_sha256": "1f83293d7e119d5ef38bcea049fde3a9c840165fd5812495b6bcc5bd369839b3",
+      "source_sha256": "1f83293d7e119d5ef38bcea049fde3a9c840165fd5812495b6bcc5bd369839b3",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/robotwin/visual.py",
+      "wheel_sha256": "249cbc0a0f370a7280f5f2edf319a74b60be293d5fe367ce6e7ac62a1a31b430",
+      "source_sha256": "249cbc0a0f370a7280f5f2edf319a74b60be293d5fe367ce6e7ac62a1a31b430",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/state.py",
+      "wheel_sha256": "3c88c1eb38c402248338c98705476b048b00e3d0b51eb40e982ab3aebe33102f",
+      "source_sha256": "3c88c1eb38c402248338c98705476b048b00e3d0b51eb40e982ab3aebe33102f",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/__init__.py",
+      "wheel_sha256": "98c3ac92521b048910b209492c0af8dce4f8ae5d216487d451b6eb4da61c88c0",
+      "source_sha256": "98c3ac92521b048910b209492c0af8dce4f8ae5d216487d451b6eb4da61c88c0",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/contacts.py",
+      "wheel_sha256": "4b8443d99b7ceb448441bf4a5181bc78a30b4e1ff7e87fb3d6c6a5e594028d1c",
+      "source_sha256": "4b8443d99b7ceb448441bf4a5181bc78a30b4e1ff7e87fb3d6c6a5e594028d1c",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/cursor.py",
+      "wheel_sha256": "a3b9456ef3aaff131ff3cd76270daeb80c247c1b9a53a2cef2c528c1d4511f6d",
+      "source_sha256": "a3b9456ef3aaff131ff3cd76270daeb80c247c1b9a53a2cef2c528c1d4511f6d",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/finger_diagnose.py",
+      "wheel_sha256": "f2c135eaaea0133418f357e84079a365bf5c7d733385ca0325a1bd35c8f04aa3",
+      "source_sha256": "f2c135eaaea0133418f357e84079a365bf5c7d733385ca0325a1bd35c8f04aa3",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/finger_passive_analysis.py",
+      "wheel_sha256": "bb466f708e6b13092b52c71ae5ccbd43629ae2feee708413dae563e65a1c7858",
+      "source_sha256": "bb466f708e6b13092b52c71ae5ccbd43629ae2feee708413dae563e65a1c7858",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/finger_safety_analysis.py",
+      "wheel_sha256": "a7bd4125e4981155a0bdb2445052583837d0cc40bd3c97b16357ca922046223e",
+      "source_sha256": "a7bd4125e4981155a0bdb2445052583837d0cc40bd3c97b16357ca922046223e",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/gamepad.py",
+      "wheel_sha256": "9dfa5e3dbe94fde73aa1f7853e4e25b39b910ac5176a58e9a4cf0ccb4713be8f",
+      "source_sha256": "9dfa5e3dbe94fde73aa1f7853e4e25b39b910ac5176a58e9a4cf0ccb4713be8f",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/gripper.py",
+      "wheel_sha256": "50efbddfcaf8d22edfb3381cfa46f124d01ceff6883ae2af3f6fe67fe0462f23",
+      "source_sha256": "50efbddfcaf8d22edfb3381cfa46f124d01ceff6883ae2af3f6fe67fe0462f23",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/inputs.py",
+      "wheel_sha256": "db40391fefdee84f7927561e598ca0bdbcdd7765c2e3b07b3f23d288a02e4df6",
+      "source_sha256": "db40391fefdee84f7927561e598ca0bdbcdd7765c2e3b07b3f23d288a02e4df6",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/launch.py",
+      "wheel_sha256": "eaa60f71e057288b78430ee2bc8b54c2e6908d357196c2b21c32d166f95f552a",
+      "source_sha256": "eaa60f71e057288b78430ee2bc8b54c2e6908d357196c2b21c32d166f95f552a",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/record.py",
+      "wheel_sha256": "993d7c188fdb442beaf943c5dad3fd64c9d6d047e555a87d7b582da0270d10a5",
+      "source_sha256": "993d7c188fdb442beaf943c5dad3fd64c9d6d047e555a87d7b582da0270d10a5",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/remote.py",
+      "wheel_sha256": "e2bac562f676d6bc7852671a20f6c5cb3a12b5a967ac5df9d851177824d24277",
+      "source_sha256": "e2bac562f676d6bc7852671a20f6c5cb3a12b5a967ac5df9d851177824d24277",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/remote_session.py",
+      "wheel_sha256": "c0b6060d8e3914c57482821397d1ff0acf74fdb4ec058b773e04581f965f278b",
+      "source_sha256": "c0b6060d8e3914c57482821397d1ff0acf74fdb4ec058b773e04581f965f278b",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/render.py",
+      "wheel_sha256": "814fec9fd4161aa63089fc1267aac2203c69dabbb3eff72825f292ce44f7a22d",
+      "source_sha256": "814fec9fd4161aa63089fc1267aac2203c69dabbb3eff72825f292ce44f7a22d",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/replay.py",
+      "wheel_sha256": "cfefd21d10b08ffd0c2f3189f181382ae7187f698565315617b2d2effb94b11c",
+      "source_sha256": "cfefd21d10b08ffd0c2f3189f181382ae7187f698565315617b2d2effb94b11c",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/runtime.py",
+      "wheel_sha256": "f82f4f3d88fb7010a2522dc1b37f00f6fa9041de1a7d3b195dc5c0291d9a1e36",
+      "source_sha256": "f82f4f3d88fb7010a2522dc1b37f00f6fa9041de1a7d3b195dc5c0291d9a1e36",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/server.py",
+      "wheel_sha256": "e7dc471fd9ab7ebc50f8cb0097446c13c147dde47d6894f7e6783eb9339a2e6e",
+      "source_sha256": "e7dc471fd9ab7ebc50f8cb0097446c13c147dde47d6894f7e6783eb9339a2e6e",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/session.py",
+      "wheel_sha256": "b0f654caf1f9d3a162803038aa32a224f0918930016780c4a2c9252971553dfe",
+      "source_sha256": "b0f654caf1f9d3a162803038aa32a224f0918930016780c4a2c9252971553dfe",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/site.py",
+      "wheel_sha256": "a9f726ab2f0ae450ae77e7ea8f12f6ccfbba6a11e2e93f3e5b02b0ae3f8e6b20",
+      "source_sha256": "a9f726ab2f0ae450ae77e7ea8f12f6ccfbba6a11e2e93f3e5b02b0ae3f8e6b20",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/stream/__init__.py",
+      "wheel_sha256": "5d02be91b6983511e84e6abecdab93f07ef77f1d56b709e157413dedd73c5e03",
+      "source_sha256": "5d02be91b6983511e84e6abecdab93f07ef77f1d56b709e157413dedd73c5e03",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/stream/commands.py",
+      "wheel_sha256": "e4d4932ffbb3ed6d8315d8747f3f7ed9004cea9a04fe3c973834a6d8f560f81e",
+      "source_sha256": "e4d4932ffbb3ed6d8315d8747f3f7ed9004cea9a04fe3c973834a6d8f560f81e",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/stream/gateway.py",
+      "wheel_sha256": "cacc52df8a9528b7ca59ced0240d11158ebf796a4e457407b6131439bed10b4f",
+      "source_sha256": "cacc52df8a9528b7ca59ced0240d11158ebf796a4e457407b6131439bed10b4f",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/stream/h264.py",
+      "wheel_sha256": "3c6bbc259d5a12e9c8922618cdf6e50895bfedc5aa63560f0cd0914c6d8a5747",
+      "source_sha256": "3c6bbc259d5a12e9c8922618cdf6e50895bfedc5aa63560f0cd0914c6d8a5747",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/stream/ipc.py",
+      "wheel_sha256": "b0f2a7fc031e54b951c9cee1cfe9bc8ea3043c41f89858c39e10d1d3452aa02c",
+      "source_sha256": "b0f2a7fc031e54b951c9cee1cfe9bc8ea3043c41f89858c39e10d1d3452aa02c",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/stream/summarize.py",
+      "wheel_sha256": "ccbae3a102620c6086f7d98950bc788dfbeca4ccc6bf8b4847b1ba5147762fe1",
+      "source_sha256": "ccbae3a102620c6086f7d98950bc788dfbeca4ccc6bf8b4847b1ba5147762fe1",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/templates/teleop_gripper.yaml",
+      "wheel_sha256": "8870eb39cda0d0285336b6bb7cf51fa653152a68c51654ea7a47fbf65738855c",
+      "source_sha256": "8870eb39cda0d0285336b6bb7cf51fa653152a68c51654ea7a47fbf65738855c",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/templates/teleop_remote.example.env",
+      "wheel_sha256": "d23d55b47bf3ea8aca47d9c78489cabb9172f7d6222dae9dac348fb28f69c0f3",
+      "source_sha256": "d23d55b47bf3ea8aca47d9c78489cabb9172f7d6222dae9dac348fb28f69c0f3",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/templates/teleop_site.example.env",
+      "wheel_sha256": "f191df9be73a9db87647f9b83123115571c71e706d1373ed8fdbedb04427b0d0",
+      "source_sha256": "f191df9be73a9db87647f9b83123115571c71e706d1373ed8fdbedb04427b0d0",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/verify.py",
+      "wheel_sha256": "a3745a2b4f127f8f15e5ee7ed6ed831409cca792cc2f2b741bf892cc2249faf3",
+      "source_sha256": "a3745a2b4f127f8f15e5ee7ed6ed831409cca792cc2f2b741bf892cc2249faf3",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/views.py",
+      "wheel_sha256": "d1ca410bd89919391e043adc2758091f71816a965355c50df48017d98de62a1b",
+      "source_sha256": "d1ca410bd89919391e043adc2758091f71816a965355c50df48017d98de62a1b",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/web/app.js",
+      "wheel_sha256": "5f43c0a90fce6ded5143666fdb1456a2216c45d2f6194f288586e54e4557350f",
+      "source_sha256": "5f43c0a90fce6ded5143666fdb1456a2216c45d2f6194f288586e54e4557350f",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/web/cursor_input.mjs",
+      "wheel_sha256": "81bbfed52d4051853a07751f5908790a59db5bb6f11d35efcae535888133dec1",
+      "source_sha256": "81bbfed52d4051853a07751f5908790a59db5bb6f11d35efcae535888133dec1",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/web/index.html",
+      "wheel_sha256": "202c6c9819a2428cd82a9b92b2b4c54b1b068a5d1dcb3f2b72b1dbfaf03b2285",
+      "source_sha256": "202c6c9819a2428cd82a9b92b2b4c54b1b068a5d1dcb3f2b72b1dbfaf03b2285",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/web/style.css",
+      "wheel_sha256": "a8ac3edf7016f955e508aa88daac1540ac7206b8b2dd56dd2c2f335878adac8e",
+      "source_sha256": "a8ac3edf7016f955e508aa88daac1540ac7206b8b2dd56dd2c2f335878adac8e",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/windows_relay.ps1",
+      "wheel_sha256": "20e60f9dda8e7b972d6510805e125e777178812f73a819fc8aa6df08b955204c",
+      "source_sha256": "20e60f9dda8e7b972d6510805e125e777178812f73a819fc8aa6df08b955204c",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/vdev/__init__.py",
+      "wheel_sha256": "b6b94cb713f7aaf4958a431b097495d2315584ffc7994afbd6f750cdcc6115f8",
+      "source_sha256": "b6b94cb713f7aaf4958a431b097495d2315584ffc7994afbd6f750cdcc6115f8",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/vdev/linux_uinput.py",
+      "wheel_sha256": "2c3da26191a4eeb335daaa951bc20a32f26aa82c2b53f4578fade8eef7923d1c",
+      "source_sha256": "2c3da26191a4eeb335daaa951bc20a32f26aa82c2b53f4578fade8eef7923d1c",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/vdev/output.py",
+      "wheel_sha256": "49741bbc21c67277aff51eb6fd5936fbdc462c36def1fd89c3d2ca56eb421a31",
+      "source_sha256": "49741bbc21c67277aff51eb6fd5936fbdc462c36def1fd89c3d2ca56eb421a31",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/vdev/report.py",
+      "wheel_sha256": "4f72a593dbef1d51b88adab6f4405b4784a5e45393db69e9e8d193708d8beb92",
+      "source_sha256": "4f72a593dbef1d51b88adab6f4405b4784a5e45393db69e9e8d193708d8beb92",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/__init__.py",
+      "wheel_sha256": "9d42e2853d6d9ef0d4c3a168bf0e2598035b94a1dbd2be5defe317c76ae4ce60",
+      "source_sha256": "9d42e2853d6d9ef0d4c3a168bf0e2598035b94a1dbd2be5defe317c76ae4ce60",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/cycles_bridge.py",
+      "wheel_sha256": "23cec54a0cbc99b170f710c00bfdc218b50cecd2ccb97a746e6371a82424b527",
+      "source_sha256": "23cec54a0cbc99b170f710c00bfdc218b50cecd2ccb97a746e6371a82424b527",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/cycles_worker.py",
+      "wheel_sha256": "c05ecf619529550731eb2b69a36118c7dd399c57b62659890dac91d885859014",
+      "source_sha256": "c05ecf619529550731eb2b69a36118c7dd399c57b62659890dac91d885859014",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/server.py",
+      "wheel_sha256": "84043022e25f3ab2791d266d2691bd3188521161ec883018380569bfc119e5bb",
+      "source_sha256": "84043022e25f3ab2791d266d2691bd3188521161ec883018380569bfc119e5bb",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/ui/app.mjs",
+      "wheel_sha256": "537d731db74fad7152c4ceb39a8c7078b29f387c6f180532c2c4bf894d17c74e",
+      "source_sha256": "537d731db74fad7152c4ceb39a8c7078b29f387c6f180532c2c4bf894d17c74e",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/ui/cycles_view.mjs",
+      "wheel_sha256": "fc146a74e20fd377915465406a1eef3ed92f490eaef4600e90afeef726f99ad7",
+      "source_sha256": "fc146a74e20fd377915465406a1eef3ed92f490eaef4600e90afeef726f99ad7",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/ui/debug.mjs",
+      "wheel_sha256": "c8d61d743614f9af94248c4551decc32acbe86d13a1fb289e7ba9bd0f9358839",
+      "source_sha256": "c8d61d743614f9af94248c4551decc32acbe86d13a1fb289e7ba9bd0f9358839",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/ui/drag2d.mjs",
+      "wheel_sha256": "c4f42ee4ca6d3d583ef2d9cf9ae32a07c5ff39ba28b9f3ac1db0b5df26432218",
+      "source_sha256": "c4f42ee4ca6d3d583ef2d9cf9ae32a07c5ff39ba28b9f3ac1db0b5df26432218",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/ui/gamepad_overlay/UPSTREAM_LICENSE",
+      "wheel_sha256": "6b0382b16279f26ff69014300541967a356a666eb0b91b422f6862f6b7dad17e",
+      "source_sha256": "6b0382b16279f26ff69014300541967a356a666eb0b91b422f6862f6b7dad17e",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/ui/gamepad_overlay/canonical_adapter.mjs",
+      "wheel_sha256": "8b474c67c2b3cb7cae27c8e6483027de9c1d7f93f4940cfd61b8ee25e35729d6",
+      "source_sha256": "8b474c67c2b3cb7cae27c8e6483027de9c1d7f93f4940cfd61b8ee25e35729d6",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/ui/gamepad_overlay/dashboard.css",
+      "wheel_sha256": "744479fb0b3f44e97978af0cbbc46c7e1275746fa67168cb9609398febf999e6",
+      "source_sha256": "744479fb0b3f44e97978af0cbbc46c7e1275746fa67168cb9609398febf999e6",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/ui/gamepad_overlay/demo/trace.json",
+      "wheel_sha256": "9b3c2223de836a68aa543b0037392bf2c0f14958e0522c3e104889d1a5b8f592",
+      "source_sha256": "9b3c2223de836a68aa543b0037392bf2c0f14958e0522c3e104889d1a5b8f592",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/ui/gamepad_overlay/gamepad-input-sources.js",
+      "wheel_sha256": "dd96eeccffcda715f18de5191e364cae24b057ab74fbf6e26c6072b3e17eb048",
+      "source_sha256": "dd96eeccffcda715f18de5191e364cae24b057ab74fbf6e26c6072b3e17eb048",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/ui/gamepad_overlay/index.html",
+      "wheel_sha256": "5f7f5d971d6f3ff056111ef4571e780fc6ce367b43af0f3704d29fe049a6a82b",
+      "source_sha256": "5f7f5d971d6f3ff056111ef4571e780fc6ce367b43af0f3704d29fe049a6a82b",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/ui/gamepad_overlay/overlay-app.js",
+      "wheel_sha256": "83c0bdf1035b22d7e29a32215857616933ca982a660c00887a1685e06c64b340",
+      "source_sha256": "83c0bdf1035b22d7e29a32215857616933ca982a660c00887a1685e06c64b340",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/ui/gamepad_overlay/overlay-core.js",
+      "wheel_sha256": "f26bd85d1a36dac77119a7b358d59384f2b66b6ee7053a4cfbab5a9eab810bf8",
+      "source_sha256": "f26bd85d1a36dac77119a7b358d59384f2b66b6ee7053a4cfbab5a9eab810bf8",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/ui/gamepad_overlay/overlay-layout-xbox.js",
+      "wheel_sha256": "f4fa2624c610bdb7f5d0cf854f9a82eea0a7f67f254f0c3714e0d4546a8e5bb6",
+      "source_sha256": "f4fa2624c610bdb7f5d0cf854f9a82eea0a7f67f254f0c3714e0d4546a8e5bb6",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/ui/gamepad_overlay/overlay-renderer-svg.js",
+      "wheel_sha256": "b900b7ee9af0430c56f6edc029c6970e4627a9f189fefb8e15c6cd7559e0f236",
+      "source_sha256": "b900b7ee9af0430c56f6edc029c6970e4627a9f189fefb8e15c6cd7559e0f236",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/ui/gamepad_overlay/overlay-shell.css",
+      "wheel_sha256": "33a8829706c373a382abacc8ed441e3c3b3bb8af3d6e853e1946190708f78cff",
+      "source_sha256": "33a8829706c373a382abacc8ed441e3c3b3bb8af3d6e853e1946190708f78cff",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/ui/gamepad_overlay/overlay-spec.js",
+      "wheel_sha256": "917dc03505124fa07f956fc5a675eba4d9af3d7dc0f3a25707f19b5feaa5552d",
+      "source_sha256": "917dc03505124fa07f956fc5a675eba4d9af3d7dc0f3a25707f19b5feaa5552d",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/ui/gamepad_overlay/overlay-theme-research.css",
+      "wheel_sha256": "ad4823247ee786abff854358c2d14d02aac5d4d51f0a716b5d7cbed6095f61d4",
+      "source_sha256": "ad4823247ee786abff854358c2d14d02aac5d4d51f0a716b5d7cbed6095f61d4",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/ui/gamepad_overlay/upstream.json",
+      "wheel_sha256": "dc82a6694722ff0a06493abfa10ed1575f7d9f56548c2cf2636f5bfd5dec04c2",
+      "source_sha256": "dc82a6694722ff0a06493abfa10ed1575f7d9f56548c2cf2636f5bfd5dec04c2",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/ui/gamepad_state.mjs",
+      "wheel_sha256": "7aa11621a0f09be87180dc0afb18da068c69b6d46d9c4fb19196d11bd9e20cab",
+      "source_sha256": "7aa11621a0f09be87180dc0afb18da068c69b6d46d9c4fb19196d11bd9e20cab",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/ui/index.html",
+      "wheel_sha256": "3ae1e5a8cad05b6623fbae546ca26019c6fe9a783ddb10a518163d9b68ed9561",
+      "source_sha256": "3ae1e5a8cad05b6623fbae546ca26019c6fe9a783ddb10a518163d9b68ed9561",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/ui/kinematics.mjs",
+      "wheel_sha256": "8cb7ec721aea12024e5714a8fec600ab895f5a34bf9f200334ab60fe201c55d4",
+      "source_sha256": "8cb7ec721aea12024e5714a8fec600ab895f5a34bf9f200334ab60fe201c55d4",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/vendor/three/LICENSE",
+      "wheel_sha256": "bfe119ea4fd413f5f7ca3fcd63adb0c4a073ed39daa2fe7d3e6b769e21272601",
+      "source_sha256": "bfe119ea4fd413f5f7ca3fcd63adb0c4a073ed39daa2fe7d3e6b769e21272601",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/vendor/three/build/three.core.js",
+      "wheel_sha256": "eb077d2417f61d3e6d9264c317cabc4ea35769ed6b0ab533067292a550784c20",
+      "source_sha256": "eb077d2417f61d3e6d9264c317cabc4ea35769ed6b0ab533067292a550784c20",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/vendor/three/build/three.module.js",
+      "wheel_sha256": "c8211c69345d2e9949dc7a8ac969380497aa0600a5a8ac6a459c8cd02dd9cb8a",
+      "source_sha256": "c8211c69345d2e9949dc7a8ac969380497aa0600a5a8ac6a459c8cd02dd9cb8a",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/vendor/three/examples/jsm/controls/OrbitControls.js",
+      "wheel_sha256": "b97879c748170baadeb3fb84cea1ffdf4674e283dc06042f34e2acb95a76042c",
+      "source_sha256": "b97879c748170baadeb3fb84cea1ffdf4674e283dc06042f34e2acb95a76042c",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/vendor/three/examples/jsm/loaders/GLTFLoader.js",
+      "wheel_sha256": "67ac5551fdafa6e349bd80c8f8e5e39c136d6b2fb1ad647db9abb21dc86f9e4a",
+      "source_sha256": "67ac5551fdafa6e349bd80c8f8e5e39c136d6b2fb1ad647db9abb21dc86f9e4a",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/vendor/three/examples/jsm/utils/BufferGeometryUtils.js",
+      "wheel_sha256": "fda7e946b8e0b5ab39b779206589e7a1079a22eb24efb89d7223e03fdfb1f751",
+      "source_sha256": "fda7e946b8e0b5ab39b779206589e7a1079a22eb24efb89d7223e03fdfb1f751",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/vendor/three/package.json",
+      "wheel_sha256": "aa42494664dba4cf76d89c6975ee38321a402f09a048672e190bad6f13beec93",
+      "source_sha256": "aa42494664dba4cf76d89c6975ee38321a402f09a048672e190bad6f13beec93",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/web/static/viewer_design.json",
+      "wheel_sha256": "ce8e6c0554df27f2fc637d61077d71f2499bcc5d3d4748599e7c4cadd66433a2",
+      "source_sha256": "ce8e6c0554df27f2fc637d61077d71f2499bcc5d3d4748599e7c4cadd66433a2",
+      "identical": true
+    }
+  ],
+  "expected_metadata_files": 6,
+  "actual_metadata_files": 6,
+  "missing_metadata_files": [],
+  "unexpected_metadata_files": [],
+  "license_matches_source": true,
+  "expected_wheel_files": 216,
+  "actual_wheel_files": 216,
+  "metadata_files": [
+    {
+      "file": "xbox_gamepad_physics-0.5.0.dist-info/licenses/LICENSE",
+      "sha256": "c3f1449547cb9a72674f153bc8ff104e1a5a96df7339ca3d0db9805b84c91bdb"
+    },
+    {
+      "file": "xbox_gamepad_physics-0.5.0.dist-info/METADATA",
+      "sha256": "9b0df77ad019013258bf312ba1eb1cc0375a18a9871e1d6c78c67d5c756e3441"
+    },
+    {
+      "file": "xbox_gamepad_physics-0.5.0.dist-info/WHEEL",
+      "sha256": "2b6eb4118ce7cd7b09601406aa623c553c4476265836f0d9c16f5c061f7efcc0"
+    },
+    {
+      "file": "xbox_gamepad_physics-0.5.0.dist-info/entry_points.txt",
+      "sha256": "e4113e3cc56121d46d1d4f360c616108db8d1245716b20999467f1d74f91b992"
+    },
+    {
+      "file": "xbox_gamepad_physics-0.5.0.dist-info/top_level.txt",
+      "sha256": "e529ddfcfdc286480b8d0ebfd375bc7697ef259f6b6cb316ee36cc9351556b82"
+    },
+    {
+      "file": "xbox_gamepad_physics-0.5.0.dist-info/RECORD",
+      "sha256": "297b528497d300429f27738a842de990a79a6bf5b269954ed7d812a19dbf7781"
+    }
+  ],
+  "isaac_comparison_basis": "git tag v0.4.2 source, not the historical wheel",
+  "isaac_modules": [
+    {
+      "file": "xbox_gamepad_physics/isaac/__init__.py",
+      "wheel_sha256": "bdc84a3c2fa6d4d347423c7f076984228bad3a4a95c7b1518ab98a3f8d69d22b",
+      "v042_tag_source_sha256": "bdc84a3c2fa6d4d347423c7f076984228bad3a4a95c7b1518ab98a3f8d69d22b",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/isaac/articulation.py",
+      "wheel_sha256": "1813dca8c074fd582cebc67bb987442d68542910cbfdeaffef50e3a5e44dd4ce",
+      "v042_tag_source_sha256": "39a98c95e26dceb6f6e8e8a6d0db8eba98334e2def0cb494685a1a2ecd932aea",
+      "identical": false
+    },
+    {
+      "file": "xbox_gamepad_physics/isaac/batch.py",
+      "wheel_sha256": "d52ca7c2b0d16ebfd2ceb0deb6014b6ea21261d8cfe5a898af6daa86b482b391",
+      "v042_tag_source_sha256": "d52ca7c2b0d16ebfd2ceb0deb6014b6ea21261d8cfe5a898af6daa86b482b391",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/isaac/builder.py",
+      "wheel_sha256": "d07b1143f0be7f6fa58c34df01d7d5f7c62608c4c6326857ee7c26bf78104c80",
+      "v042_tag_source_sha256": "413281d7afef16144fa6dfe18815cfe2de4b199539cedae2affc776cf2c31689",
+      "identical": false
+    },
+    {
+      "file": "xbox_gamepad_physics/isaac/constraints.py",
+      "wheel_sha256": "38a51838c7ac569019095c6be7b7c7dc75f6dc49b573a4d70b04f05d3411e916",
+      "v042_tag_source_sha256": "38a51838c7ac569019095c6be7b7c7dc75f6dc49b573a4d70b04f05d3411e916",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/isaac/guide_clearance.py",
+      "wheel_sha256": "f50e1f34c5d30ca975ac5f9103d79add198e48a7ff094b1e89ce0e8c4b2e2b99",
+      "v042_tag_source_sha256": "f50e1f34c5d30ca975ac5f9103d79add198e48a7ff094b1e89ce0e8c4b2e2b99",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/isaac/native_asset.py",
+      "wheel_sha256": "140dc2a655a6e88d1b29bb633cb03b8c9b4c70aae8fed6152f24c9557d7a6a0a",
+      "v042_tag_source_sha256": "140dc2a655a6e88d1b29bb633cb03b8c9b4c70aae8fed6152f24c9557d7a6a0a",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/isaac/preload.py",
+      "wheel_sha256": "70a074e16b8b768372ba412c514bdc52e8f250ece7528fc68ea201e74dc4a7bf",
+      "v042_tag_source_sha256": "70a074e16b8b768372ba412c514bdc52e8f250ece7528fc68ea201e74dc4a7bf",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/isaac/shaft_limits.py",
+      "wheel_sha256": "02be6f6ef668203827d3963fcf71c1e891a454cb22e5b0ef0a47e1f9f5185eb3",
+      "v042_tag_source_sha256": "02be6f6ef668203827d3963fcf71c1e891a454cb22e5b0ef0a47e1f9f5185eb3",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/isaac/signals_torch.py",
+      "wheel_sha256": "c2d8c5d1f48ba9f0b391835f9eea5f2b24c2db443e65eef198a72c3fa2b62394",
+      "v042_tag_source_sha256": "c2d8c5d1f48ba9f0b391835f9eea5f2b24c2db443e65eef198a72c3fa2b62394",
+      "identical": true
+    },
+    {
+      "file": "xbox_gamepad_physics/isaac/stepping.py",
+      "wheel_sha256": "97fe5313defe2bef6cdbf9868caf3342f136e297380ce367773e66439d33666f",
+      "v042_tag_source_sha256": "97fe5313defe2bef6cdbf9868caf3342f136e297380ce367773e66439d33666f",
+      "identical": true
+    }
+  ],
+  "historical_residuals_match_exactly": true,
+  "historical_residuals": [
+    {
+      "file": "xbox_gamepad_physics/acceptance/__init__.py",
+      "v042_wheel_sha256": "15c5fd3b607e5ba0b84291fa9e865418bb4760876587e5c14bb770569d2c9c2e",
+      "in_v043_wheel": false,
+      "in_current_source": false,
+      "imports": []
+    },
+    {
+      "file": "xbox_gamepad_physics/acceptance/cases.py",
+      "v042_wheel_sha256": "8ee47554e449273f85c6222e5aa397bddd1ab191cf6019cc1240118b934bb76b",
+      "in_v043_wheel": false,
+      "in_current_source": false,
+      "imports": []
+    },
+    {
+      "file": "xbox_gamepad_physics/acceptance/performance.py",
+      "v042_wheel_sha256": "0a61090fb36196204e315745d26565b9c0b9bf34e1661103521339f992740f8e",
+      "in_v043_wheel": false,
+      "in_current_source": false,
+      "imports": []
+    },
+    {
+      "file": "xbox_gamepad_physics/acceptance/records.py",
+      "v042_wheel_sha256": "233de09c045f0e7ffe8c7df3340ff842eb9486c23fcbc2b9111fe55de08ef775",
+      "in_v043_wheel": false,
+      "in_current_source": false,
+      "imports": []
+    },
+    {
+      "file": "xbox_gamepad_physics/acceptance/runner.py",
+      "v042_wheel_sha256": "cd7475b02ba097f239462ecbd8b1a019016300a148510b7ad8a461d21ac48531",
+      "in_v043_wheel": false,
+      "in_current_source": false,
+      "imports": []
+    },
+    {
+      "file": "xbox_gamepad_physics/acceptance/scoring.py",
+      "v042_wheel_sha256": "63f681d55577c9f2470fd95f20a60a1dfd55bb8cfacadef49708e1bc50741ec3",
+      "in_v043_wheel": false,
+      "in_current_source": false,
+      "imports": []
+    },
+    {
+      "file": "xbox_gamepad_physics/acceptance/views.py",
+      "v042_wheel_sha256": "351547e5b1a2511e1626e66cf7d845aa87b96612f9748158079d75a989637c56",
+      "in_v043_wheel": false,
+      "in_current_source": false,
+      "imports": []
+    },
+    {
+      "file": "xbox_gamepad_physics/build_data/acceptance/ruling20_sdf303_v1.json",
+      "v042_wheel_sha256": "fa6b38f77316f1dce959ce3ed23856d6a5c87d77f93ef48348e718797fff30fa",
+      "in_v043_wheel": false,
+      "in_current_source": false,
+      "imports": []
+    },
+    {
+      "file": "xbox_gamepad_physics/build_data/specs/interactive_acceptance.json",
+      "v042_wheel_sha256": "24b704e9d55c47f3c42d8029673c1ee3dfaee1dc75ce41a3742558ba46d2650c",
+      "in_v043_wheel": false,
+      "in_current_source": false,
+      "imports": []
+    },
+    {
+      "file": "xbox_gamepad_physics/isaac/diagnostics.py",
+      "v042_wheel_sha256": "851dea58653f4136d92867a2bcaddc256b94c9bf44d33ffe2cf25c25d159e07f",
+      "in_v043_wheel": false,
+      "in_current_source": false,
+      "imports": []
+    },
+    {
+      "file": "xbox_gamepad_physics/isaac/press.py",
+      "v042_wheel_sha256": "005a2e5cfc150c1d02e30a4611e7437e33e4c7bc1adc587601b3f385cf10466d",
+      "in_v043_wheel": false,
+      "in_current_source": false,
+      "imports": []
+    },
+    {
+      "file": "xbox_gamepad_physics/mujoco/_manifest.py",
+      "v042_wheel_sha256": "fb8791928f7a82f54cb396c1a720f396b469cb30cd6717ef4abab82c572ba2dd",
+      "in_v043_wheel": false,
+      "in_current_source": false,
+      "imports": []
+    },
+    {
+      "file": "xbox_gamepad_physics/mujoco/acceptance.py",
+      "v042_wheel_sha256": "76c48acaf249ef67dc6b62022f0cacaf24de5c00851fd95a21a842c3250f9530",
+      "in_v043_wheel": false,
+      "in_current_source": false,
+      "imports": []
+    },
+    {
+      "file": "xbox_gamepad_physics/mujoco/visual.py",
+      "v042_wheel_sha256": "0bbcd663b143414fc393eddd098ecc9e597f94f4321d15088d59133a017d4594",
+      "in_v043_wheel": false,
+      "in_current_source": false,
+      "imports": []
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/ball_probe.py",
+      "v042_wheel_sha256": "24dc7982d0dbde088b793593b9201dbddadc2e692f9731b02480a66a7867338e",
+      "in_v043_wheel": false,
+      "in_current_source": false,
+      "imports": []
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/finger_validate.py",
+      "v042_wheel_sha256": "38da9353287420e466a13532ade2ddb1bc7787f1af460117647eaa20af75db39",
+      "in_v043_wheel": false,
+      "in_current_source": false,
+      "imports": []
+    },
+    {
+      "file": "xbox_gamepad_physics/teleop/validate.py",
+      "v042_wheel_sha256": "b16599c0585ce34c7fbd7d554b216ac308bc3cd69bca2d553cf9f7e0c853ba7c",
+      "in_v043_wheel": false,
+      "in_current_source": false,
+      "imports": []
+    }
+  ],
+  "source_import_scan": {
+    "directories": [
+      "src",
+      "tests",
+      "examples",
+      "scripts"
+    ],
+    "python_files_scanned": 426,
+    "hits": []
+  },
+  "checkout_compatibility_wrapper": {
+    "tests_import": "teleop.ball_probe",
+    "wrapper": "teleop/ball_probe.py",
+    "target": "tests.acceptance.robotwin.probe",
+    "explanation": "This checkout-only top-level module is distinct from xbox_gamepad_physics.teleop.ball_probe."
+  },
+  "accepted": false
+}

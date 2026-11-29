@@ -1,0 +1,1284 @@
+{
+ "release": "0.5.0",
+ "commit": "edf5bd6",
+ "branch": "release/v0.5.0",
+ "artifacts": {
+  "xbox_gamepad_physics-0.5.0-py3-none-any.whl": "81943b79a981070bc760ede15dec7f8ea8180355ce421442dcfd46fc61e9378d",
+  "xbox_gamepad_physics-resources-0.5.0.zip": "bb9b6e93c8a6014f6422fe2ff66ae511730af888ea86f7e952df5fa518911bad"
+ },
+ "engines": {
+  "robotwin": "sapien 3.0.3+concon.physx5.6.1.a5 (5o1/SAPIEN fork release, sha256 a1ab63c5f5f4062c8bd15f10ec395dff83205bf5e3cf39a5f7d021de6178d375)",
+  "mujoco": "mujoco 3.16.0+concon.sdf3689.2 (5o1/mujoco fork release)",
+  "isaac": "preview, not run for this release"
+ },
+ "clean_build": {
+  "method": "git archive of the commit; scripts/package_release_resources.py; python -m build --wheel --no-isolation; setuptools 83.0.0",
+  "lock_in_wheel_matches_zip": true,
+  "input_files": 100,
+  "packaging_audit": {
+   "package_files": 210,
+   "missing": [],
+   "unexpected": [],
+   "setup_py_mirror": {
+    "version": true,
+    "package_dir": true,
+    "packages": true,
+    "package_data": true,
+    "include_package_data": true,
+    "extras": true,
+    "entry_points": true
+   },
+   "historical_residuals_absent": true,
+   "accepted": false,
+   "accepted_note": "false only because of the v0.4.3-specific criterion that the Isaac modules equal the v0.4.2 tag; isaac/articulation.py and isaac/builder.py changed on purpose in 1a4b52e (no joint velocity limit)"
+  }
+ },
+ "scene_configurations": {
+  "registry": "tests/acceptance/robotwin/data/scene_configurations.json",
+  "decision": "owner 2026-11-30: create scenes with the production config",
+  "production": "TGS + enable_external_forces_every_iteration=True (recommended_scene_config), the harness default",
+  "physx_default": "the option off, as every earlier run; kept to reproduce history"
+ },
+ "fresh_install_identity_final_wheel": {
+  "robotwin": {
+   "passed": true,
+   "package_version": "0.5.0",
+   "runtime_version": "0.5.0",
+   "python_version": "3.10.12",
+   "engine_version": "3.0.3+concon.physx5.6.1.a5",
+   "source_shadowing": false,
+   "payload_files_compared": 210,
+   "payload_mismatches": [],
+   "qa_pythonpath_has_package_src": false
+  },
+  "mujoco": {
+   "passed": true,
+   "package_version": "0.5.0",
+   "runtime_version": "0.5.0",
+   "python_version": "3.10.12",
+   "engine_version": "3.16.0+concon.sdf3689.2",
+   "source_shadowing": false,
+   "payload_files_compared": 210,
+   "payload_mismatches": [],
+   "qa_pythonpath_has_package_src": false
+  }
+ },
+ "frozen_suites": {
+  "method": "fresh envs on the same CPU node, resources rebuilt offline from each version's input zip, QA tests without src",
+  "robotwin_production_flag_on": {
+   "v1_1ms": {
+    "versions": {
+     "sapien": "3.0.3+concon.physx5.6.1.a5",
+     "xbox-gamepad-physics": "0.5.0"
+    },
+    "scene_config": "production",
+    "accepted": true,
+    "readbacks_match": true,
+    "regressions": [],
+    "scene_readbacks": [
+     "{\"enable_external_forces_every_iteration\": true, \"enable_tgs\": true, \"scene_config\": \"production\"}"
+    ],
+    "suites": {
+     "T1": {
+      "passed": 6,
+      "executed": 6,
+      "failed_cases": []
+     },
+     "T2": {
+      "passed": 12,
+      "executed": 12,
+      "failed_cases": []
+     },
+     "cone": {
+      "passed": 6,
+      "executed": 6,
+      "failed_cases": []
+     },
+     "T3v2": {
+      "passed": 10,
+      "executed": 10,
+      "failed_cases": []
+     },
+     "T4": {
+      "passed": 25,
+      "executed": 26,
+      "failed_cases": [
+       "Pair"
+      ]
+     }
+    }
+   },
+   "v2_1ms": {
+    "scene_config": "production",
+    "scene_readbacks": [
+     "{\"enable_external_forces_every_iteration\": true, \"enable_tgs\": true, \"scene_config\": \"production\"}"
+    ],
+    "summary": {
+     "planned": 26,
+     "attempted": 26,
+     "completed": 26,
+     "counts": {
+      "execution_error": 0,
+      "failed": 1,
+      "unsupported": 0,
+      "passed": 25,
+      "not_run": 0
+     }
+    },
+    "regressions": [],
+    "failed": [
+     "Pair"
+    ],
+    "other": {}
+   },
+   "v1_4ms": {
+    "versions": {
+     "sapien": "3.0.3+concon.physx5.6.1.a5",
+     "xbox-gamepad-physics": "0.5.0"
+    },
+    "scene_config": "production",
+    "accepted": true,
+    "readbacks_match": true,
+    "regressions": [],
+    "scene_readbacks": [
+     "{\"enable_external_forces_every_iteration\": true, \"enable_tgs\": true, \"scene_config\": \"production\"}"
+    ],
+    "suites": {
+     "T1": {
+      "passed": 6,
+      "executed": 6,
+      "failed_cases": []
+     },
+     "T2": {
+      "passed": 12,
+      "executed": 12,
+      "failed_cases": []
+     },
+     "cone": {
+      "passed": 6,
+      "executed": 6,
+      "failed_cases": []
+     },
+     "T3v2": {
+      "passed": 10,
+      "executed": 10,
+      "failed_cases": []
+     },
+     "T4": {
+      "passed": 25,
+      "executed": 26,
+      "failed_cases": [
+       "Pair"
+      ]
+     }
+    }
+   },
+   "v2_4ms": {
+    "scene_config": "production",
+    "scene_readbacks": [
+     "{\"enable_external_forces_every_iteration\": true, \"enable_tgs\": true, \"scene_config\": \"production\"}"
+    ],
+    "summary": {
+     "planned": 26,
+     "attempted": 26,
+     "completed": 26,
+     "counts": {
+      "unsupported": 0,
+      "execution_error": 0,
+      "not_run": 0,
+      "passed": 25,
+      "failed": 1
+     }
+    },
+    "regressions": [],
+    "failed": [
+     "Pair"
+    ],
+    "other": {}
+   }
+  },
+  "robotwin_flag_off_vs_v043": {
+   "1ms": {
+    "v043": {
+     "versions": {
+      "sapien": "3.0.3+concon.physx5.6.1.a3",
+      "xbox-gamepad-physics": "0.4.3"
+     },
+     "scene_config": "physx_default",
+     "accepted": true,
+     "readbacks_match": true,
+     "regressions": [],
+     "scene_readbacks": [
+      "null"
+     ],
+     "suites": {
+      "T1": {
+       "passed": 6,
+       "executed": 6,
+       "failed_cases": []
+      },
+      "T2": {
+       "passed": 12,
+       "executed": 12,
+       "failed_cases": []
+      },
+      "cone": {
+       "passed": 6,
+       "executed": 6,
+       "failed_cases": []
+      },
+      "T3v2": {
+       "passed": 10,
+       "executed": 10,
+       "failed_cases": []
+      },
+      "T4": {
+       "passed": 25,
+       "executed": 26,
+       "failed_cases": [
+        "Pair"
+       ]
+      }
+     }
+    },
+    "v050": {
+     "versions": {
+      "sapien": "3.0.3+concon.physx5.6.1.a5",
+      "xbox-gamepad-physics": "0.5.0"
+     },
+     "scene_config": "physx_default",
+     "accepted": false,
+     "readbacks_match": true,
+     "regressions": [],
+     "scene_readbacks": [
+      "null"
+     ],
+     "suites": {
+      "T1": {
+       "passed": 6,
+       "executed": 6,
+       "failed_cases": []
+      },
+      "T2": {
+       "passed": 12,
+       "executed": 12,
+       "failed_cases": []
+      },
+      "cone": {
+       "passed": 5,
+       "executed": 6,
+       "failed_cases": [
+        [
+         "right",
+         "positive_y"
+        ]
+       ]
+      },
+      "T3v2": {
+       "passed": 10,
+       "executed": 10,
+       "failed_cases": []
+      },
+      "T4": {
+       "passed": 25,
+       "executed": 26,
+       "failed_cases": [
+        "Pair"
+       ]
+      }
+     }
+    },
+    "per_case_pass_changes": {
+     "T1": [],
+     "T2": [],
+     "cone": [
+      [
+       "5:right/positive_y",
+       true,
+       false
+      ]
+     ],
+     "T3v2": [],
+     "T4": []
+    }
+   },
+   "4ms": {
+    "v043": {
+     "versions": {
+      "sapien": "3.0.3+concon.physx5.6.1.a3",
+      "xbox-gamepad-physics": "0.4.3"
+     },
+     "scene_config": "physx_default",
+     "accepted": true,
+     "readbacks_match": true,
+     "regressions": [],
+     "scene_readbacks": [
+      "null"
+     ],
+     "suites": {
+      "T1": {
+       "passed": 6,
+       "executed": 6,
+       "failed_cases": []
+      },
+      "T2": {
+       "passed": 12,
+       "executed": 12,
+       "failed_cases": []
+      },
+      "cone": {
+       "passed": 6,
+       "executed": 6,
+       "failed_cases": []
+      },
+      "T3v2": {
+       "passed": 10,
+       "executed": 10,
+       "failed_cases": []
+      },
+      "T4": {
+       "passed": 23,
+       "executed": 26,
+       "failed_cases": [
+        "Pair",
+        "L3",
+        "R3"
+       ]
+      }
+     }
+    },
+    "v050": {
+     "versions": {
+      "sapien": "3.0.3+concon.physx5.6.1.a5",
+      "xbox-gamepad-physics": "0.5.0"
+     },
+     "scene_config": "physx_default",
+     "accepted": true,
+     "readbacks_match": true,
+     "regressions": [],
+     "scene_readbacks": [
+      "null"
+     ],
+     "suites": {
+      "T1": {
+       "passed": 6,
+       "executed": 6,
+       "failed_cases": []
+      },
+      "T2": {
+       "passed": 12,
+       "executed": 12,
+       "failed_cases": []
+      },
+      "cone": {
+       "passed": 6,
+       "executed": 6,
+       "failed_cases": []
+      },
+      "T3v2": {
+       "passed": 10,
+       "executed": 10,
+       "failed_cases": []
+      },
+      "T4": {
+       "passed": 23,
+       "executed": 26,
+       "failed_cases": [
+        "Pair",
+        "L3",
+        "R3"
+       ]
+      }
+     }
+    },
+    "per_case_pass_changes": {
+     "T1": [],
+     "T2": [],
+     "cone": [],
+     "T3v2": [],
+     "T4": []
+    }
+   }
+  },
+  "robotwin_flag_off_rerun_on_final_wheel_identical": {
+   "1ms": {
+    "T1": true,
+    "T2": true,
+    "cone": true,
+    "T3v2": true,
+    "T4": true,
+    "v2_T4": true
+   },
+   "4ms": {
+    "T1": true,
+    "T2": true,
+    "cone": true,
+    "T3v2": true,
+    "T4": true,
+    "v2_T4": true
+   }
+  },
+  "robotwin_probe_v2_flag_off": {
+   "1ms": {
+    "scene_config": "physx_default",
+    "scene_readbacks": null,
+    "summary": {
+     "planned": 26,
+     "attempted": 26,
+     "completed": 26,
+     "counts": {
+      "unsupported": 0,
+      "failed": 1,
+      "passed": 25,
+      "execution_error": 0,
+      "not_run": 0
+     }
+    },
+    "regressions": [],
+    "failed": [
+     "Pair"
+    ],
+    "other": {}
+   },
+   "4ms": {
+    "scene_config": "physx_default",
+    "scene_readbacks": null,
+    "summary": {
+     "planned": 26,
+     "attempted": 26,
+     "completed": 26,
+     "counts": {
+      "unsupported": 0,
+      "passed": 23,
+      "not_run": 0,
+      "execution_error": 0,
+      "failed": 3
+     }
+    },
+    "regressions": [],
+    "failed": [
+     "Pair",
+     "L3",
+     "R3"
+    ],
+    "other": {}
+   }
+  },
+  "mujoco": {
+   "v043": {
+    "summary": {
+     "planned": 26,
+     "attempted": 26,
+     "completed": 26,
+     "counts": {
+      "passed": 25,
+      "failed": 1,
+      "unsupported": 0,
+      "not_run": 0,
+      "execution_error": 0
+     }
+    },
+    "regressions": [],
+    "per_case": {
+     "A": "passed",
+     "B": "passed",
+     "X": "passed",
+     "Y": "passed",
+     "LB": "passed",
+     "RB": "passed",
+     "View": "passed",
+     "Menu": "passed",
+     "Guide": "passed",
+     "Pair": "failed",
+     "L3": "passed",
+     "R3": "passed",
+     "Dpad_up": "passed",
+     "Dpad_down": "passed",
+     "Dpad_left": "passed",
+     "Dpad_right": "passed",
+     "left_x_pos": "passed",
+     "left_x_neg": "passed",
+     "left_y_pos": "passed",
+     "left_y_neg": "passed",
+     "right_x_pos": "passed",
+     "right_x_neg": "passed",
+     "right_y_pos": "passed",
+     "right_y_neg": "passed",
+     "LT": "passed",
+     "RT": "passed"
+    }
+   },
+   "v050": {
+    "summary": {
+     "planned": 26,
+     "attempted": 26,
+     "completed": 26,
+     "counts": {
+      "passed": 25,
+      "not_run": 0,
+      "execution_error": 0,
+      "failed": 1,
+      "unsupported": 0
+     }
+    },
+    "regressions": [],
+    "per_case": {
+     "A": "passed",
+     "B": "passed",
+     "X": "passed",
+     "Y": "passed",
+     "LB": "passed",
+     "RB": "passed",
+     "View": "passed",
+     "Menu": "passed",
+     "Guide": "passed",
+     "Pair": "failed",
+     "L3": "passed",
+     "R3": "passed",
+     "Dpad_up": "passed",
+     "Dpad_down": "passed",
+     "Dpad_left": "passed",
+     "Dpad_right": "passed",
+     "left_x_pos": "passed",
+     "left_x_neg": "passed",
+     "left_y_pos": "passed",
+     "left_y_neg": "passed",
+     "right_x_pos": "passed",
+     "right_x_neg": "passed",
+     "right_y_pos": "passed",
+     "right_y_neg": "passed",
+     "LT": "passed",
+     "RT": "passed"
+    }
+   },
+   "per_case_changes": [],
+   "probe_v2": {
+    "summary": {
+     "planned": 26,
+     "attempted": 26,
+     "completed": 26,
+     "counts": {
+      "failed": 1,
+      "unsupported": 0,
+      "execution_error": 0,
+      "not_run": 0,
+      "passed": 25
+     }
+    },
+    "regressions": [],
+    "failed": [
+     "Pair"
+    ]
+   }
+  },
+  "first_vs_final_wheel": "only vdev/linux_uinput.py, _resource_lock.json and RECORD differ; the 100 zip members are byte-identical",
+  "accepted_differences": {
+   "robotwin_1ms_cone_right_positive_y_flag_off": "22.898 deg vs the 22.9 deg bound; corrected-shell masses; owner accepted 2026-11-29; passes in the production config"
+  }
+ },
+ "clean_room_user_flow": {
+  "steps": {
+   "install_build_robotwin": "0",
+   "pip_check": "0",
+   "install_example": "0",
+   "doctor_before": "1",
+   "build_resources": "0",
+   "doctor_after": "0",
+   "example_export": "0",
+   "example_smoke": "0",
+   "example_render_review": "0",
+   "relay_check": "0",
+   "viewer_check": "0",
+   "viewer_cli": "0"
+  },
+  "notes": {
+   "doctor_before": "exit 1 before XBOX_GAMEPAD_PHYSICS_RESOURCES is set (it asks for it); exit 0 after",
+   "relay_check": "runs with a visible GPU and CPU physics; on the first wheel a run with CUDA_VISIBLE_DEVICES empty segfaulted in SAPIEN's default render system (pre-existing, v0.4.3 identical; create_scene(render=False) known limit)"
+  },
+  "relay": {
+   "sapien": "3.0.3+concon.physx5.6.1.a5",
+   "pre_step_hook": true,
+   "band_gate": true,
+   "runs": {
+    "0.001": {
+     "warnings": [],
+     "relay_registered": true,
+     "relay_automatic": true,
+     "band_gate_in_use": true,
+     "snap_modes": [
+      "snap"
+     ],
+     "snap_joints": 12,
+     "solver_policy": "SolverIterationSelection(timestep_s=0.0010000000474974513, validated_timestep_s=0.001, iterations=(10, 1), source='timestep_policy')",
+     "presses": {
+      "a_press": {
+       "peak_force_n": 0.867,
+       "state_sequence": [
+        "released",
+        "pressing",
+        "pressed",
+        "releasing",
+        "released"
+       ],
+       "signal_values": [
+        0.0,
+        1.0
+       ],
+       "signal_edges": [
+        0.0,
+        1.0,
+        0.0
+       ]
+      },
+      "left_shoulder_press": {
+       "peak_force_n": 2.18,
+       "state_sequence": [
+        "released",
+        "pressing",
+        "pressed",
+        "releasing",
+        "released"
+       ],
+       "signal_values": [
+        0.0,
+        1.0
+       ],
+       "signal_edges": [
+        0.0,
+        1.0,
+        0.0
+       ]
+      }
+     }
+    },
+    "0.004": {
+     "warnings": [],
+     "relay_registered": true,
+     "relay_automatic": true,
+     "band_gate_in_use": true,
+     "snap_modes": [
+      "snap"
+     ],
+     "snap_joints": 12,
+     "solver_policy": "SolverIterationSelection(timestep_s=0.004000000189989805, validated_timestep_s=0.004, iterations=(64, 16), source='timestep_policy')",
+     "presses": {
+      "a_press": {
+       "peak_force_n": 0.867,
+       "state_sequence": [
+        "released",
+        "pressing",
+        "pressed",
+        "releasing",
+        "released"
+       ],
+       "signal_values": [
+        0.0,
+        1.0
+       ],
+       "signal_edges": [
+        0.0,
+        1.0,
+        0.0
+       ]
+      },
+      "left_shoulder_press": {
+       "peak_force_n": 2.18,
+       "state_sequence": [
+        "released",
+        "pressing",
+        "pressed",
+        "releasing",
+        "released"
+       ],
+       "signal_values": [
+        0.0,
+        1.0
+       ],
+       "signal_edges": [
+        0.0,
+        1.0,
+        0.0
+       ]
+      }
+     }
+    }
+   },
+   "passed": true
+  },
+  "viewer": {
+   "entry_path": "/index.html",
+   "worker_shell": {
+    "part": "05_Controller_Body_VISUAL_UNCALIBRATED",
+    "source": "$NODE_PATH",
+    "vertices": 4313,
+    "materials": [
+     "Xbox_One_S_rebaked_shell"
+    ]
+   },
+   "resource_versions": {
+    "schema_version": 1,
+    "resources": {
+     "source": {
+      "version": "upstream"
+     },
+     "shell_correction_data": {
+      "version": "2026-11-29-c1098134"
+     },
+     "corrected_source": {
+      "version": "2026-11-29-cc244bab"
+     },
+     "shell_textures": {
+      "version": "2026-11-29-0af89466"
+     },
+     "static_visual": {
+      "version": "2026-11-29-eacb24fb"
+     },
+     "visual_meshbase": {
+      "version": "2026-11-29-ea4822b0"
+     },
+     "collision_meshbase": {
+      "version": "2026-11-29-75f96604"
+     },
+     "collision_coacd": {
+      "version": "2026-11-29-cc64654c"
+     }
+    }
+   },
+   "selected_source": "2026-11-29-0af89466",
+   "selected_source_is_upstream": false,
+   "index": {
+    "status": 200,
+    "bytes": 4398
+   },
+   "entry": {
+    "status": 200,
+    "bytes": 4398
+   },
+   "sidebar_reference": {
+    "status": 200,
+    "sha256": "d73c9db691f515a7cbd025fb461d66f78807912cd27619976ef4c8ff6d6d3504",
+    "expected": "d73c9db691f515a7cbd025fb461d66f78807912cd27619976ef4c8ff6d6d3504",
+    "matches_current_reference": true
+   },
+   "source_glb": {
+    "status": 200,
+    "sha256": "b3a2c8a35c215438b4d70e2a4bc08bee051706959e1d98a94796c318db7c7fd3",
+    "matches_selected_source": true
+   },
+   "cycles_frame": {
+    "bytes": 988427,
+    "size": [
+     1600,
+     900
+    ],
+    "png": true
+   },
+   "passed": true
+  },
+  "viewer_cli": [
+   "page ready exit 0 after 4 s",
+   "index 200",
+   "d73c9db691f515a7cbd025fb461d66f78807912cd27619976ef4c8ff6d6d3504  -"
+  ]
+ },
+ "fast_regression": {
+  "steps": {
+   "build_resources": "0",
+   "regression": "1",
+   "mujoco_pytest": "0",
+   "node_tests": "0"
+  },
+  "unittest_summary": [
+   "Ran 621 tests in 62.213s",
+   "FAILED (failures=2, skipped=68)"
+  ],
+  "failures": [
+   "test_existing_scene_is_preserved (infrastructure.test_scene_injection.SceneInjectionTest) (shader='default')",
+   "test_existing_scene_is_preserved (infrastructure.test_scene_injection.SceneInjectionTest) (shader='rt')"
+  ],
+  "skipped": [
+   {
+    "test": "test_owned_uinput_device (acceptance.linux_uinput.test_uinput_device.UinputDeviceTests)",
+    "reason": "python-evdev is unavailable: No module named 'evdev'; /dev/uinput is not readable and writable for this user"
+   },
+   {
+    "test": "test_a1_rejects_native_d6_even_with_same_setter_name (acceptance.robotwin.test_candidate_mapping.NativeTest)",
+    "reason": "requires private a1 resource copy"
+   },
+   {
+    "test": "test_native_implicit_viscous_mapping_is_not_double_counted (acceptance.robotwin.test_candidate_mapping.NativeTest)",
+    "reason": "requires private resource copy"
+   },
+   {
+    "test": "test_native_new_and_legacy_resources (acceptance.robotwin.test_candidate_mapping.NativeTest)",
+    "reason": "requires private a1 resource copy"
+   },
+   {
+    "test": "test_manual_opt_in_runs_the_snap_law (acceptance.robotwin.test_snap_relay_pad.PadWithoutHookTest)",
+    "reason": "requires a SAPIEN build without the pre-step hook (a3, a4)"
+   },
+   {
+    "test": "test_production_drive_is_kept_and_reported (acceptance.robotwin.test_snap_relay_pad.PadWithoutHookTest)",
+    "reason": "requires a SAPIEN build without the pre-step hook (a3, a4)"
+   },
+   {
+    "test": "test_archived_miss_is_repaired_deterministically_with_only_hull_46_grown (infrastructure.test_coacd_containment.CoacdContainmentArchiveTest)",
+    "reason": "set XGP_COACD_CONTAINMENT_ARCHIVE to the node-only archived vertex-506 case"
+   },
+   {
+    "test": "test_numeric_action_mask_preserves_gradients_on_active_channels (infrastructure.test_common_runtime.GamepadStateTests)",
+    "reason": "Torch is an optional training dependency"
+   },
+   {
+    "test": "test_public_mujoco_handle_exports_muble_trace (infrastructure.test_muble_adapter.MuBlEPoseExportTest)",
+    "reason": "Historical resource tree is retained for provenance only."
+   },
+   {
+    "test": "test_upstream_reproduces_v0_triangle_vertices (infrastructure.test_shell_correction_fixture.FixtureFrameTests)",
+    "reason": "set XGP_FIXTURE_ROOT for historical node STL comparison"
+   },
+   {
+    "test": "test_every_publication_gate_passes (infrastructure.test_shell_correction_n2t_adoption.N2tAdoptionAcceptance)",
+    "reason": "XGP_N2T_ADOPTION_REPORT not set; strict publication report required"
+   },
+   {
+    "test": "test_candidate_geometry_bytes_topology_repeat_and_units (infrastructure.test_shell_correction_n2t_metrics.N2tAcceptance)",
+    "reason": "XGP_N2T_REPORT not set; experimental N2t audit required"
+   },
+   {
+    "test": "test_n1_untouched_normal_bytes_are_original (infrastructure.test_shell_correction_normals.NormalFieldAcceptance)",
+    "reason": "XGP_NORMALS_REPORT not set; node mode audit required"
+   },
+   {
+    "test": "test_only_normal_and_tangent_data_changed (infrastructure.test_shell_correction_normals.NormalFieldAcceptance)",
+    "reason": "XGP_NORMALS_REPORT not set; node mode audit required"
+   },
+   {
+    "test": "test_proxy_regression_when_proxy_candidates_are_requested (infrastructure.test_shell_correction_normals.NormalFieldAcceptance)",
+    "reason": "XGP_NORMALS_REPORT not set; node mode audit required"
+   },
+   {
+    "test": "test_record_splits_keep_ordered_corner_geometry_and_unique_position_topology (infrastructure.test_shell_correction_normals.NormalFieldAcceptance)",
+    "reason": "XGP_NORMALS_REPORT not set; node mode audit required"
+   },
+   {
+    "test": "test_angular_budget_accepts_small_and_rejects_large_normal_rotation (infrastructure.test_shell_correction_normals_adoption.N2wAdoptionAcceptance)",
+    "reason": "XGP_N2W_ADOPTION_REPORT not set; final adoption output required"
+   },
+   {
+    "test": "test_reviewed_angle_pre_post_geometry_and_historical_shape_budget (infrastructure.test_shell_correction_normals_adoption.N2wAdoptionAcceptance)",
+    "reason": "XGP_N2W_ADOPTION_REPORT not set; final adoption output required"
+   },
+   {
+    "test": "test_two_pre_normal_and_two_final_outputs_are_byte_identical (infrastructure.test_shell_correction_normals_adoption.N2wAdoptionAcceptance)",
+    "reason": "XGP_N2W_ADOPTION_REPORT not set; final adoption output required"
+   },
+   {
+    "test": "test_functions_preserve_original_ast_after_parameter_binding (infrastructure.test_shell_correction_stage.HistoricalAlgorithmTests)",
+    "reason": "XGP_SHELL_DRYRUN is not set"
+   },
+   {
+    "test": "test_fixed_resource_manifest_schema (infrastructure.test_shell_correction_stage.ShellStageAcceptance)",
+    "reason": "XGP_SHELL_OUTPUT is not set"
+   },
+   {
+    "test": "test_reviewed_recipe_statistics_and_blender_verification (infrastructure.test_shell_correction_stage.ShellStageAcceptance)",
+    "reason": "XGP_SHELL_OUTPUT is not set"
+   },
+   {
+    "test": "test_cleanup_movements_and_piece_local_operations (infrastructure.test_shell_correction_topology.CorrectedTopologyAcceptance)",
+    "reason": "XGP_TOPOLOGY_OUTPUT not set; new node topology output required"
+   },
+   {
+    "test": "test_no_branches_in_exact_and_1um_controls (infrastructure.test_shell_correction_topology.CorrectedTopologyAcceptance)",
+    "reason": "XGP_TOPOLOGY_OUTPUT not set; new node topology output required"
+   },
+   {
+    "test": "test_open_edges_do_not_exceed_upstream (infrastructure.test_shell_correction_topology.CorrectedTopologyAcceptance)",
+    "reason": "XGP_TOPOLOGY_OUTPUT not set; new node topology output required"
+   },
+   {
+    "test": "test_topology_cleanup_is_the_final_switchable_step (infrastructure.test_shell_correction_topology.CorrectedTopologyAcceptance)",
+    "reason": "XGP_TOPOLOGY_OUTPUT not set; new node topology output required"
+   },
+   {
+    "test": "test_long_sliver_altitude_collapse_keeps_partner_pieces_unwelded (infrastructure.test_shell_correction_topology_probe.CleanupBlenderRegression)",
+    "reason": "XGP_TOPOLOGY_BLENDER not set"
+   },
+   {
+    "test": "test_dryrun_transplant_is_byte_identical (infrastructure.test_shell_correction_transplant.FrozenTransplantTests)",
+    "reason": "XGP_SHELL_DRYRUN not set; frozen node assets required"
+   },
+   {
+    "test": "test_stage_g1_arrays_and_transplant (infrastructure.test_shell_correction_transplant.FrozenTransplantTests)",
+    "reason": "XGP_SHELL_DRYRUN not set; frozen node assets required"
+   },
+   {
+    "test": "test_toolchain_preserves_pinned_blender_and_numeric_versions (infrastructure.test_shell_textures_interface.RecipeContractTest)",
+    "reason": "set XGP_SHELL_TEXTURES_OUTPUT and XGP_SHELL_TEXTURES_SOURCE for scratch output checks"
+   },
+   {
+    "test": "test_native_geometry_correspondence_and_positive_target_frame (infrastructure.test_shell_textures_layout.BlenderLayoutBoundary)",
+    "reason": "set XGP_BLENDER for the pinned native-mesh boundary test"
+   },
+   {
+    "test": "test_prepare_pack_apply_is_invariant_to_fixed_seed_native_permutation (infrastructure.test_shell_textures_layout.BlenderLayoutBoundary)",
+    "reason": "set XGP_BLENDER for the pinned native-mesh boundary test"
+   },
+   {
+    "test": "test_overlap_graph_cover_retains_every_triangle_and_density (infrastructure.test_shell_textures_layout.SourceChartIdentity)",
+    "reason": "set XGP_VISUAL_MESHBASE_CLASSIFIER to the actual chain script"
+   },
+   {
+    "test": "test_overlap_graph_cover_retains_every_triangle_and_density (infrastructure.test_shell_textures_layout.SourceChartIdentity)",
+    "reason": "set scratch source/output variables for exact opacity qualification"
+   },
+   {
+    "test": "test_missing_recipe_stops_generation_but_supplied_fixture_can_be_reused (infrastructure.test_shell_textures_wiring.ShellTextureWiringTest)",
+    "reason": "D-3 implementation is present; missing-stage boundary no longer applies"
+   },
+   {
+    "test": "test_full_collision_versions_match_across_runs_and_creation_dates (infrastructure.test_versioned_stage_determinism.VersionedStageDeterminismTest)",
+    "reason": "set XGP_STAGE_DETERMINISM_VISUAL for the full real collision-stage fixture"
+   },
+   {
+    "test": "test_selected_source_supplies_the_shell_and_packed_scene_is_the_fallback (infrastructure.test_viewer_cycles_worker.ViewerCyclesWorkerTest)",
+    "reason": "set XGP_BLENDER to run the viewer Cycles worker"
+   },
+   {
+    "test": "test_historical_points_directions_steps_and_scores (test_backend_acceptance.FrozenAcceptanceTest)",
+    "reason": "Historical checkout archive is not present"
+   },
+   {
+    "test": "test_historical_points_directions_steps_and_scores (test_backend_acceptance.FrozenAcceptanceTest)",
+    "reason": "Historical checkout archive is not present"
+   },
+   {
+    "test": "test_historical_points_directions_steps_and_scores (test_backend_acceptance.FrozenAcceptanceTest)",
+    "reason": "Historical checkout archive is not present"
+   },
+   {
+    "test": "test_historical_points_directions_steps_and_scores (test_backend_acceptance.FrozenAcceptanceTest)",
+    "reason": "Historical checkout archive is not present"
+   },
+   {
+    "test": "test_historical_points_directions_steps_and_scores (test_backend_acceptance.FrozenAcceptanceTest)",
+    "reason": "Historical checkout archive is not present"
+   },
+   {
+    "test": "test_historical_points_directions_steps_and_scores (test_backend_acceptance.FrozenAcceptanceTest)",
+    "reason": "Historical checkout archive is not present"
+   },
+   {
+    "test": "test_historical_points_directions_steps_and_scores (test_backend_acceptance.FrozenAcceptanceTest)",
+    "reason": "Historical checkout archive is not present"
+   },
+   {
+    "test": "test_historical_points_directions_steps_and_scores (test_backend_acceptance.FrozenAcceptanceTest)",
+    "reason": "Historical checkout archive is not present"
+   },
+   {
+    "test": "test_historical_points_directions_steps_and_scores (test_backend_acceptance.FrozenAcceptanceTest)",
+    "reason": "Historical checkout archive is not present"
+   },
+   {
+    "test": "test_historical_points_directions_steps_and_scores (test_backend_acceptance.FrozenAcceptanceTest)",
+    "reason": "Historical checkout archive is not present"
+   },
+   {
+    "test": "test_historical_points_directions_steps_and_scores (test_backend_acceptance.FrozenAcceptanceTest)",
+    "reason": "Historical checkout archive is not present"
+   },
+   {
+    "test": "test_historical_points_directions_steps_and_scores (test_backend_acceptance.FrozenAcceptanceTest)",
+    "reason": "Historical checkout archive is not present"
+   },
+   {
+    "test": "test_historical_points_directions_steps_and_scores (test_backend_acceptance.FrozenAcceptanceTest)",
+    "reason": "Historical checkout archive is not present"
+   },
+   {
+    "test": "test_historical_points_directions_steps_and_scores (test_backend_acceptance.FrozenAcceptanceTest)",
+    "reason": "Historical checkout archive is not present"
+   },
+   {
+    "test": "test_historical_points_directions_steps_and_scores (test_backend_acceptance.FrozenAcceptanceTest)",
+    "reason": "Historical checkout archive is not present"
+   },
+   {
+    "test": "test_historical_points_directions_steps_and_scores (test_backend_acceptance.FrozenAcceptanceTest)",
+    "reason": "Historical checkout archive is not present"
+   },
+   {
+    "test": "test_historical_points_directions_steps_and_scores (test_backend_acceptance.FrozenAcceptanceTest)",
+    "reason": "Historical checkout archive is not present"
+   },
+   {
+    "test": "test_historical_points_directions_steps_and_scores (test_backend_acceptance.FrozenAcceptanceTest)",
+    "reason": "Historical checkout archive is not present"
+   },
+   {
+    "test": "test_historical_points_directions_steps_and_scores (test_backend_acceptance.FrozenAcceptanceTest)",
+    "reason": "Historical checkout archive is not present"
+   },
+   {
+    "test": "test_historical_points_directions_steps_and_scores (test_backend_acceptance.FrozenAcceptanceTest)",
+    "reason": "Historical checkout archive is not present"
+   },
+   {
+    "test": "test_historical_points_directions_steps_and_scores (test_backend_acceptance.FrozenAcceptanceTest)",
+    "reason": "Historical checkout archive is not present"
+   },
+   {
+    "test": "test_historical_points_directions_steps_and_scores (test_backend_acceptance.FrozenAcceptanceTest)",
+    "reason": "Historical checkout archive is not present"
+   },
+   {
+    "test": "test_historical_points_directions_steps_and_scores (test_backend_acceptance.FrozenAcceptanceTest)",
+    "reason": "Historical checkout archive is not present"
+   },
+   {
+    "test": "test_historical_points_directions_steps_and_scores (test_backend_acceptance.FrozenAcceptanceTest)",
+    "reason": "Historical checkout archive is not present"
+   },
+   {
+    "test": "test_historical_points_directions_steps_and_scores (test_backend_acceptance.FrozenAcceptanceTest)",
+    "reason": "Historical checkout archive is not present"
+   },
+   {
+    "test": "test_historical_points_directions_steps_and_scores (test_backend_acceptance.FrozenAcceptanceTest)",
+    "reason": "Historical checkout archive is not present"
+   },
+   {
+    "test": "test_all_discontinuities_and_partial_asymmetric_mapping (test_backend_torch_signals.TorchSignalsTest)",
+    "reason": "Optional torch is not installed"
+   },
+   {
+    "test": "test_both_cpu_dtypes_match_oracle_and_preserve_pair (test_backend_torch_signals.TorchSignalsTest)",
+    "reason": "Optional torch is not installed"
+   },
+   {
+    "test": "test_masks_and_invalid_inputs (test_backend_torch_signals.TorchSignalsTest)",
+    "reason": "Optional torch is not installed"
+   },
+   {
+    "test": "test_all_core_channels_in_dashboard_and_teleop (test_teleop_overlay_browser.OverlayBrowserTest)",
+    "reason": "Browser acceptance requires Playwright; system Chrome end-to-end tests run locally"
+   },
+   {
+    "test": "test_local_file_is_ignored (test_teleop_site.SiteTest)",
+    "reason": "The runtime image lacks Git metadata; verify ignore rules in a local checkout"
+   }
+  ],
+  "mujoco_pytest_tail": [
+   "============================== 33 passed in 9.23s =============================="
+  ],
+  "node_tail": [
+   "# tests 35",
+   "# suites 0",
+   "# pass 35",
+   "# fail 0",
+   "# cancelled 0",
+   "# skipped 0",
+   "# todo 0",
+   "# duration_ms 370.65534"
+  ]
+ },
+ "scene_injection_matrix": {
+  "note": "pre-existing: identical non-bit-exact physics on a3/a4/a5 with v0.4.3 or v0.5.0 code, relay detached or enhanced determinism; cause not established",
+  "runs": {
+   "a3_v043": {
+    "mode": "normal",
+    "sapien": "3.0.3+concon.physx5.6.1.a3",
+    "package": "043/checkout",
+    "physics_exact": false,
+    "physics_max_absolute_delta": 7.602058410644531,
+    "first_divergent_step": 0,
+    "settings_equal": true,
+    "pixel_invariance_passed": true
+   },
+   "a3_v050": {
+    "mode": "normal",
+    "sapien": "3.0.3+concon.physx5.6.1.a3",
+    "package": "050/checkout",
+    "physics_exact": false,
+    "physics_max_absolute_delta": 7.602058410644531,
+    "first_divergent_step": 0,
+    "settings_equal": true,
+    "pixel_invariance_passed": true
+   },
+   "a4_v050": {
+    "mode": "normal",
+    "sapien": "3.0.3+concon.physx5.6.1.a4",
+    "package": "050/checkout",
+    "physics_exact": false,
+    "physics_max_absolute_delta": 7.602058410644531,
+    "first_divergent_step": 0,
+    "settings_equal": true,
+    "pixel_invariance_passed": true
+   },
+   "a5_v050": {
+    "mode": "normal",
+    "sapien": "3.0.3+concon.physx5.6.1.a5",
+    "package": "050/checkout",
+    "physics_exact": false,
+    "physics_max_absolute_delta": 7.602058410644531,
+    "first_divergent_step": 0,
+    "settings_equal": true,
+    "pixel_invariance_passed": true
+   },
+   "a5_v050_enhanced_determinism": {
+    "mode": "normal",
+    "sapien": "3.0.3+concon.physx5.6.1.a5",
+    "package": "050/checkout",
+    "physics_exact": false,
+    "physics_max_absolute_delta": 7.602058410644531,
+    "first_divergent_step": 0,
+    "settings_equal": true,
+    "pixel_invariance_passed": true
+   },
+   "a5_v050_relay_detached": {
+    "mode": "detached",
+    "sapien": "3.0.3+concon.physx5.6.1.a5",
+    "package": "050/checkout",
+    "physics_exact": false,
+    "physics_max_absolute_delta": 7.602058410644531,
+    "first_divergent_step": 0,
+    "settings_equal": true,
+    "pixel_invariance_passed": true
+   },
+   "a5_v050_repeat": {
+    "mode": "normal",
+    "sapien": "3.0.3+concon.physx5.6.1.a5",
+    "package": "050/checkout",
+    "physics_exact": false,
+    "physics_max_absolute_delta": 7.602058410644531,
+    "first_divergent_step": 0,
+    "settings_equal": true,
+    "pixel_invariance_passed": true
+   }
+  }
+ },
+ "private_string_scan": {
+  "assets": [
+   "xbox_gamepad_physics-0.5.0-py3-none-any.whl",
+   "xbox_gamepad_physics-resources-0.5.0.zip"
+  ],
+  "files_scanned": 318,
+  "private_patterns": 10,
+  "text_hits": [],
+  "binary_hits": [
+   {
+    "file": "xbox_gamepad_physics-resources-0.5.0.zip",
+    "line": 10625,
+    "pattern": 5
+   },
+   {
+    "file": "xbox_gamepad_physics-resources-0.5.0.zip",
+    "line": 34360,
+    "pattern": 5
+   },
+   {
+    "file": "xbox_gamepad_physics-resources-0.5.0.zip",
+    "line": 112276,
+    "pattern": 5
+   },
+   {
+    "file": "xbox_gamepad_physics-resources-0.5.0.zip!assets/xbox_one_s/shell_textures/2026-11-29-0af89466/textures/specular_intensity.png",
+    "line": 777,
+    "pattern": 5
+   },
+   {
+    "file": "xbox_gamepad_physics-resources-0.5.0.zip!assets/xbox_one_s/shell_textures/2026-11-29-0af89466/xbox_one_s_controllergamepad_animated.retextured.glb",
+    "line": 37871,
+    "pattern": 5
+   },
+   {
+    "file": "xbox_gamepad_physics-resources-0.5.0.zip!assets/xbox_one_s/static_visual/2026-11-29-eacb24fb/Xbox_One_S_BatonyRobson_STATIC_VISUAL_UNCALIBRATED.glb",
+    "line": 18555,
+    "pattern": 5
+   },
+   {
+    "file": "xbox_gamepad_physics-resources-0.5.0.zip!assets/xbox_one_s/visual_meshbase/2026-11-29-ea4822b0/visual_meshbase.glb",
+    "line": 18555,
+    "pattern": 5
+   }
+  ],
+  "binary_hits_triage": "All 7 hits are one 3-character pattern in binary data. Four are in the unpacked files: the compressed pixel bytes of shell_textures/2026-11-29-0af89466/textures/specular_intensity.png and the same PNG embedded in three GLBs; the bytes around each match are not text. Three are in the raw zip bytes, inside compressed member data; no member file name matches the pattern. Chance byte matches, not text.",
+  "review_items": [
+   {
+    "file": "xbox_gamepad_physics/build_data/references/1708_dimensions.json",
+    "kind": "ipv4",
+    "value": "23.209.218.63"
+   },
+   {
+    "file": "xbox_gamepad_physics/build_data/references/robotwin_v042_policy.json",
+    "kind": "abs_path",
+    "value": "tests/acceptance/robotwin/data/v042_compatibility_protocol.json (repo-relative; matched by the absolute-path heuristic)"
+   },
+   {
+    "file": "xbox_gamepad_physics/build_data/references/stick_envelope.json",
+    "kind": "ipv4",
+    "value": "13.225.134.62"
+   },
+   {
+    "file": "xbox_gamepad_physics/build_data/references/stick_envelope.json",
+    "kind": "ipv4",
+    "value": "223.5.5.5"
+   },
+   {
+    "file": "xbox_gamepad_physics/resources.py",
+    "kind": "ipv4",
+    "value": "127.0.0.1"
+   },
+   {
+    "file": "xbox_gamepad_physics/teleop/remote.py",
+    "kind": "ipv4",
+    "value": "0.0.0.0"
+   },
+   {
+    "file": "xbox_gamepad_physics/teleop/remote.py",
+    "kind": "ipv4",
+    "value": "127.0.0.1"
+   },
+   {
+    "file": "xbox_gamepad_physics/teleop/remote_session.py",
+    "kind": "ipv4",
+    "value": "127.0.0.1"
+   },
+   {
+    "file": "xbox_gamepad_physics/teleop/site.py",
+    "kind": "ipv4",
+    "value": "0.0.0.0"
+   },
+   {
+    "file": "xbox_gamepad_physics/teleop/site.py",
+    "kind": "ipv4",
+    "value": "127.0.0.1"
+   },
+   {
+    "file": "xbox_gamepad_physics/teleop/stream/gateway.py",
+    "kind": "ipv4",
+    "value": "127.0.0.1"
+   },
+   {
+    "file": "xbox_gamepad_physics/web/server.py",
+    "kind": "ipv4",
+    "value": "127.0.0.1"
+   },
+   {
+    "file": "xbox_gamepad_physics/web/static/viewer_design.json",
+    "kind": "ipv4",
+    "value": "104.16.10.34"
+   }
+  ],
+  "review_triage": "Public download-provenance IPs and the DoH resolver in reference records, localhost/any-address defaults in teleop and web code, and a repo-relative path matched by the absolute-path heuristic; all already shipped in v0.4.3.",
+  "passed_text": true,
+  "scanned_artifacts": "final wheel 81943b79..., final zip bb9b6e93..."
+ },
+ "known_failures": {
+  "robotwin": "production config: frozen T4 Pair (1 and 4 ms); without the external-force option also L3, R3 at 4 ms and cone right +Y 5/6 at 1 ms (accepted)",
+  "mujoco": "frozen T4 Pair",
+  "isaac": "historical 23/26 (Guide, Pair, R3); not rerun"
+ }
+}
