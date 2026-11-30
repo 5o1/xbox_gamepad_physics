@@ -15,6 +15,13 @@
       "scope": "1708 D-pad removal, removable stick caps, bumper retention, connect/sync control identity and rubber button backing",
       "limitation": "No force curves or joint frame dimensions. Do not import apparent screw-length typos as dimensions."
     },
+    "fcc_1708_int_photos_config_f": {
+      "url": "https://fccid.io/C3K1708/Internal-Photos/Int-Photos-1708-C2PC-120816-Config-F-3244928",
+      "kind": "regulatory_internal_photos",
+      "locator": "Exhibit 'Int Photos_1708_C2PC_120816_Config F' p.9: front PCB M1011747-001; small side-actuated switch SW2 at the top edge, plunger facing the edge",
+      "scope": "1708 front-PCB switch layout; SW2 is the connect/sync (Pair) switch by position (inference, R1 2026-11-29 switch-mechanism review)",
+      "limitation": "Identification by position only; no dimensions, force, travel or part number."
+    },
     "w3c_gamepad_standard_mapping": {
       "url": "https://www.w3.org/TR/2025/WD-gamepad-20250710/#remapping",
       "kind": "primary_standard",

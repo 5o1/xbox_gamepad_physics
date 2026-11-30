@@ -43,6 +43,31 @@ class KinematicsTest(unittest.TestCase):
         pair = next(joint for joint in self.profile["joints"] if joint["id"] == "pair_press")
         self.assertEqual(pair["driver"]["kind"], "physical_event")
 
+    def test_prismatic_press_axes_from_geometry(self):
+        """Press signs come from geometry: only Pair flips its animation sign; every other axis is unchanged."""
+        import json
+        motion = json.loads((ROOT / "references/xbox_one_s_artist_animation_summary.json").read_text())
+        bones = {item["bone"]: item for item in motion["actions"][0]["bones"]}
+        parameters = self.evidence["parameters"]
+        prismatic = {joint["id"]: joint for joint in self.profile["joints"] if joint["type"] == "prismatic"}
+        self.assertEqual(len(prismatic), 12)
+        for joint_id, joint in prismatic.items():
+            if joint_id.endswith("_stick_click"):
+                self.assertEqual(joint["axis_source"], [0.0, 0.0, -1.0])
+                tests = parameters["stick_click_axis"]["derivation"]["inputs"]["press_test"]
+                self.assertTrue(all(record["sign"] == 1 for record in tests.values()))
+                continue
+            control = joint_id[:-len("_press")]
+            animation = builder.unit(bones[builder.CONTROL_TO_BONE[control]]["peak_translation"]["vector_native"])
+            expected = [-x for x in animation] if joint_id == "pair_press" else animation
+            self.assertEqual(joint["axis_source"], expected, joint_id)  # exact: unchanged except Pair
+            record = parameters[joint["axis_parameter_ref"]]["derivation"]["inputs"]
+            self.assertEqual(record["press_test"]["sign"], -1 if joint_id == "pair_press" else 1)
+            self.assertEqual(record["animation_sign_agrees"], joint_id != "pair_press")
+        pair_evidence = parameters["pair_motion_axis"]["evidence"]
+        self.assertIn("ifixit_1708_buttons", pair_evidence)
+        self.assertIn("fcc_1708_int_photos_config_f", pair_evidence)
+
     def test_every_joint_parameter_is_bound_and_unknown_dynamics_are_null(self):
         parameters = self.evidence["parameters"]
         for joint in self.profile["joints"]:

@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 
 from .asset_spec import W3C_BROWSER_CHANNEL_DEFINITIONS
+from .press_direction import press_sign, read_obj
 from ..asset_versions import resolve_asset
 
 
@@ -151,6 +152,18 @@ def build(output: Path | None = None, *, inputs: Path = ROOT, evidence: Path = D
     require(set(PART_TO_CONTROL) == {item["name"] for item in inventory["objects"]}, "part mapping is incomplete")
 
     objects = {item["name"]: item for item in inventory["objects"]}
+    static_dir = STATIC_INVENTORY.parent
+    control_to_part = {control: name for name, control in PART_TO_CONTROL.items()}
+    shell_geometry = read_obj(static_dir / objects[control_to_part["shell"]]["file"])
+
+    def press_test(control, axis):
+        """Geometric press sign for a prismatic control along the line ``axis`` (source world frame)."""
+        vertices, faces = read_obj(static_dir / objects[control_to_part[control]]["file"])
+        record = press_sign(vertices, faces, *shell_geometry, axis)
+        record["geometry"] = {"control": objects[control_to_part[control]]["file"],
+                              "shell": objects[control_to_part["shell"]]["file"],
+                              "frame": "static visual export, source world frame (native units)"}
+        return record
     bounds_min = [min(item["bounds_native"][0][axis] for item in objects.values()) for axis in range(3)]
     bounds_max = [max(item["bounds_native"][1][axis] for item in objects.values()) for axis in range(3)]
     extents = [bounds_max[axis] - bounds_min[axis] for axis in range(3)]
@@ -280,15 +293,24 @@ def build(output: Path | None = None, *, inputs: Path = ROOT, evidence: Path = D
                 uncertainty=face_measurement["uncertainty"],
                 applicability=face_measurement["per_control_applicability"][control],
             )
-        direction = unit(bones[CONTROL_TO_BONE[control]]["peak_translation"]["vector_native"])
+        animation = unit(bones[CONTROL_TO_BONE[control]]["peak_translation"]["vector_native"])
+        geometric = press_test(control, animation)
+        direction = [geometric["sign"] * component for component in animation]
+        evidence_ids = ["batony_artist_motion_prior", "batony_xbox_one_s_visual"]
+        if control == "pair":
+            # The artist animation moves the connect cap outward (+Y); the 1708 hardware has a
+            # side-actuated switch at the top edge pressed inward (R1, 2026-11-29).
+            evidence_ids += ["ifixit_1708_buttons", "fcc_1708_int_photos_config_f"]
         parameters[f"{control}_motion_axis"] = parameter(
             value=direction,
             unit_name="unit_vector_in_source_world_frame",
             status="estimated",
-            evidence=["batony_artist_motion_prior"],
+            evidence=evidence_ids,
             derivation={
-                "method": "Normalize the peak neutral-relative artist translation vector.",
-                "inputs": {"control": control, "bone": CONTROL_TO_BONE[control]},
+                "method": ("Line of the peak neutral-relative artist translation vector; sign from the geometric "
+                           "press test (pressing moves the control into the controller shell), not from the animation."),
+                "inputs": {"control": control, "bone": CONTROL_TO_BONE[control], "animation_direction": animation,
+                           "animation_sign_agrees": geometric["sign"] == 1, "press_test": geometric},
             },
             uncertainty=None,
             applicability="Estimated appearance-preview translation direction only; not a measured guide axis.",
@@ -345,6 +367,9 @@ def build(output: Path | None = None, *, inputs: Path = ROOT, evidence: Path = D
                 applicability="Estimated appearance-preview separable control basis; not a measured gimbal axis.",
             )
 
+    click_tests = {control: press_test(control, [0.0, 0.0, -1.0]) for control in ("left_stick", "right_stick")}
+    require(all(record["sign"] == 1 for record in click_tests.values()),
+            "stick click axis [0, 0, -1] does not press into the shell")
     parameters["stick_click_axis"] = parameter(
         value=[0.0, 0.0, -1.0],
         unit_name="unit_vector_in_source_world_frame",
@@ -352,7 +377,8 @@ def build(output: Path | None = None, *, inputs: Path = ROOT, evidence: Path = D
         evidence=["batony_xbox_one_s_visual"],
         derivation={
             "method": "Owner decision 2026-11-05: translate along the inward neutral shaft direction fixed in the shell, before both tilt joints.",
-            "inputs": {"source_frame": "blender_source_z_up_right_handed", "artist_click_animation": None},
+            "inputs": {"source_frame": "blender_source_z_up_right_handed", "artist_click_animation": None,
+                       "press_test": click_tests},
         },
         uncertainty=None,
         applicability="Adopted generic push-switch kinematics, not measured Xbox 1708 transmission. The artist asset has no verified stick-click animation.",
@@ -486,7 +512,7 @@ def build(output: Path | None = None, *, inputs: Path = ROOT, evidence: Path = D
 
     def simple_translation(control, channel):
         record = parameters[f"{control}_travel"]
-        direction = unit(bones[CONTROL_TO_BONE[control]]["peak_translation"]["vector_native"])
+        direction = parameters[f"{control}_motion_axis"]["value"]
         add_joint({
             "id": f"{control}_press", "node": node_by_control[control]["source_node"],
             "type": "prismatic", "axis_source": direction, "pivot_source_m": pivot(control),
@@ -562,7 +588,7 @@ def build(output: Path | None = None, *, inputs: Path = ROOT, evidence: Path = D
     })
 
     pair_record = parameters["pair_travel"]
-    pair_direction = unit(bones[CONTROL_TO_BONE["pair"]]["peak_translation"]["vector_native"])
+    pair_direction = parameters["pair_motion_axis"]["value"]
     add_joint({
         "id": "pair_press", "node": node_by_control["pair"]["source_node"], "type": "prismatic",
         "axis_source": pair_direction, "pivot_source_m": pivot("pair"),
