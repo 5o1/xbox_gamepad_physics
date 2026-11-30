@@ -110,9 +110,11 @@ def nodes(inputs: Path, *, evidence: Path = DATA_ROOT, calibration=None, asset_t
             proof("references/1708_dimensions.json"), proof("references/stick_envelope.json"),
             proof("references/catalog.json"), proof("assets/asset_index.json"),
             proof("references/1708_face_button_travel.json"),
+            # Static part geometry decides each prismatic press sign (press_direction).
+            *(str(path) for path in sorted(static.glob("*.obj"))),
         ), (), RESOURCE_OUTPUTS["kinematics"],
              lambda out, root: _generator("build_kinematics", out, inputs=inputs, evidence=evidence),
-             code("build_kinematics", "asset_spec", "paths")),
+             code("build_kinematics", "asset_spec", "paths", "press_direction")),
         Node("common_motion", (str(policy),), ("kinematics",),
              RESOURCE_OUTPUTS["common_motion"],
              lambda out, root: _generator("build_common_motion", out / "full_controls.json", kinematics=kin(root), source=policy),
