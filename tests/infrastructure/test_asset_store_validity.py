@@ -106,6 +106,16 @@ class AssetStoreValidityTest(unittest.TestCase):
         self.assertTrue(report["default_resolved"]["collision_meshbase"])
         self.assertTrue(report["default_resolved"]["collision_coacd"])
 
+    def test_every_file_a_version_lists_is_in_the_checkout(self):
+        # Repository-wide ignores (e.g. *.obj) can silently drop a new version's
+        # payload from a commit; a checkout must carry every listed file.
+        missing = []
+        for record in sorted((ROOT / "assets/xbox_one_s").glob("*/*/version.json")):
+            for name in json.loads(record.read_text()).get("files", {}):
+                if not (record.parent / name).is_file():
+                    missing.append(f"{record.parent.relative_to(ROOT)}/{name}")
+        self.assertEqual(missing, [])
+
 
 if __name__ == "__main__":
     unittest.main()
