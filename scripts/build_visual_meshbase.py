@@ -23,6 +23,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
 from xbox_gamepad_physics.asset_versions import resolve_asset
+from xbox_gamepad_physics.builders.texture_coverage import covered_texels
 
 EXPERIMENT = "build/experiments/visual_meshbase_20261015"
 SOURCE_URL = "https://sketchfab.com/3d-models/xbox-one-s-controllergamepad-animated-a62cf7475b7d4ead9fbf1a86e5a2b6a4"
@@ -68,25 +69,6 @@ def accessor(d, binary, index):
 def image_bytes(d, binary, index):
     v = d['bufferViews'][d['images'][index]['bufferView']]
     return binary[v.get('byteOffset', 0):v.get('byteOffset', 0)+v['byteLength']]
-
-def covered_texels(tri, width, height):
-    """Exact triangle-square SAT up to float64 roundoff, including touching."""
-    tri = tri.astype(np.float64) * [width, height]
-    lower = np.floor(tri.min(axis=0)).astype(int)-1
-    upper = np.ceil(tri.max(axis=0)).astype(int)
-    x, y = np.meshgrid(np.arange(lower[0], upper[0]+1), np.arange(lower[1], upper[1]+1))
-    x, y = x.ravel(), y.ravel()
-    centers = np.column_stack((x+.5, y+.5))
-    keep = np.ones(len(x), dtype=bool)
-    axes = [np.array([1., 0.]), np.array([0., 1.])]
-    edges = np.roll(tri, -1, axis=0)-tri
-    axes += [np.array([-edge[1], edge[0]]) for edge in edges if np.any(edge)]
-    for axis in axes:
-        projected = tri @ axis
-        box = centers @ axis
-        radius = .5*np.abs(axis).sum()
-        keep &= (box+radius >= projected.min()-1e-9) & (box-radius <= projected.max()+1e-9)
-    return x[keep], y[keep]
 
 def seam_gate(document, binary, partitions):
     boundaries, unsafe_edges, shared_vertices = [], [], []

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
+from ..texture_coverage import covered_texels
 from .bake import ROLES
 
 
@@ -38,7 +39,6 @@ def owned_coverage(triangles, width, margin):
     bottom-left bake buffers. This includes slivers with no pixel-center hit.
     """
     from scipy.ndimage import maximum_filter
-    from .coverage import chain_footprint
     triangles = np.asarray(triangles, dtype=np.float32)
     if triangles.shape != (len(triangles), 3, 2) or not len(triangles):
         raise ValueError('Target coverage requires nonempty UV triangles')
@@ -47,10 +47,9 @@ def owned_coverage(triangles, width, margin):
     count = raster(triangles, width)
     gltf = triangles.copy()
     gltf[:, :, 1] = 1 - gltf[:, :, 1]
-    footprint = chain_footprint()
     shell = np.zeros((width, width), dtype=bool)
     for triangle in gltf:
-        x, y = footprint(triangle, width, width)
+        x, y = covered_texels(triangle, width, width)
         shell[width - 1 - (y % width), x % width] = True
     owned = maximum_filter(shell, size=2 * margin + 1, mode='constant') > 0
     return shell, owned, count

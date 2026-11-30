@@ -1,0 +1,1031 @@
+{
+  "status": "review_candidate",
+  "source": "reviewed STATIC_VISUAL, not reconstructed author material",
+  "authored_material": {
+    "alphaMode": "BLEND",
+    "doubleSided": true,
+    "emissiveFactor": [
+      1,
+      1,
+      1
+    ],
+    "emissiveTexture": {
+      "index": 0
+    },
+    "extensions": {
+      "KHR_materials_emissive_strength": {
+        "emissiveStrength": 10
+      },
+      "KHR_materials_specular": {
+        "specularTexture": {
+          "index": 1
+        }
+      }
+    },
+    "name": "XBox_Gamepad_by_Batony_Robson",
+    "normalTexture": {
+      "index": 2
+    },
+    "occlusionTexture": {
+      "index": 3,
+      "strength": 0.740603506565094
+    },
+    "pbrMetallicRoughness": {
+      "baseColorTexture": {
+        "index": 4
+      },
+      "metallicRoughnessTexture": {
+        "index": 3
+      }
+    }
+  },
+  "materials": [
+    {
+      "alphaMode": "OPAQUE",
+      "doubleSided": true,
+      "emissiveFactor": [
+        1,
+        1,
+        1
+      ],
+      "emissiveTexture": {
+        "index": 0
+      },
+      "extensions": {
+        "KHR_materials_emissive_strength": {
+          "emissiveStrength": 10
+        },
+        "KHR_materials_specular": {
+          "specularTexture": {
+            "index": 1
+          }
+        }
+      },
+      "name": "material_0_OPAQUE",
+      "normalTexture": {
+        "index": 2
+      },
+      "occlusionTexture": {
+        "index": 3,
+        "strength": 0.740603506565094
+      },
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 4
+        },
+        "metallicRoughnessTexture": {
+          "index": 3
+        }
+      }
+    },
+    {
+      "alphaMode": "BLEND",
+      "doubleSided": true,
+      "emissiveFactor": [
+        1,
+        1,
+        1
+      ],
+      "emissiveTexture": {
+        "index": 0
+      },
+      "extensions": {
+        "KHR_materials_emissive_strength": {
+          "emissiveStrength": 10
+        },
+        "KHR_materials_specular": {
+          "specularTexture": {
+            "index": 1
+          }
+        }
+      },
+      "name": "material_0_BLEND",
+      "normalTexture": {
+        "index": 2
+      },
+      "occlusionTexture": {
+        "index": 3,
+        "strength": 0.740603506565094
+      },
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 4
+        },
+        "metallicRoughnessTexture": {
+          "index": 3
+        }
+      }
+    },
+    {
+      "alphaMode": "OPAQUE",
+      "doubleSided": true,
+      "emissiveFactor": [
+        1,
+        1,
+        1
+      ],
+      "emissiveTexture": {
+        "index": 5
+      },
+      "extensions": {
+        "KHR_materials_emissive_strength": {
+          "emissiveStrength": 10
+        },
+        "KHR_materials_specular": {
+          "specularTexture": {
+            "index": 6
+          }
+        }
+      },
+      "name": "material_1_OPAQUE",
+      "normalTexture": {
+        "index": 7
+      },
+      "occlusionTexture": {
+        "index": 8,
+        "strength": 0.740603506565094
+      },
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 9
+        },
+        "metallicRoughnessTexture": {
+          "index": 8
+        }
+      }
+    },
+    {
+      "alphaMode": "BLEND",
+      "doubleSided": true,
+      "emissiveFactor": [
+        1,
+        1,
+        1
+      ],
+      "emissiveTexture": {
+        "index": 5
+      },
+      "extensions": {
+        "KHR_materials_emissive_strength": {
+          "emissiveStrength": 10
+        },
+        "KHR_materials_specular": {
+          "specularTexture": {
+            "index": 6
+          }
+        }
+      },
+      "name": "material_1_BLEND",
+      "normalTexture": {
+        "index": 7
+      },
+      "occlusionTexture": {
+        "index": 8,
+        "strength": 0.740603506565094
+      },
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 9
+        },
+        "metallicRoughnessTexture": {
+          "index": 8
+        }
+      }
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0
+    },
+    {
+      "sampler": 0,
+      "source": 1
+    },
+    {
+      "sampler": 0,
+      "source": 2
+    },
+    {
+      "sampler": 0,
+      "source": 3
+    },
+    {
+      "sampler": 0,
+      "source": 4
+    },
+    {
+      "sampler": 0,
+      "source": 5
+    },
+    {
+      "sampler": 0,
+      "source": 6
+    },
+    {
+      "sampler": 0,
+      "source": 7
+    },
+    {
+      "sampler": 0,
+      "source": 8
+    },
+    {
+      "sampler": 0,
+      "source": 9
+    }
+  ],
+  "images": [
+    {
+      "bufferView": 4,
+      "mimeType": "image/png",
+      "name": "Image_2"
+    },
+    {
+      "bufferView": 5,
+      "mimeType": "image/png",
+      "name": "Image_4"
+    },
+    {
+      "bufferView": 6,
+      "mimeType": "image/png",
+      "name": "Image_3"
+    },
+    {
+      "bufferView": 7,
+      "mimeType": "image/png",
+      "name": "Image_1"
+    },
+    {
+      "bufferView": 8,
+      "mimeType": "image/png",
+      "name": "Image_0"
+    },
+    {
+      "bufferView": 29,
+      "mimeType": "image/png",
+      "name": "shell_emissive"
+    },
+    {
+      "bufferView": 30,
+      "mimeType": "image/png",
+      "name": "shell_specular_intensity"
+    },
+    {
+      "bufferView": 31,
+      "mimeType": "image/png",
+      "name": "shell_normal"
+    },
+    {
+      "bufferView": 32,
+      "mimeType": "image/png",
+      "name": "shell_metallic_roughness"
+    },
+    {
+      "bufferView": 33,
+      "mimeType": "image/png",
+      "name": "shell_base_color"
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987
+    }
+  ],
+  "texture_roles": {
+    "baseColor": {
+      "texture": 4,
+      "channels": "RGB sRGB; A linear coverage",
+      "color_space": "sRGB RGB / linear A"
+    },
+    "emissive": {
+      "texture": 0,
+      "channels": "RGB",
+      "color_space": "sRGB"
+    },
+    "normal": {
+      "texture": 2,
+      "channels": "RGB tangent-space normal",
+      "color_space": "linear"
+    },
+    "occlusion": {
+      "texture": 3,
+      "channels": "R",
+      "color_space": "linear"
+    },
+    "roughness": {
+      "texture": 3,
+      "channels": "G",
+      "color_space": "linear"
+    },
+    "metallic": {
+      "texture": 3,
+      "channels": "B",
+      "color_space": "linear"
+    },
+    "specular": {
+      "texture": 1,
+      "channels": "A",
+      "color_space": "linear"
+    }
+  },
+  "factors": {
+    "baseColor": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "metallic": 1,
+    "roughness": 1,
+    "normalScale": 1,
+    "emissive": [
+      1,
+      1,
+      1
+    ],
+    "emissiveStrength": 10,
+    "occlusionStrength": 0.740603506565094,
+    "specularFactor": 1,
+    "specularColorFactor": [
+      1,
+      1,
+      1
+    ]
+  },
+  "factor_evidence": "Explicit STATIC_VISUAL values; omitted values are glTF/KHR defaults, not simulator defaults.",
+  "doubleSided": true,
+  "physical_parameters": null,
+  "constant_opacity": {
+    "material": "BLEND",
+    "value": 0.25098039215686274,
+    "numerator": 64,
+    "denominator": 255,
+    "units": "dimensionless linear coverage",
+    "source": {
+      "description": "Exact UV coverage for this source material.",
+      "statistics": {
+        "faces": 256,
+        "exact_alpha_min": 64,
+        "exact_alpha_max": 64,
+        "image_size": [
+          2048,
+          2048
+        ]
+      }
+    },
+    "usage": "For backends routing transparent passes by constant opacity, including SAPIEN raster and MuJoCo classic.",
+    "sapien": "SAPIEN 3.0.3 material.base_color.a selects the pass. With a base-color texture, gbuffer1.frag:85-94,205 takes texture RGBA directly and does not multiply constant alpha; keep source RGBA and visibility 1.",
+    "sapien_source": "https://github.com/haosulab/sapien-vulkan-2/blob/2ad24e1e96d88d3dd00fb1a7821ffcef42ab1ed9/src/renderer/renderer.cpp#L765",
+    "shader_evidence": "build/experiments/visual_meshbase_20261015/ruling4/sources/installed_shader/gbuffer1.frag",
+    "mujoco": "Use RGB-only base texture plus BLEND material rgba.a=64/255, applied once.",
+    "gltf": "Keep GLB baseColorFactor.a=1: source texture already contains 64/255. Do not multiply twice; Cycles GLB is unchanged."
+  },
+  "specular_texture_field": "specularTexture",
+  "specular_note": "STATIC_VISUAL uses KHR_materials_specular.specularTexture. specularColorTexture stores RGB sRGB; specularTexture stores A linear. Preserve the selected input representation.",
+  "scope": "Appearance only; no contact, dynamics, kinematic, or RL validation.",
+  "material_sources": [
+    0,
+    0,
+    1,
+    1
+  ],
+  "material_descriptions": [
+    {
+      "status": "review_candidate",
+      "source": "reviewed STATIC_VISUAL, not reconstructed author material",
+      "authored_material": {
+        "alphaMode": "BLEND",
+        "doubleSided": true,
+        "emissiveFactor": [
+          1,
+          1,
+          1
+        ],
+        "emissiveTexture": {
+          "index": 0
+        },
+        "extensions": {
+          "KHR_materials_emissive_strength": {
+            "emissiveStrength": 10
+          },
+          "KHR_materials_specular": {
+            "specularTexture": {
+              "index": 1
+            }
+          }
+        },
+        "name": "XBox_Gamepad_by_Batony_Robson",
+        "normalTexture": {
+          "index": 2
+        },
+        "occlusionTexture": {
+          "index": 3,
+          "strength": 0.740603506565094
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 4
+          },
+          "metallicRoughnessTexture": {
+            "index": 3
+          }
+        }
+      },
+      "materials": [
+        {
+          "alphaMode": "OPAQUE",
+          "doubleSided": true,
+          "emissiveFactor": [
+            1,
+            1,
+            1
+          ],
+          "emissiveTexture": {
+            "index": 0
+          },
+          "extensions": {
+            "KHR_materials_emissive_strength": {
+              "emissiveStrength": 10
+            },
+            "KHR_materials_specular": {
+              "specularTexture": {
+                "index": 1
+              }
+            }
+          },
+          "name": "material_0_OPAQUE",
+          "normalTexture": {
+            "index": 2
+          },
+          "occlusionTexture": {
+            "index": 3,
+            "strength": 0.740603506565094
+          },
+          "pbrMetallicRoughness": {
+            "baseColorTexture": {
+              "index": 4
+            },
+            "metallicRoughnessTexture": {
+              "index": 3
+            }
+          }
+        },
+        {
+          "alphaMode": "BLEND",
+          "doubleSided": true,
+          "emissiveFactor": [
+            1,
+            1,
+            1
+          ],
+          "emissiveTexture": {
+            "index": 0
+          },
+          "extensions": {
+            "KHR_materials_emissive_strength": {
+              "emissiveStrength": 10
+            },
+            "KHR_materials_specular": {
+              "specularTexture": {
+                "index": 1
+              }
+            }
+          },
+          "name": "material_0_BLEND",
+          "normalTexture": {
+            "index": 2
+          },
+          "occlusionTexture": {
+            "index": 3,
+            "strength": 0.740603506565094
+          },
+          "pbrMetallicRoughness": {
+            "baseColorTexture": {
+              "index": 4
+            },
+            "metallicRoughnessTexture": {
+              "index": 3
+            }
+          }
+        }
+      ],
+      "textures": [
+        {
+          "sampler": 0,
+          "source": 0
+        },
+        {
+          "sampler": 0,
+          "source": 1
+        },
+        {
+          "sampler": 0,
+          "source": 2
+        },
+        {
+          "sampler": 0,
+          "source": 3
+        },
+        {
+          "sampler": 0,
+          "source": 4
+        },
+        {
+          "sampler": 0,
+          "source": 5
+        },
+        {
+          "sampler": 0,
+          "source": 6
+        },
+        {
+          "sampler": 0,
+          "source": 7
+        },
+        {
+          "sampler": 0,
+          "source": 8
+        },
+        {
+          "sampler": 0,
+          "source": 9
+        }
+      ],
+      "images": [
+        {
+          "bufferView": 4,
+          "mimeType": "image/png",
+          "name": "Image_2"
+        },
+        {
+          "bufferView": 5,
+          "mimeType": "image/png",
+          "name": "Image_4"
+        },
+        {
+          "bufferView": 6,
+          "mimeType": "image/png",
+          "name": "Image_3"
+        },
+        {
+          "bufferView": 7,
+          "mimeType": "image/png",
+          "name": "Image_1"
+        },
+        {
+          "bufferView": 8,
+          "mimeType": "image/png",
+          "name": "Image_0"
+        },
+        {
+          "bufferView": 29,
+          "mimeType": "image/png",
+          "name": "shell_emissive"
+        },
+        {
+          "bufferView": 30,
+          "mimeType": "image/png",
+          "name": "shell_specular_intensity"
+        },
+        {
+          "bufferView": 31,
+          "mimeType": "image/png",
+          "name": "shell_normal"
+        },
+        {
+          "bufferView": 32,
+          "mimeType": "image/png",
+          "name": "shell_metallic_roughness"
+        },
+        {
+          "bufferView": 33,
+          "mimeType": "image/png",
+          "name": "shell_base_color"
+        }
+      ],
+      "samplers": [
+        {
+          "magFilter": 9729,
+          "minFilter": 9987
+        }
+      ],
+      "texture_roles": {
+        "baseColor": {
+          "texture": 4,
+          "channels": "RGB sRGB; A linear coverage",
+          "color_space": "sRGB RGB / linear A"
+        },
+        "emissive": {
+          "texture": 0,
+          "channels": "RGB",
+          "color_space": "sRGB"
+        },
+        "normal": {
+          "texture": 2,
+          "channels": "RGB tangent-space normal",
+          "color_space": "linear"
+        },
+        "occlusion": {
+          "texture": 3,
+          "channels": "R",
+          "color_space": "linear"
+        },
+        "roughness": {
+          "texture": 3,
+          "channels": "G",
+          "color_space": "linear"
+        },
+        "metallic": {
+          "texture": 3,
+          "channels": "B",
+          "color_space": "linear"
+        },
+        "specular": {
+          "texture": 1,
+          "channels": "A",
+          "color_space": "linear"
+        }
+      },
+      "factors": {
+        "baseColor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "metallic": 1,
+        "roughness": 1,
+        "normalScale": 1,
+        "emissive": [
+          1,
+          1,
+          1
+        ],
+        "emissiveStrength": 10,
+        "occlusionStrength": 0.740603506565094,
+        "specularFactor": 1,
+        "specularColorFactor": [
+          1,
+          1,
+          1
+        ]
+      },
+      "factor_evidence": "Explicit STATIC_VISUAL values; omitted values are glTF/KHR defaults, not simulator defaults.",
+      "doubleSided": true,
+      "physical_parameters": null,
+      "constant_opacity": {
+        "material": "BLEND",
+        "value": 0.25098039215686274,
+        "numerator": 64,
+        "denominator": 255,
+        "units": "dimensionless linear coverage",
+        "source": {
+          "description": "Exact UV coverage for this source material.",
+          "statistics": {
+            "faces": 256,
+            "exact_alpha_min": 64,
+            "exact_alpha_max": 64,
+            "image_size": [
+              2048,
+              2048
+            ]
+          }
+        },
+        "usage": "For backends routing transparent passes by constant opacity, including SAPIEN raster and MuJoCo classic.",
+        "sapien": "SAPIEN 3.0.3 material.base_color.a selects the pass. With a base-color texture, gbuffer1.frag:85-94,205 takes texture RGBA directly and does not multiply constant alpha; keep source RGBA and visibility 1.",
+        "sapien_source": "https://github.com/haosulab/sapien-vulkan-2/blob/2ad24e1e96d88d3dd00fb1a7821ffcef42ab1ed9/src/renderer/renderer.cpp#L765",
+        "shader_evidence": "build/experiments/visual_meshbase_20261015/ruling4/sources/installed_shader/gbuffer1.frag",
+        "mujoco": "Use RGB-only base texture plus BLEND material rgba.a=64/255, applied once.",
+        "gltf": "Keep GLB baseColorFactor.a=1: source texture already contains 64/255. Do not multiply twice; Cycles GLB is unchanged."
+      },
+      "specular_texture_field": "specularTexture",
+      "specular_note": "STATIC_VISUAL uses KHR_materials_specular.specularTexture. specularColorTexture stores RGB sRGB; specularTexture stores A linear. Preserve the selected input representation.",
+      "scope": "Appearance only; no contact, dynamics, kinematic, or RL validation.",
+      "source_material_index": 0,
+      "variants": {
+        "OPAQUE": 0,
+        "BLEND": 1
+      }
+    },
+    {
+      "status": "review_candidate",
+      "source": "reviewed STATIC_VISUAL, not reconstructed author material",
+      "authored_material": {
+        "alphaMode": "BLEND",
+        "doubleSided": true,
+        "emissiveFactor": [
+          1,
+          1,
+          1
+        ],
+        "emissiveTexture": {
+          "index": 5
+        },
+        "extensions": {
+          "KHR_materials_emissive_strength": {
+            "emissiveStrength": 10
+          },
+          "KHR_materials_specular": {
+            "specularTexture": {
+              "index": 6
+            }
+          }
+        },
+        "name": "Xbox_One_S_rebaked_shell",
+        "normalTexture": {
+          "index": 7
+        },
+        "occlusionTexture": {
+          "index": 8,
+          "strength": 0.740603506565094
+        },
+        "pbrMetallicRoughness": {
+          "baseColorTexture": {
+            "index": 9
+          },
+          "metallicRoughnessTexture": {
+            "index": 8
+          }
+        }
+      },
+      "materials": [
+        {
+          "alphaMode": "OPAQUE",
+          "doubleSided": true,
+          "emissiveFactor": [
+            1,
+            1,
+            1
+          ],
+          "emissiveTexture": {
+            "index": 5
+          },
+          "extensions": {
+            "KHR_materials_emissive_strength": {
+              "emissiveStrength": 10
+            },
+            "KHR_materials_specular": {
+              "specularTexture": {
+                "index": 6
+              }
+            }
+          },
+          "name": "material_1_OPAQUE",
+          "normalTexture": {
+            "index": 7
+          },
+          "occlusionTexture": {
+            "index": 8,
+            "strength": 0.740603506565094
+          },
+          "pbrMetallicRoughness": {
+            "baseColorTexture": {
+              "index": 9
+            },
+            "metallicRoughnessTexture": {
+              "index": 8
+            }
+          }
+        },
+        {
+          "alphaMode": "BLEND",
+          "doubleSided": true,
+          "emissiveFactor": [
+            1,
+            1,
+            1
+          ],
+          "emissiveTexture": {
+            "index": 5
+          },
+          "extensions": {
+            "KHR_materials_emissive_strength": {
+              "emissiveStrength": 10
+            },
+            "KHR_materials_specular": {
+              "specularTexture": {
+                "index": 6
+              }
+            }
+          },
+          "name": "material_1_BLEND",
+          "normalTexture": {
+            "index": 7
+          },
+          "occlusionTexture": {
+            "index": 8,
+            "strength": 0.740603506565094
+          },
+          "pbrMetallicRoughness": {
+            "baseColorTexture": {
+              "index": 9
+            },
+            "metallicRoughnessTexture": {
+              "index": 8
+            }
+          }
+        }
+      ],
+      "textures": [
+        {
+          "sampler": 0,
+          "source": 0
+        },
+        {
+          "sampler": 0,
+          "source": 1
+        },
+        {
+          "sampler": 0,
+          "source": 2
+        },
+        {
+          "sampler": 0,
+          "source": 3
+        },
+        {
+          "sampler": 0,
+          "source": 4
+        },
+        {
+          "sampler": 0,
+          "source": 5
+        },
+        {
+          "sampler": 0,
+          "source": 6
+        },
+        {
+          "sampler": 0,
+          "source": 7
+        },
+        {
+          "sampler": 0,
+          "source": 8
+        },
+        {
+          "sampler": 0,
+          "source": 9
+        }
+      ],
+      "images": [
+        {
+          "bufferView": 4,
+          "mimeType": "image/png",
+          "name": "Image_2"
+        },
+        {
+          "bufferView": 5,
+          "mimeType": "image/png",
+          "name": "Image_4"
+        },
+        {
+          "bufferView": 6,
+          "mimeType": "image/png",
+          "name": "Image_3"
+        },
+        {
+          "bufferView": 7,
+          "mimeType": "image/png",
+          "name": "Image_1"
+        },
+        {
+          "bufferView": 8,
+          "mimeType": "image/png",
+          "name": "Image_0"
+        },
+        {
+          "bufferView": 29,
+          "mimeType": "image/png",
+          "name": "shell_emissive"
+        },
+        {
+          "bufferView": 30,
+          "mimeType": "image/png",
+          "name": "shell_specular_intensity"
+        },
+        {
+          "bufferView": 31,
+          "mimeType": "image/png",
+          "name": "shell_normal"
+        },
+        {
+          "bufferView": 32,
+          "mimeType": "image/png",
+          "name": "shell_metallic_roughness"
+        },
+        {
+          "bufferView": 33,
+          "mimeType": "image/png",
+          "name": "shell_base_color"
+        }
+      ],
+      "samplers": [
+        {
+          "magFilter": 9729,
+          "minFilter": 9987
+        }
+      ],
+      "texture_roles": {
+        "baseColor": {
+          "texture": 9,
+          "channels": "RGB sRGB; A linear coverage",
+          "color_space": "sRGB RGB / linear A"
+        },
+        "emissive": {
+          "texture": 5,
+          "channels": "RGB",
+          "color_space": "sRGB"
+        },
+        "normal": {
+          "texture": 7,
+          "channels": "RGB tangent-space normal",
+          "color_space": "linear"
+        },
+        "occlusion": {
+          "texture": 8,
+          "channels": "R",
+          "color_space": "linear"
+        },
+        "roughness": {
+          "texture": 8,
+          "channels": "G",
+          "color_space": "linear"
+        },
+        "metallic": {
+          "texture": 8,
+          "channels": "B",
+          "color_space": "linear"
+        },
+        "specular": {
+          "texture": 6,
+          "channels": "A",
+          "color_space": "linear"
+        }
+      },
+      "factors": {
+        "baseColor": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "metallic": 1,
+        "roughness": 1,
+        "normalScale": 1,
+        "emissive": [
+          1,
+          1,
+          1
+        ],
+        "emissiveStrength": 10,
+        "occlusionStrength": 0.740603506565094,
+        "specularFactor": 1,
+        "specularColorFactor": [
+          1,
+          1,
+          1
+        ]
+      },
+      "factor_evidence": "Explicit STATIC_VISUAL values; omitted values are glTF/KHR defaults, not simulator defaults.",
+      "doubleSided": true,
+      "physical_parameters": null,
+      "constant_opacity": {
+        "material": "BLEND",
+        "value": null,
+        "numerator": null,
+        "denominator": 255,
+        "units": "dimensionless linear coverage",
+        "source": {
+          "description": "Exact UV coverage for this source material.",
+          "statistics": {
+            "faces": 0,
+            "exact_alpha_min": null,
+            "exact_alpha_max": null,
+            "image_size": [
+              2048,
+              2048
+            ]
+          }
+        },
+        "usage": "For backends routing transparent passes by constant opacity, including SAPIEN raster and MuJoCo classic.",
+        "sapien": "SAPIEN 3.0.3 material.base_color.a selects the pass. With a base-color texture, gbuffer1.frag:85-94,205 takes texture RGBA directly and does not multiply constant alpha; keep source RGBA and visibility 1.",
+        "sapien_source": "https://github.com/haosulab/sapien-vulkan-2/blob/2ad24e1e96d88d3dd00fb1a7821ffcef42ab1ed9/src/renderer/renderer.cpp#L765",
+        "shader_evidence": "build/experiments/visual_meshbase_20261015/ruling4/sources/installed_shader/gbuffer1.frag",
+        "mujoco": "Use RGB-only base texture plus BLEND material rgba.a=64/255, applied once.",
+        "gltf": "Keep GLB baseColorFactor.a=1: source texture already contains 64/255. Do not multiply twice; Cycles GLB is unchanged.",
+        "missing_reason": "No BLEND faces use this source material."
+      },
+      "specular_texture_field": "specularTexture",
+      "specular_note": "STATIC_VISUAL uses KHR_materials_specular.specularTexture. specularColorTexture stores RGB sRGB; specularTexture stores A linear. Preserve the selected input representation.",
+      "scope": "Appearance only; no contact, dynamics, kinematic, or RL validation.",
+      "source_material_index": 1,
+      "variants": {
+        "OPAQUE": 2,
+        "BLEND": 3
+      }
+    }
+  ]
+}

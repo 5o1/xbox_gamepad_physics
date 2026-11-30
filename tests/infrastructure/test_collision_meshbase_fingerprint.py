@@ -41,18 +41,18 @@ class GeneratorInventoryTest(unittest.TestCase):
             build.__module__ = 'fixture_package'
             with mock.patch.dict(sys.modules, fixture_package=module), \
                  mock.patch.object(generator, 'ROOT', root), \
-                 mock.patch.dict(generator.GENERATORS, visual_meshbase='entry.py'), \
+                 mock.patch.dict(generator.GENERATORS, static_visual='entry.py'), \
                  mock.patch.object(generator, 'stage_builders', return_value=(build,)):
-                before = set(generator.generator_files('visual_meshbase'))
+                before = set(generator.generator_files('static_visual'))
                 self.assertIn(tool, before)
                 self.assertIn(package / 'notes.txt', before)
                 added = package / 'new_algorithm.py'
                 added.write_text('# newly added implementation\n')
-                self.assertEqual(set(generator.generator_files('visual_meshbase')) - before, {added})
+                self.assertEqual(set(generator.generator_files('static_visual')) - before, {added})
                 cache = package / '__pycache__'
                 cache.mkdir()
                 (cache / 'runtime.pyc').write_bytes(b'cache')
-                self.assertNotIn(cache / 'runtime.pyc', generator.generator_files('visual_meshbase'))
+                self.assertNotIn(cache / 'runtime.pyc', generator.generator_files('static_visual'))
 
 
 @unittest.skipIf(bool(MISSING), 'maintainer inventory needs: ' + ', '.join(MISSING))

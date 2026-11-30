@@ -161,9 +161,9 @@ class ClassifierContractTest(unittest.TestCase):
         self.assertEqual(self.classifier.ALPHA_RULE['wrap'], 'REPEAT modulo original image dimensions on both axes')
 
     def test_production_footprint_is_the_actual_chain_function(self):
-        from xbox_gamepad_physics.builders.shell_textures.coverage import chain_footprint
+        from xbox_gamepad_physics.builders.texture_coverage import covered_texels
         actual = ast.parse(textwrap.dedent(inspect.getsource(self.classifier.covered_texels)))
-        production = ast.parse(textwrap.dedent(inspect.getsource(chain_footprint())))
+        production = ast.parse(textwrap.dedent(inspect.getsource(covered_texels)))
         self.assertEqual(ast.dump(production, include_attributes=False),
                          ast.dump(actual, include_attributes=False))
 

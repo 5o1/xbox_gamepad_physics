@@ -4,10 +4,10 @@
     "source": {"version": "upstream"},
     "shell_correction_data": {"version": "2026-11-29-c1098134"},
     "corrected_source": {"version": "2026-11-29-cc244bab"},
-    "shell_textures": {"version": "2026-11-29-0af89466"},
-    "static_visual": {"version": "2026-11-29-eacb24fb"},
-    "visual_meshbase": {"version": "2026-11-29-ea4822b0"},
-    "collision_meshbase": {"version": "2026-11-30-b8b540b2"},
-    "collision_coacd": {"version": "2026-11-30-02a4d89d"}
+    "shell_textures": {"version": "2026-11-30-8dc2e8ea"},
+    "static_visual": {"version": "2026-11-30-d5292ffb"},
+    "visual_meshbase": {"version": "2026-11-30-7d1e335c"},
+    "collision_meshbase": {"version": "2026-11-30-161cfbdf"},
+    "collision_coacd": {"version": "2026-11-30-54b5d3fc"}
   }
 }

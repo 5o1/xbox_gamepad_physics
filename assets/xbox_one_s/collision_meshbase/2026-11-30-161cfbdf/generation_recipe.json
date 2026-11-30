@@ -1,0 +1,39 @@
+{
+  "generator path": "scripts/build_collision_meshbase.py",
+  "generator git blob ids": {
+    "scripts/build_collision_meshbase.py": "f2eab4ad30a66707477f2ca33a365354f215fda4",
+    "src/xbox_gamepad_physics/build_data/assets/asset_index.json": "67a335cdfb756180bae2873424d682aa97702617",
+    "src/xbox_gamepad_physics/build_data/references/1708_dimensions.json": "7cafd3f47fd062018de3b12600e085bf6bc20bab",
+    "src/xbox_gamepad_physics/build_data/references/1708_face_button_travel.json": "a39ae19708f9d1c5d9e80b199e542b29d9032e7d",
+    "src/xbox_gamepad_physics/build_data/references/catalog.json": "68079b8d90a563fc0126710c0d0c3b3fea53724d",
+    "src/xbox_gamepad_physics/build_data/references/full_controls.json": "91882777cfebbd101f9a09898fed9c4eb1323d99",
+    "src/xbox_gamepad_physics/build_data/references/stick_envelope.json": "8a9129b2fbd7f8c49dec22f90925d9bce88aec8c",
+    "src/xbox_gamepad_physics/build_data/references/xbox_one_s_artist_animation_summary.json": "76e4f555f3d4d847fe630c9c1018b4dab68244cb",
+    "src/xbox_gamepad_physics/builders/asset_spec.py": "c87c87b1c4e815d543b3374e88e7de77a71cb445",
+    "src/xbox_gamepad_physics/builders/build_common_motion.py": "73b7f8fbf90a62b42856c3e45a237c081a2c7cc6",
+    "src/xbox_gamepad_physics/builders/build_kinematics.py": "a51ad673edd8eb24058dbed194bfc4dabfa27cb8",
+    "src/xbox_gamepad_physics/builders/collision_meshbase_auto/__init__.py": "785e1322b3a001b28fb334ba6c9e647f70e783df",
+    "src/xbox_gamepad_physics/builders/collision_meshbase_auto/boundary.py": "401b15ebdfac0e5ea42e75342bc41eda6a7a9ddf",
+    "src/xbox_gamepad_physics/builders/collision_meshbase_auto/geometry.py": "4d4626773eaf6bf8f4a9a4e02ca8d892d0e3a7a5",
+    "src/xbox_gamepad_physics/builders/collision_meshbase_auto/openings.py": "a1339c69f90e98da58632a99725240a782aeb104",
+    "src/xbox_gamepad_physics/builders/collision_meshbase_auto/repair.py": "9e9ce9d5ec9473704e457886eb42431c1604a138",
+    "src/xbox_gamepad_physics/builders/collision_meshbase_auto/swept.py": "217213c0d5e0312e159581fbd721d6e1bc86b640",
+    "src/xbox_gamepad_physics/builders/collision_meshbase_auto/validity.py": "99ebafee79936ffe7cf0d17076aa140daf4f14e0",
+    "src/xbox_gamepad_physics/builders/paths.py": "31675edee4e359cf5c34d72d0183f9221486d10b",
+    "src/xbox_gamepad_physics/builders/press_direction.py": "1805112bbd1d86e9250b2a999a74f9b0daae8b94",
+    "src/xbox_gamepad_physics/builders/recipes/collision_meshbase.py": "f35845885a56b696824b53a43f1e04f70bd6cbe1",
+    "src/xbox_gamepad_physics/builders/recipes/common.py": "189e8babecfcb21edf37b38c1b0820801c368918",
+    "src/xbox_gamepad_physics/state.py": "4d1664c346a42969a994dd8f9b59ff4367db65a3"
+  },
+  "tool versions": {
+    "python": "3.10.12",
+    "numpy": "2.2.6",
+    "trimesh": "4.5.3",
+    "scipy": "1.15.3",
+    "manifold3d": "3.5.4"
+  },
+  "parameters": {},
+  "upstream versions": {
+    "static_visual": "2026-11-30-d5292ffb"
+  }
+}
