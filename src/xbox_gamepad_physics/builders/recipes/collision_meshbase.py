@@ -15,13 +15,14 @@ def builders():
 
 
 def tools(blender):
-    return package_versions(('numpy', 'trimesh', 'scipy'))
+    return package_versions(('numpy', 'trimesh', 'scipy', 'manifold3d'))
 
 
 def generate(output, *, inputs, **_):
     dag_build, build = builders()
     resources = output.parent / 'resources'
-    dag_build(resources, inputs=inputs, targets=('sim_visual',))
+    dag_build(resources, inputs=inputs, targets=('sim_visual', 'common_motion'))
     run = {}
-    build(output, resources / 'common/xbox_one_s/visual', run_report=run)
+    build(output, resources / 'common/xbox_one_s/visual',
+          motion=resources / 'common/xbox_one_s/motion/full_controls.json', run_report=run)
     return run
