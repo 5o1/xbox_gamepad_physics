@@ -151,6 +151,29 @@ class ResourceResolutionTest(unittest.TestCase):
             builder.build(cache, repo=repo, graph=graph)
             self.assertEqual(calls, ["first", "downstream"])
 
+    def test_up_to_date_root_loads_read_only(self):
+        # Installed or shared resource roots may be read-only; an up-to-date
+        # load must not create a lock beside the root or write into it.
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Path(directory)
+            calls = []
+            graph = self._graph(repo, calls)
+            parent = repo / "installed"
+            parent.mkdir()
+            cache = parent / "resources"
+            builder.build(cache, repo=repo, graph=graph)
+            calls.clear()
+            def snapshot():
+                return {path: path.stat().st_mtime_ns for path in [parent, *parent.rglob("*")]}
+            before = snapshot()
+            # Permissions alone cannot prove this when tests run as root, so the
+            # lock must not even be requested and nothing may be written.
+            with mock.patch.object(builder, "cache_lock", side_effect=AssertionError("lock requested")):
+                status = builder.build(cache, repo=repo, graph=graph)
+            self.assertEqual(calls, [])
+            self.assertFalse(any(s["stale"] for s in status))
+            self.assertEqual(snapshot(), before)
+
     def test_failed_build_keeps_complete_previous_cache(self):
         with tempfile.TemporaryDirectory() as directory:
             repo = Path(directory)
