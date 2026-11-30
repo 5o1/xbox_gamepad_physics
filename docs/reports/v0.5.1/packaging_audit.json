@@ -1,0 +1,11 @@
+{
+  "commit": "018b6b9f31aab39f0a6eb4786dc68a4c65e53545",
+  "wheel_sha256": "d20a1c2096dca3e97a3e9d7fd114a81fd8790d40185a9df2a53d38f2e8138b61",
+  "archive_sha256": "0f6e1efc75cbae39533e828e49ff8d3b2af1aed82c76067f1edeec05386bf5ca",
+  "archive_url": "https://github.com/5o1/xbox_gamepad_physics/releases/download/v0.5.1/xbox_gamepad_physics-resources-0.5.1.zip",
+  "archive_members": 100,
+  "构建流程": "Git 归档、package_release_resources.py、python -m build --wheel --no-isolation",
+  "构建与资源锁核对": "通过",
+  "review_release_wheel.py": "私有信息扫描触发停止，未执行",
+  "review_installed_wheel.py": "私有信息扫描触发停止，未执行"
+}
