@@ -65,11 +65,11 @@ provided separately.
 
 ⁴ MuJoCo uses the owner-maintained `3.16.0+concon.sdf3689.2` fork wheels from its Release, selected by `[mujoco]`. They fix 3.16.0 mesh SDF sign errors using upstream PR #3689 (merged on 2026-10-21); this release retains the tested fork. SDF is the default; CoACD is an explicit comparison. The classic-renderer appearance was approved on 2026-10-21. A strict continuous 23° bound is not established; the historical first-peak overrun remains documented. Archived acceptance cost was 10.45 ms per 4 ms simulation step, not a real-time guarantee for this release.
 
-⁵ Isaac is a preview with external Python 3.11, Isaac Lab 2.3.2, Isaac Sim 5.1 and compatible torch prerequisites; its extra does not install them. Start AppLauncher before building USD or importing pxr. SDF 0.5 mm is the default. Real-time RTX (`RaytracedLighting`) makes ABXY blurrier; use path tracing for high-quality images. Guide, Pair and R3 remain frozen-contact failures. Instantiate the returned asset configuration's `class_type` so click preload is initialized automatically; see the Isaac guide.
+⁵ Isaac is a preview with external Python 3.11, Isaac Lab 2.3.2, Isaac Sim 5.1 and compatible torch prerequisites; its extra does not install them. Start AppLauncher before building USD or importing pxr. SDF 0.5 mm is the default. Real-time RTX (`RaytracedLighting`) makes ABXY blurrier; use path tracing for high-quality images. In the production scene with GPU PhysX at 4 ms, the stick can stop about 6.8 mrad short of the native cone and report 4–8 rad/s while stationary at the limit. Use a 1 ms physics timestep for the Isaac preview. Instantiate the returned asset configuration's `class_type` so click preload is initialized automatically; see the Isaac guide.
 
 ⁶ Ready describes supported loading and reviewed appearance; Preview retains the documented limitations. Neither rendering support nor the press scores below establish hardware calibration or complete contact qualification. SAPIEN and Cycles images were rendered on 2026-10-16; MuJoCo and Isaac images were rendered by the released backends and reviewed on 2026-10-21.
 
-### Contact acceptance (26 frozen presses)
+### Historical contact acceptance (26 frozen presses)
 
 | Backend | Passed⁷ |
 | --- | --- |
@@ -109,9 +109,9 @@ Download the wheel and resource zip from the
 The package is distributed through Release attachments rather than PyPI.
 
 ```sh
-python3.10 -m pip install "./xbox_gamepad_physics-0.5.0-py3-none-any.whl[build,robotwin]"
+python3.10 -m pip install "./xbox_gamepad_physics-0.5.1-py3-none-any.whl[build,robotwin]"
 python3.10 -m xbox_gamepad_physics build-resources \
-  --archive ./xbox_gamepad_physics-resources-0.5.0.zip \
+  --archive ./xbox_gamepad_physics-resources-0.5.1.zip \
   --resources ./gamepad_resources --offline
 export XBOX_GAMEPAD_PHYSICS_RESOURCES="$PWD/gamepad_resources"
 ```
@@ -120,7 +120,7 @@ For MuJoCo on Linux x86_64 with Python 3.10 or 3.11, install the `mujoco`
 extra (add `build` when generating resources):
 
 ```sh
-python -m pip install "./xbox_gamepad_physics-0.5.0-py3-none-any.whl[mujoco]"
+python -m pip install "./xbox_gamepad_physics-0.5.1-py3-none-any.whl[mujoco]"
 ```
 
 The extra selects a matching wheel directly from the owner-maintained
@@ -137,7 +137,7 @@ installation and its compatible torch. Install the wheel in that environment
 (or a venv inheriting it); these platform dependencies are external:
 
 ```sh
-python -m pip install "./xbox_gamepad_physics-0.5.0-py3-none-any.whl[build,isaac]"
+python -m pip install "./xbox_gamepad_physics-0.5.1-py3-none-any.whl[build,isaac]"
 ```
 
 Start AppLauncher before the dedicated `isaac.build_usd` path. The generic

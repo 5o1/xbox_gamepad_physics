@@ -2,7 +2,7 @@
 
 更新于 2026-11-30。目标是把 Xbox One S 手柄做成可交互的物理资产，供下游的灵巧手操作、游戏强化学习和视觉-语言-动作实验使用。
 
-- **当前发布准备**：v0.5.0 纳入信号契约 v2（数字通道 0/1）、修正外壳默认资产、SAPIEN a5 上的弹片按键继电器（含松开阶梯与无钩子时的生产驱动回退）、取消关节速度上限和 T4 探针 v2；包含 RoboTwin/SAPIEN、MuJoCo 和 Isaac 预览。当前已发布版本为 [v0.4.3](https://github.com/5o1/xbox_gamepad_physics/releases/tag/v0.4.3)。
+- **当前发布准备**：v0.5.1 修正 Pair 的按压方向，更新 Guide 周围的外壳与前面板碰撞体，支持从只读目录加载最新资源，并增加 RoboTwin 的 TGS 配置读回。
 - **默认碰撞体**：三个后端均使用 SDF；SAPIEN full_controls 需要 5o1/SAPIEN fork Release 的 PhysX 5.6.1/a5 port（a2/a3/a4 仍兼容），MuJoCo 需要负责人 fork，Isaac 预览默认使用 0.5 mm 网格。CoACD 保留为可显式选择的变体。
 - **完整过程与证据**：见阶段报告 `docs/reports/xbox_one_s_physics_asset_report.html`。
 - **需要负责人确认或实物测量的事项**：见 `docs/pending_user_review.md`。
@@ -27,6 +27,12 @@
 | SAPIEN 小球端到端按压（26 项，信号到 overlay） | SDF 下 23 项通过；Pair、L3、R3 未通过，见第 4 节（2026-10-12） | 遥操作阶段 2 报告第 26 节 |
 | MuJoCo 小球端到端按压（同一份 26 项冻结用例） | SDF 下 25/26；仅 Pair 失败，不是实时性能验收 | `build/experiments/mb_m2/acceptance_round_20261020/` |
 | Isaac 小球端到端按压（同一份 26 项冻结用例） | SDF 0.5 mm 下 22/26；Guide、Pair、L3、R3 失败，预览交付 | `build/experiments/mb_i2/` |
+
+### 版本 v0.5.1 发布准备（2026-11-30）
+
+- Pair 的直线按压轴由静态几何判定，按压朝内。Guide 从静止到 0.725 mm 全行程的扫掠体从外壳和前面板碰撞底模中扣除，开口在全行程底端封闭。碰撞底模固定为 `2026-11-30-d4b81d4e`，CoACD 固定为 `2026-11-30-dde5f768`；渲染网格不变。
+- 已是最新的资源目录可只读加载，只有重建才获取锁。RoboTwin 的 `handle.scene_flags.enable_tgs` 读自 `physx_system.config`。
+- Isaac 继续作为预览。v0.5.0 生产配置只抽查了 8 例。GPU PhysX 在 4 ms 生产配置下，摇杆约提前 6.8 mrad 停在原生锥限位内，满偏信号约为 0.976–0.981，静止时仍读到 4–8 rad/s。冻结规则在未达到 0.98 时继续加力，探针可在最高 16 N 的指令力下滑过摇杆帽。诊断推断基础差距来自 TGS 对闭环硬锥限位的迭代求解，GPU 每轮施加外力时，锥锚点连杆上的摇杆点击预载将差距约增至两倍。负责人决定保留预览实现，建议使用 1 ms 物理步长。
 
 ### 版本 v0.5.0 发布准备（2026-11-30）
 
