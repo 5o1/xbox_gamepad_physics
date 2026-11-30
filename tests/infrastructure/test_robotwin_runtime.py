@@ -355,6 +355,15 @@ class RoboTwinRuntimeTest(unittest.TestCase):
         self.assertEqual(pad.scene_flags, SceneFlags(True, "physx_scene_readback", "3.0.3"))
         self.assertEqual(system.calls, 1)
 
+    def test_scene_flags_read_back_the_solver_type(self):
+        for tgs in (True, False):
+            with self.subTest(enable_tgs=tgs):
+                system = ReadOnlyPhysxSystem(True)
+                system.config = SimpleNamespace(enable_tgs=tgs)
+                pad, _ = self._load_recording_scene_flag_warnings(system)
+                self.assertEqual(pad.scene_flags,
+                                 SceneFlags(True, "physx_scene_readback", "3.0.3", tgs))
+
     def test_external_forces_option_false_warns_but_loads_unchanged(self):
         system = ReadOnlyPhysxSystem(False)
         pad, caught = self._load_recording_scene_flag_warnings(system)

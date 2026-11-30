@@ -31,22 +31,27 @@ class SceneFlags:
     ``PxScene::getFlags()``, or None when the installed SAPIEN exposes no
     readback (a3, upstream 3.0.3). ``source`` is ``"physx_scene_readback"`` or
     ``"unavailable"``. ``sapien_version`` is the installed distribution version,
-    or None if it is not installed as a distribution.
+    or None if it is not installed as a distribution. ``enable_tgs`` is the
+    solver type read from ``scene.physx_system.config`` (None if unreadable);
+    the external-forces option only exists for TGS scenes.
     """
 
     enable_external_forces_every_iteration: bool | None
     source: str
     sapien_version: str | None
+    enable_tgs: bool | None = None
 
 
 def read_scene_flags(scene: Any, sapien_version: str | None) -> SceneFlags:
     """Read the creation-time options from ``scene.physx_system`` (no writes)."""
 
     system = getattr(scene, "physx_system", None)
+    tgs = getattr(getattr(system, "config", None), "enable_tgs", None)
+    tgs = None if tgs is None else bool(tgs)
     reader = getattr(system, "get_" + EXTERNAL_FORCES_OPTION, None)
     if not callable(reader):
-        return SceneFlags(None, "unavailable", sapien_version)
-    return SceneFlags(bool(reader()), "physx_scene_readback", sapien_version)
+        return SceneFlags(None, "unavailable", sapien_version, tgs)
+    return SceneFlags(bool(reader()), "physx_scene_readback", sapien_version, tgs)
 
 
 def warn_if_external_forces_off(flags: SceneFlags, *, stacklevel: int = 2) -> None:

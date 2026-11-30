@@ -270,6 +270,17 @@ def build(output: Path = ROOT / "build/resources", *, force: bool = False,
     graph = _ordered(_selected_graph(inputs, evidence, backends=backends, targets=targets, runtime=runtime, calibration=calibration) if graph is None else graph)
     table = {node.name: node for node in graph}
     try:
+        if not force and output.is_dir():
+            # Up-to-date roots load read-only: installed or shared resource
+            # directories may not be writable, so take no lock and write nothing.
+            # A concurrent publish can only make this check see "stale", which
+            # falls through to the locked path and re-checks there.
+            statuses = node_status(output, repo=repo, graph=graph)
+            if not any(s["stale"] for s in statuses):
+                for node in graph:
+                    print(f"{node.name}: skip (stamp hit)", file=sys.stderr)
+                print(f"resources: {time.perf_counter() - started:.3f}s", file=sys.stderr)
+                return statuses
         with cache_lock(output):
             statuses = node_status(output, repo=repo, graph=graph)
             selected = {s["name"] for s in statuses if force or s["stale"]}
