@@ -340,8 +340,10 @@ def _configure_joints(
     signal_controller: GamepadSignalController,
     *,
     scene: Any = None,
+    handle_type=XboxOneSArticulation,
+    configure_targets=True,
 ) -> XboxOneSArticulation:
-    wrapper = XboxOneSArticulation(
+    wrapper = handle_type(
         articulation,
         (configuration.name for configuration in dynamics),
         signal_controller,
@@ -378,12 +380,13 @@ def _configure_joints(
                 raise SceneCompatibilityError(f"{configuration.name}: dimensional friction requires the approved SAPIEN PhysX5.6.1 port")
             set_friction(0.0)
             setter(*configuration.friction_params)
-        set_target(configuration.target)
+        if configure_targets:
+            set_target(configuration.target)
     return wrapper
 
 
 def _configure_contact_material(
-    scene: Any, articulation: Any, configuration: ContactMaterial
+    scene: Any, articulation: Any, configuration: ContactMaterial, *, gpu=False
 ) -> None:
     creator = getattr(scene, "create_physical_material", None)
     if not callable(creator):
@@ -401,7 +404,7 @@ def _configure_contact_material(
             shape.set_rest_offset(configuration.rest_offset)
             groups = list(shape.get_collision_groups())
             groups[2] |= 0x80000000
-            groups[3] = 0x5842
+            groups[3] = (groups[3] & 0xffff0000 if gpu else 0) | 0x5842
             shape.set_collision_groups(groups)
 
 
@@ -424,7 +427,7 @@ def _sdf_physx():
     return physx
 
 
-def _load_sdf(loader, description, physx):
+def _load_sdf(loader, description, physx, *, initial_pose=None):
     variant = selected_collision_variant(description.collision_variants, "sdf")
     if variant is None:
         raise RoboTwinManifestError("profile does not declare an SDF collision variant")
@@ -432,6 +435,8 @@ def _load_sdf(loader, description, physx):
     if len(articulation_builders) != 1 or actor_builders or cameras:
         raise ArticulationLoadError("SDF gamepad URDF must contain one articulation and no actors or cameras")
     builder = articulation_builders[0]
+    if initial_pose is not None:
+        builder.set_initial_pose(initial_pose)
     for link in builder.link_builders:
         link.collision_records.clear()
         for relative in variant["links"].get(link.name, []):
@@ -442,9 +447,22 @@ def _load_sdf(loader, description, physx):
     physx.set_sdf_config(spacing=variant["spacing_m"], subgrid_size=previous.subgridSize,
                          num_threads_for_construction=previous.num_threads_for_construction)
     try:
-        return builder.build()
+        return builder.build() if initial_pose is None else builder.build_entities()
     finally:
         physx.set_sdf_config(previous)
+
+
+def _insert_gpu_articulation(entities, scene, targets):
+    """Author drive targets before any link enters the direct-GPU scene."""
+    link_type = _import_sapien().physx.PhysxArticulationLinkComponent
+    links = [entity.find_component_by_type(link_type) for entity in entities]
+    for link in links:
+        joint = link.joint
+        if joint.name in targets:
+            joint.set_drive_target(targets[joint.name])
+    for entity in entities:
+        scene.add_entity(entity)
+    return links[0].articulation
 
 
 def _installed_sapien_version() -> str | None:
@@ -540,8 +558,24 @@ def load_into_scene(
                                                    getattr(resolved_scene, "timestep", None), solver_iterations)
     except ValueError as error:
         raise SceneCompatibilityError(str(error)) from error
-    if (description.backend_options or {}).get("stick_click_preload") and type(resolved_scene.physx_system).__name__ == "PhysxGpuSystem":
-        raise SceneCompatibilityError("SAPIEN GPU mode currently does not support stick-click preload; use a CPU PhysX scene.")
+    gpu = type(getattr(resolved_scene, "physx_system", None)).__name__ == "PhysxGpuSystem"
+    handle_type = XboxOneSArticulation
+    from .snap import attach as attach_snap, packaged_snap_record, snap_laws
+
+    production = {item.name: item for item in description.joint_dynamics}
+    limits = {item.name: (item.lower, item.upper) for item in description.joint_motion if item.name in production}
+    laws = None
+    if gpu:
+        from .gpu import GpuGamepad, gpu_force_composer
+        from .snap import RELEASED, drive_of
+
+        gpu_state = gpu_force_composer(resolved_scene.physx_system)
+        handle_type = GpuGamepad
+        laws = snap_laws(packaged_snap_record(), limits, production)
+        initial_targets = {item.name: item.target for item in description.joint_dynamics}
+        initial_targets.update({law.joint: drive_of(law, RELEASED, 1)[1] for law in laws})
+        if cone_policy.get("mechanism") == "native_distance_upper_bound":
+            raise SceneCompatibilityError("SAPIEN direct GPU physics requires a native D6 shaft cone")
     root_pose = _coerce_pose(pose)
     loader = resolved_scene.create_urdf_loader()
     if loader is None:
@@ -552,7 +586,13 @@ def load_into_scene(
     load_multiple = getattr(loader, "load_multiple", None)
     load_single = getattr(loader, "load", None)
     if collision == "sdf":
-        result = _load_sdf(loader, description, physx)
+        result = _load_sdf(loader, description, physx, initial_pose=root_pose if gpu else None)
+    elif gpu:
+        builders, actors, cameras = loader.parse(str(description.urdf_path))
+        if len(builders) != 1 or actors or cameras:
+            raise ArticulationLoadError("GPU gamepad URDF must contain one articulation and no actors or cameras")
+        builders[0].set_initial_pose(root_pose)
+        result = builders[0].build_entities()
     elif callable(load_multiple):
         result = load_multiple(str(description.urdf_path))
     elif callable(load_single):
@@ -561,33 +601,38 @@ def load_into_scene(
         raise SceneCompatibilityError(
             "SAPIEN URDF loader exposes neither load_multiple() nor load()"
         )
-    articulation = _extract_one_articulation(result)
+    articulation = (_insert_gpu_articulation(result, resolved_scene, initial_targets)
+                    if gpu else _extract_one_articulation(result))
     iterations = selected_solver.iterations
     if iterations is not None:
         articulation.set_solver_position_iterations(iterations[0])
         articulation.set_solver_velocity_iterations(iterations[1])
 
-    set_pose = getattr(articulation, "set_root_pose", None)
-    if not callable(set_pose):
-        set_pose = getattr(articulation, "set_pose", None)
-    if not callable(set_pose):
-        raise ArticulationLoadError(
-            "loaded articulation exposes neither set_root_pose() nor set_pose()"
-        )
-    set_pose(root_pose)
+    if not gpu:
+        set_pose = getattr(articulation, "set_root_pose", None)
+        if not callable(set_pose):
+            set_pose = getattr(articulation, "set_pose", None)
+        if not callable(set_pose):
+            raise ArticulationLoadError(
+                "loaded articulation exposes neither set_root_pose() nor set_pose()"
+            )
+        set_pose(root_pose)
     _configure_contact_material(
-        resolved_scene, articulation, description.contact_material
+        resolved_scene, articulation, description.contact_material, gpu=gpu
     )
+    visual = None
     if attach_visual:
         from .visual import attach_visual_to_articulation
 
-        attach_visual_to_articulation(articulation, description.visual_binding)
+        visual = attach_visual_to_articulation(articulation, description.visual_binding)
     wrapper = _configure_joints(
         articulation,
         description.joint_dynamics,
         description.joint_motion,
         description.signal_controller,
         scene=resolved_scene,
+        handle_type=handle_type,
+        configure_targets=not gpu,
     )
     selected_config = description.urdf_path.parents[2] / ".selected-calibration.json"
     wrapper.configuration_id = "default:" + profile
@@ -603,18 +648,18 @@ def load_into_scene(
     options = description.backend_options or {}
     from .mappings import apply_preload, attach_shaft_limits
     preload = options.get("stick_click_preload", {}).get("generalized_preload_n", {})
-    if preload:
+    if preload and not gpu:
         apply_preload(articulation, resolved_scene, preload)
     wrapper._generalized_preload_n = dict(preload)
     if "shaft_tilt_limit" in options:
         wrapper._native_shaft_limits, wrapper._shaft_limit_mapping = attach_shaft_limits(
             resolved_scene, articulation, load_motion_contract(profile), options["shaft_tilt_limit"])
-    from .snap import attach as attach_snap, packaged_snap_record, snap_laws
-    production = {item.name: item for item in description.joint_dynamics}
-    limits = {item.name: (item.lower, item.upper) for item in description.joint_motion if item.name in production}
-    laws = snap_laws(packaged_snap_record(), limits, production)
+    if laws is None:
+        laws = snap_laws(packaged_snap_record(), limits, production)
     wrapper._snap = None
-    if laws:
+    if gpu:
+        wrapper._configure_gpu(gpu_state, load_motion_contract(profile), production, laws, visual)
+    elif laws:
         native = {joint_name(joint): joint for joint in articulation.get_active_joints()}
         offsets = {law.joint: wrapper._binding(law.joint).qpos_offset for law in laws}
         wrapper._snap = attach_snap(resolved_scene, articulation, laws, native, offsets, production,

@@ -1,13 +1,14 @@
 # RoboTwin 的 SAPIEN a5 GPU 物理设计
 
-本文是 P1 第一阶段的评审稿。接口、继电器和验收执行器在后续阶段实现。
+本文记录经 P1 第一阶段评审批准的设计及后续验证方案。
 目标环境是 SAPIEN `3.0.3+concon.physx5.6.1.a5` 和外部 CUDA PyTorch。
 生产配置使用 `full_controls`、SDF、TGS、每迭代外力选项和原生 D6 角锥。
 手柄的迭代策略沿用资源中的 1 ms → 10/1、4 ms → 64/16。手柄没有 mimic 关节。
 
 ## 加载、调用与重初始化
 
-1. 调用方创建一个 `PhysxGpuSystem`，并将它传给各 `sapien.Scene`。在插入任何刚体之前为子场景设置
+1. 调用方调用 `sapien.physx.enable_gpu()`，创建一个 `PhysxGpuSystem`，
+   并将它传给各 `sapien.Scene`。在插入任何刚体之前为子场景设置
    `set_scene_offset(scene, offset)`，并在批次存续期间保留各 scene 的引用。生产场景参数可从
    `recommended_scene_config(dt)` 获取。选定与 SAPIEN 配合使用的 CUDA stream，按
    `gpu_set_cuda_stream` 的约定交接来自其他 Torch stream 的数据。
@@ -50,16 +51,18 @@ G-1 B1 实测类级 wrapper 的两种调用入口、链式调用以及实例赋�
 
 `gpu_init()` 在分配缓冲区前执行一次实际仿真步。这一步绕过普通步前回调，公开的
 `step_count` 仍为 0，新手柄尚未施加 L3/R3 的广义预载。保留实际暖启动状态作为首个观测。
-G-1 B3 用两个固定根的生产 SDF 手柄和构造绕过探针，生产每迭代外力选项开启时观测到：
+G-1 B3 的构造绕过探针给出首批数据。第二阶段使用公开加载入口、生产 SDF 和每迭代外力选项
+复测固定根行，得到了相同的首步数值：
 
 | 步长 | 暖启动后 L3 / R3 位移 (µm) | 暖启动后 L3 / R3 速度 (mm/s) | 施加预载并执行首个显式步后 L3 / R3 位移 (µm) |
 |---|---|---|---|
 | 1 ms | 4.249297 / 4.161971 | 7.001990 / 6.799233 | 0 / 0 |
 | 4 ms | 32.740776 / 30.656458 | 8.668151 / 7.718939 | 0 / 0 |
 
-第二阶段通过正式加载入口复测两种步长。记录暖启动后、施加预载后但步进前、显式第 1、3、8 步的
-L3/R3 q、qd 和初始根位姿。用隔离的无预载测试对照量化恢复效果，并记录重初始化时新增与存续
-手柄的差异。位姿检查使用多个非零偏移，包括同时在 x、y、z 有分量的平移。
+第二阶段记录暖启动后、显式第 1、3、8 步的 L3/R3 q 和 qd，以及新旧手柄重初始化的根位姿。
+测试多个三轴非零偏移、选择固定根写局部位姿与 GPU 根模式切换。绕过合成器清除一行原生 qf 后，
+第 8 步 L3/R3 位移在 1 ms 为 51.099 / 46.123 µm，在 4 ms 为 47.789 / 43.678 µm；
+配对的预载固定根行在第 8 步保持零位。25 µm 的诊断阈值落在这两组数据之间。
 
 ### 广义力合成
 
@@ -86,8 +89,12 @@ sample = gamepads.gamepad_state()
 L3/R3 的弹簧位置 target 保持 0，常量预载为每个关节 −7.4 N，独立于弹簧的原生力限。
 2026-11-06 的 `stick_click_threshold/physx_rootcause/REPORT.md` 记录了用偏移 target
 替代这一预载的失败。正常步进与 reset 不需要重施整张 qf。
-整张 qf 的发布权在同一系统的合成器。直接向 `cuda_articulation_qf` 写入并调用 apply
-会覆盖既有原生 qf。a5 没有 qf fetch，诊断中的预载、外加量及总量均标作**已提交命令**。
+**直接写入 `cuda_articulation_qf` 再调用 apply 会覆盖整张原生 qf，可能清除手柄预载。**
+调用方应通过同一系统的合成器发布。a5 没有 qf fetch，诊断中的预载、外加量及总量均标作
+**已提交命令**。`set_preload_check_idle(env_ids, idle=True)` 供调用方标记确知没有接触按压的
+环境，观察已完成的显式步。连续两个样本超过 25 µm、且合成器没有记录外加 click 力时，
+诊断标记可疑并发出一次警告。监测避开 init 和 reset 后的首个显式步边界。
+阈值由有预载和无预载的生产回程对照确定。这是位移证据，物理状态与控制命令保持原值。
 
 ## 批量 handle 与 reset
 
@@ -119,6 +126,22 @@ GPU `diagnose_scene` 和批次诊断按实际 owner scene 汇总。分别标注�
 实际步长/迭代/外力选项、固定状态、局部 root、q/qd、CUDA targets、按关节的 snap 模式及状态、
 init 代数、env id 和 CUDA row。qf 显示提交记录，incoming joint force 若查询则以独立量呈现。
 诊断的采样发生在完成步骤之后。
+
+## GPU 物理渲染与相机
+
+GPU 加载的每个视觉 shape 保留原来的 link-local 变换，在初始化后用其物理 link 的
+`gpu_pose_index` 注册。调用方创建所需 scene 的 `RenderSystem` 和相机，并可通过
+`bind_gpu_render(pads, cameras=cameras)` 建立统一的渲染绑定。绑定每帧 fetch GPU body/link
+数据，通过 `RenderSystemGroup.set_cuda_poses` 和 `update_render()` 写入渲染变换；
+相机组按调用方相机顺序输出 CUDA 图像。物理和 Vulkan 渲染使用同一 GPU，
+更新过程采用与物理缓冲区一致的 CUDA stream。重初始化后刷新 shape 索引与渲染组的缓冲区绑定。
+
+a5 原始源码见 `python/pybind/sapien_renderer.cpp:585–600,810,1053`，
+`src/sapien_renderer/batched_render_system.cpp` 的 `init`、`update`、`createCameraBatch`，
+以及 `src/sapien_renderer/batched_render_system.cu`。其 kernel 将父 link 位姿与 shape 局部姿态相乘；
+`src/physx/physx_system.cpp` 的 GPU fetch 路径提供子场景局部位姿。
+第四阶段以 N=4 验证，渲染四组各不相同的键、摇杆和扳机状态，逐图与同姿态的 CPU 物理渲染比较。
+分别保存配对比较和错配对照的图像差异，核对每个环境使用自己的物理状态。
 
 ## GPU 弹片继电器
 
@@ -168,8 +191,9 @@ host 执行 O(E) 状态转换及 O(C) 原生写入。target 更新由一次全�
 - 真实球形探针用相同网格、压头、时钟、生产求解策略与预先登记的 press/hold/release
   轨迹，在 1 和 4 ms 对三类 snap 控件逐类比较。记录每个原始步的 q、qd、分支、方向、
   切换步和沿按压轴的有符号接触力（净冲量投影除以 dt），以及卸载时每个平台和重接通。
-  先用 CPU probe 的点冲量求和与 CPU pair/net 定义建立同量纲对照。对状态序列与
-  切换步要求完全一致。不同分支的样本和触发时刻保留在对比中。
+  先用 CPU probe 的点冲量求和与 CPU pair/net 定义建立同量纲对照。
+  要求有序状态序列一致，并且冻结用例的逐项 verdict 一致。每个切换事件报告 CPU/GPU 步号、
+  步号差和跨界时的 q 差，步号差只作诊断。不同分支的样本和触发时刻保留在对比中。
 - 准静态力—位移曲线按同一分支和 q 的重叠区比较，开启与卸载跳变的两侧分别比较。
   预定绝对偏差上限为等效峰值力的 2%（十字键由原始峰值力矩按实际施力臂转换）。
   预算依据为已有 a5 CPU 生产手柄在 0.001 平台刚度倍数下的最大平衡响应偏差 1.44%，
@@ -177,7 +201,7 @@ host 执行 O(E) 状态转换及 O(C) 原生写入。target 更新由一次全�
   将平衡响应的比例用于峰值力预算是近似换算，实际 CPU/GPU 差异待第三阶段测量。
   这是求解与采样差异的预定实验容差，小于已登记的 0.1 Fp 平台步长；
   其依据可见 [弹片记录](reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md)。
-  快速跨级另行逐步报告，力差容差不用于放宽切换步或任何冻结套件的阈值。
+  快速跨级另行逐步报告。脚本切换步仍要求完全一致，冻结套件阈值照旧执行。
 - 先用生产关节的受限与未受限驱动对照隔离 K、D、cap 和 target 是否真正生效，再比较接触。
   若脚本状态首先分歧，检查带区/比较精度和行映射。若脚本相同而压头分歧，定位第一帧，
   用同 q/qd 的单轴力和 cap 对照区分系数未生效与接触/求解差异。实验证明 a5 的可用机制
