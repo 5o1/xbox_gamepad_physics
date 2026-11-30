@@ -22,6 +22,8 @@ v0.2.0 CoACD 和批准的 Cycles 场景及其必要归属。首次使用在用�
 
 0.4.2 同时包含当前 MuJoCo 后端和 Isaac 预览；本文只说明 RoboTwin/SAPIEN。其他入口见 [MuJoCo](mujoco_backend.md) 与 [Isaac 预览](isaac_backend.md)。三个后端的加载、外观、接触验收与硬件标定分别表述。
 
+SAPIEN a5 GPU 物理的批量接口、弹片继电器与验收方案见 [RoboTwin GPU 物理设计](robotwin_gpu.md)。
+
 ## 接口边界
 
 RoboTwin backend 的正式入口是：
