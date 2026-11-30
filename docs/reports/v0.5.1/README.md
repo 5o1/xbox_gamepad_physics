@@ -1,12 +1,16 @@
 # v0.5.1 发布准备与验收
 
-## 门槛失败及未完成项
+## 剩余失败及未完成项
 
-**快速回归退出码 1，已停止验收。** 在指定节点运行未修改的 `scripts/run_regression.py fast`，unittest 报告 633 项、跳过 67 项。场景注入测试的 `default` 和 `rt` 两个子例失败。设置保持一致，但其他刚体在 80 步中的轨迹最大绝对差为 7.602058，复现了 v0.5.0 的失败。命令未进入 MuJoCo pytest 和 Node 阶段。
+- RoboTwin 生产配置的四组 T4 均为 25/26，失败 Pair。4 ms 历史配置下，T4 v1 有 Pair、L3、R3 三例失败，T4 v2 有 L3、R3 两例失败。
+- 快速回归的两个场景注入子例符合裁定 V-2。其余测试没有失败或错误。
+- Isaac 工作站 GPU 仍由其他作业占用。其他套件结束时，四组冻结套件各执行 0/26，2 mm Pair 诊断执行 0/1。发布队列可恢复，原诊断队列未改动。
 
-- MuJoCo T4 v2 已完成 26 例中的 8 例，这 8 例均通过。快速回归触发停止后终止了该进程，没有完整套件得分。
-- Isaac 工作站 GPU 持续被其他作业占用。四组冻结套件分别执行 0/26，2 mm Pair 诊断执行 0/1。发布队列可恢复，原诊断队列未改动。
-- RoboTwin 除 Pair 外的用例指标与 v0.5.0 一致。MuJoCo T4 v1 除 Pair 由失败变通过外，另有若干信号、接触及关节限位读数差异，未改变其他用例的通过结论。除 Pair 和 Guide 外，最小保持信号变化最大的用例为 `left_y_pos`（+0.000738）。MuJoCo T4 v2 已完成的 8 例存在关节限位读数差异，通过状态不变。
+## 快速回归与裁定 V-2
+
+未修改的 `scripts/run_regression.py fast` 在 unittest 阶段以退出码 1 结束。仅 `infrastructure.test_scene_injection.SceneInjectionTest.test_existing_scene_is_preserved` 的 `default` 和 `rt` 两个子例失败。两条堆栈均显示 `self.assertTrue(result["physics_exact"], result)` 与 `AssertionError: False is not true`，且 `physics_exact` 为假。设置一致，其他刚体的 80 步轨迹与未插入手柄的对照场景不逐位相同，最大绝对差为 7.602058410644531。v0.5.0（a5）和 v0.4.3（a3）的历史记录均有同一差值。根据裁定 V-2，两个既有失败获豁免。无其他失败或错误。
+
+unittest 共执行 633 个方法，其中 565 个通过，67 个跳过，1 个方法含上述两个失败子例。按 v0.5.0 从总数扣除两个失败子例的展示口径为 564 通过、67 跳过、2 个失败子例。因回归脚本在 unittest 非零退出后返回，后续两个原命令单独执行。MuJoCo pytest 33/33，Node 35/35。见 [验收状态](validation.json)。
 
 ## 私有信息扫描
 
@@ -34,10 +38,10 @@ RoboTwin a5 和 MuJoCo fork 均在全新环境安装并离线构建资源。Isaa
 | RoboTwin CPU `physx_default` | 4 ms | T4 v1 | 23/26，失败 Pair、L3、R3 |
 | RoboTwin CPU `physx_default` | 4 ms | T4 v2 | 24/26，失败 L3、R3 |
 | MuJoCo CPU | 外层 4 ms | T4 v1 | 26/26，Pair 由失败转通过 |
-| MuJoCo CPU | 外层 4 ms | T4 v2 | 计划 26 例，已执行 8 例且均通过 |
-| Isaac GPU 生产 | 1 ms、4 ms | T4 v1、v2 | 四组各计划 26 例，均未开始 |
+| MuJoCo CPU | 外层 4 ms | T4 v2 | 单次全量重跑 26/26，Pair 由失败转通过 |
+| Isaac GPU 生产 | 1 ms、4 ms | T4 v1、v2 | 工作站 GPU 被占用，四组各执行 0/26 |
 
-RoboTwin 生产配置的冻结 4 mm 半径探针在两个步长下均与外壳发生非零冲量接触。2 mm 半径探针的独立诊断没有外壳冲量，两个步长均通过。4 ms 历史配置的 v2 Pair 保持信号最低值从 0.0 升至 0.960，转为通过。MuJoCo v1 的 Pair 保持信号最低值从 0.0 升至 0.984。已完成的 RoboTwin 和 MuJoCo v1 中，Guide 的冻结最低保持信号和阈值余量与 v0.5.0 相同。见 [验收状态](validation.json)。
+RoboTwin 生产配置的冻结 4 mm 半径探针在两个步长下均与外壳发生非零冲量接触。2 mm 半径探针的独立诊断没有外壳冲量，两个步长均通过。4 ms 历史配置的 v2 Pair 保持信号最低值从 0.0 升至 0.960，转为通过。MuJoCo v1、v2 的 Pair 保持信号最低值从 0.0 分别升至 0.984、0.993。v2 从第一例开始单次执行 26 例，首次中止的 8 例单独保留。已完成的 RoboTwin 和 MuJoCo 中，Guide 的冻结最低保持信号和阈值余量与 v0.5.0 相同。MuJoCo 两组套件中，Pair 和 Guide 之外各有 24 例的指标变化，通过结论相同；最小保持信号变化最大的分别是 v1 的 `left_y_pos`（+0.000738）与 v2 的 `right_y_neg`（+0.002428）。见 [验收状态](validation.json)。
 
 ## Isaac 预览的 4 ms 限制
 
