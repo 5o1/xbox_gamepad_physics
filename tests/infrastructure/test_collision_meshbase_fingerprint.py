@@ -85,7 +85,7 @@ class CollisionFingerprintTest(unittest.TestCase):
                         path.write_bytes(original)
 
     def test_every_recorded_tool_version_changes_fingerprint(self):
-        packages = {'numpy': '2.2.6', 'trimesh': '4.5.3', 'scipy': '1.15.3'}
+        packages = {'numpy': '2.2.6', 'trimesh': '4.5.3', 'scipy': '1.15.3', 'manifold3d': '3.5.4'}
         with mock.patch.object(generator.importlib.metadata, 'version', side_effect=packages.__getitem__):
             tools = generator.tool_versions('collision_meshbase', generator.BLENDER)
         self.assertEqual(set(tools), {'python', *packages})
