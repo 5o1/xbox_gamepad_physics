@@ -10,7 +10,7 @@ import torch
 
 from .articulation import XboxOneSArticulation
 from .errors import SceneCompatibilityError
-from .snap import ARMED, RELEASED, SCRIPTED, SNAP, UNARMED, drive_of
+from .snap import ARMED, RELEASED, SCRIPTED, SNAP, UNARMED, advance, drive_of, snap_bands
 from ..backends.common.handle import ResetRequest
 from ..backends.common.model import Pose
 
@@ -66,7 +66,8 @@ class GpuForceComposer:
         self.last_qf = None
         self.q_step = None
         self.init_step = None
-        self.system.register_pre_step_callback(self._pre_step)
+        self.relay = _GpuSnapRelay(self)
+        self.callback = self.system.register_pre_step_callback(self._pre_step)
 
     @property
     def system(self):
@@ -138,6 +139,7 @@ class GpuForceComposer:
                 reg.preload_suspect = False
             if new_pads:
                 self.restore_targets(new_pads, all_snap=True)
+            self.relay.rebuild()
             self._publish_qf(self.external)
             self.stream.synchronize()
             for _, reg in new_pads:
@@ -204,6 +206,8 @@ class GpuForceComposer:
 
     def _pre_step(self):
         self.require_ready()
+        with self.use_stream():
+            self.relay.check()
         if self.system.step_count == self.init_step:
             return
         step = self.system.step_count
@@ -235,6 +239,59 @@ class GpuForceComposer:
 _UNLOADED_CLICK_TRAVEL_M = 25e-6
 
 
+class _GpuSnapRelay:
+    """One device-side band test followed by sparse native drive changes."""
+
+    def __init__(self, state):
+        self.state = state
+        self.entries = ()
+        self.slots = {}
+        self.pending = set()
+
+    def rebuild(self):
+        self.entries = tuple((self.state.rows[art], reg.columns[name], reg, name)
+                             for art, reg in self.state.pads.items() for name in reg.laws)
+        self.slots = {(reg, name): index for index, (_, _, reg, name) in enumerate(self.entries)}
+        self.pending.clear()
+        for reg, name in self.slots:
+            reg.relay = self
+        if self.entries:
+            rows, columns, _, _ = zip(*self.entries)
+            self.rows = torch.tensor(rows, device=self.state.device, dtype=torch.int64)
+            self.columns = torch.tensor(columns, device=self.state.device, dtype=torch.int64)
+            self.bounds = torch.tensor([reg.bands(name) for _, _, reg, name in self.entries],
+                                       device=self.state.device, dtype=torch.float32)
+
+    def touch(self, reg, name):
+        key = (reg, name)
+        if key in self.slots:
+            self.pending.add(self.slots[key])
+
+    def check(self):
+        if not self.entries:
+            return
+        if self.pending:
+            slots = sorted(self.pending)
+            self.bounds[slots] = self.bounds.new_tensor(
+                [self.entries[slot][2].bands(self.entries[slot][3]) for slot in slots])
+            self.pending.clear()
+        q = self.state.qpos()[self.rows, self.columns]
+        candidates = torch.nonzero((q <= self.bounds[:, 0]) | (q >= self.bounds[:, 1])).flatten()
+        if not candidates.numel():
+            return
+        changes = []
+        for index, q_value in zip(candidates.tolist(), q[candidates].tolist()):
+            row, column, reg, name = self.entries[index]
+            previous = reg.states[name]
+            state, side = advance(reg.laws[name], *previous, q_value)
+            if (state, side) != previous:
+                previous_target = reg.written[name][1]
+                target = reg.set_snap_state(name, state, side)
+                if target != previous_target:
+                    changes.append((row, column, target))
+        self.state.write_targets(changes)
+
+
 class _PadRegistration:
     def __init__(self, pad, visual):
         self.handle = ref(pad)
@@ -248,6 +305,7 @@ class _PadRegistration:
         self.states = {name: (RELEASED, 1) for name in self.laws}
         self.modes = dict.fromkeys(self.laws, SNAP)
         self.written = {name: drive_of(law, RELEASED, 1) for name, law in self.laws.items()}
+        self.relay = None
         self.initialized = False
         self.warm_q = self.warm_qd = None
         self.idle = self.preload_suspect = False
@@ -260,6 +318,13 @@ class _PadRegistration:
             self.written[name] = None
             drive = self.production[name]
             self.joints[name].set_drive_properties(drive.stiffness, drive.damping, force_limit=drive.force_limit)
+            if self.relay is not None:
+                self.relay.touch(self, name)
+
+    def bands(self, name):
+        if self.modes[name] == SCRIPTED:
+            return -float("inf"), float("inf")
+        return snap_bands(self.laws[name], *self.states[name])
 
     def resync(self, name, q):
         law = self.laws[name]
@@ -283,6 +348,8 @@ class _PadRegistration:
         if previous is None or previous[0] != stiffness:
             self.joints[name].set_drive_properties(stiffness, law.damping, force_limit=law.force_limit)
         self.written[name] = stiffness, target
+        if self.relay is not None:
+            self.relay.touch(self, name)
         return target
 
 
