@@ -1,0 +1,18 @@
+{
+  "generator path": "scripts/build_visual_meshbase.py",
+  "generator git blob ids": {
+    "scripts/build_visual_meshbase.py": "8a7305184ca14527644e2b901de418c379d9e6cb",
+    "src/xbox_gamepad_physics/builders/recipes/common.py": "189e8babecfcb21edf37b38c1b0820801c368918",
+    "src/xbox_gamepad_physics/builders/recipes/visual_meshbase.py": "93644b0ec40af51ab10e1bbf5b2cf5948bb0d149",
+    "src/xbox_gamepad_physics/builders/texture_coverage.py": "92711c145fac1dbaa47609b35bb90f49463919f7"
+  },
+  "tool versions": {
+    "python": "3.10.12",
+    "numpy": "2.2.6",
+    "Pillow": "12.3.0"
+  },
+  "parameters": {},
+  "upstream versions": {
+    "static_visual": "2026-11-30-d5292ffb"
+  }
+}

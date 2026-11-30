@@ -2,9 +2,7 @@
 from __future__ import annotations
 
 import importlib.util
-import json
 from pathlib import Path
-import struct
 import tempfile
 import unittest
 
@@ -43,41 +41,23 @@ class AutomaticMeshbaseTest(unittest.TestCase):
         self.assertAlmostEqual(selected["a"][0].volume, keycap.volume)
         self.assertLess(abs(float(selected["a"][0].centroid[0])), .02)
 
-    def test_loader_reads_all_strided_primitives_in_document_order(self):
+    def test_loader_restores_source_float32_coordinates_in_world_frame(self):
         import numpy as np
         from xbox_gamepad_physics.builders.collision_meshbase_auto import load_part
 
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            vertices = [(1, 2, 3), (4, 5, 6), (7, 8, 9),
-                        (11, 12, 13), (14, 15, 16), (17, 18, 19)]
-            raw = b"HEAD" + b"".join(struct.pack("<ffff", *v, -999) for v in vertices)
-            raw += struct.pack("<HHH", 0, 1, 2)
-            (root / "part.bin").write_bytes(raw)
-            document = {
-                "nodes": [{"mesh": 0, "name": "part"}],
-                "buffers": [{"uri": "part.bin", "byteLength": len(raw)}],
-                "bufferViews": [
-                    {"buffer": 0, "byteOffset": 4, "byteLength": 96, "byteStride": 16},
-                    {"buffer": 0, "byteOffset": 100, "byteLength": 6}],
-                "accessors": [
-                    {"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"},
-                    {"bufferView": 0, "byteOffset": 48, "componentType": 5126,
-                     "count": 3, "type": "VEC3"},
-                    {"bufferView": 1, "componentType": 5123, "count": 3, "type": "SCALAR"}],
-                "meshes": [{"primitives": [
-                    {"attributes": {"POSITION": 0}, "indices": 2},
-                    {"attributes": {"POSITION": 1}, "indices": 2, "mode": 4}]}],
-            }
-            (root / "part.gltf").write_text(json.dumps(document))
-            mesh = load_part(root, {"file": "part.gltf", "name": "part"}, .002)
-            expected = np.array([(x, -z, y) for x, y, z in vertices]) * .002
+            path = root / "part.obj"
+            geometry = "v 0.10000000149 2 -3\nv 4 5 6\nv 7 8 9\nv 4 5 6\n"
+            path.write_text(geometry + "f 1 2 3\nf 4 3 1\n")
+            mesh = load_part(path, .002)
+            expected = np.array([(.1, 2, -3), (4, 5, 6), (7, 8, 9), (4, 5, 6)],
+                                dtype=np.float32).astype(np.float64) * .002
             np.testing.assert_array_equal(mesh.vertices, expected)
-            np.testing.assert_array_equal(mesh.faces, [[0, 1, 2], [3, 4, 5]])
-            document["meshes"][0]["primitives"][1]["mode"] = 1
-            (root / "part.gltf").write_text(json.dumps(document))
-            with self.assertRaises((ValueError, RuntimeError)):
-                load_part(root, {"file": "part.gltf", "name": "part"}, .002)
+            np.testing.assert_array_equal(mesh.faces, [[0, 1, 2], [3, 2, 0]])
+            path.write_text(geometry + "f 1 2 5\n")
+            with self.assertRaisesRegex(ValueError, "triangle indices"):
+                load_part(path, .002)
 
     def test_validity_rejects_open_inward_and_pinched_vertex(self):
         import numpy as np

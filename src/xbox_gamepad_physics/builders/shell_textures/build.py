@@ -18,7 +18,7 @@ def _json(path, value):
 
 
 def maintainer_command(blender='blender', phase='prepare', config='stage_config.json', threads=8):
-    """Actual subprocess command, also exposing shared source to recipe inventory."""
+    """Build the Blender command with the shared GLB reader."""
     from ..shell_correction import glb as shared_reader
     return [str(blender), '--background', '--threads', str(threads),
             '--python-exit-code', '1', '--python', str(Path(__file__).with_name('blender_stage.py')),
@@ -134,11 +134,12 @@ def build(output, *, corrected_glb, correction_data, blender, parameters, work_d
 
 
 def _blobs():
-    paths = list(Path(__file__).parent.rglob('*.py')) + [ROOT / GENERATOR,
+    from ..recipes.shell_textures import SOURCES
+
+    paths = [ROOT / GENERATOR,
              ROOT / 'src/xbox_gamepad_physics/builders/recipes/shell_textures.py',
              ROOT / 'src/xbox_gamepad_physics/builders/recipes/common.py',
-             ROOT / 'scripts/build_visual_meshbase.py',
-             ROOT / 'src/xbox_gamepad_physics/builders/shell_correction/glb.py']
+             *(ROOT / relative for relative in SOURCES)]
     result = {}
     for path in sorted(paths):
         content = path.read_bytes()

@@ -247,7 +247,8 @@ Isaac 不是 `build_resources` 能直接构建的后端。`backends/registry.py:
 - **F1 源哈希锁定**（`export_xbox_one_s_visual_parts.py:24-31`）：删掉锁定。S1 读取版本配置（第 6 节）里指定的源文件，把它的哈希和来源写进 inventory，不比较拦截。上游原版 GLB 作为"source"资源的一个版本保留。
 - **F2 动画来源锁定**（`build_kinematics.py:150`、`export_sim_visual_assets.py:45`）：删掉断言。inventory 和 profile 记录上游源哈希、修正版源哈希和修正步骤版本，用于追溯。动画摘要描述的是作者的动画，修正不会改它，所以它只需记录自己对应的上游版本。
 - **F3 外观面数**：测试里的 6590/256 改为从输入推导：不透明数 = inventory 三角形总数 − 半透明数。半透明规则（256 个、alpha 64、只在 ABXY）不变。`docs/importing.md:11` 同步更新。
-- **F4 碰撞网格基底**（`build_collision_meshbase.py:47-61, :332-346`）：改为只依赖直接输入的自动算法。直接输入指 sim_visual 产出的外观网格，以及同一层的其他部件。
+- **F4 碰撞网格基底**：自动算法直接读取 `static_visual` 的 `inventory.json` 和 16 个部件 OBJ，按 `kinematics` 推导的统一比例转换为米。Guide 的扫掠切除继续使用由同一份 `static_visual` 派生的 `common_motion`。
+  - **2026-11-30（D-1）**：修复碰撞链误接到 `visual_meshbase` 和 `sim_visual` 的依赖。渲染和碰撞网格基底是 `static_visual` 的并列下游，渲染层的透明度分类和 ABXY 字形等修改无需重新生成碰撞网格、凸包或质量数据。
   - **现状**：这几组面编号是 agent 手工挑的，不是算法推导的。2026-10-10 的提交 `5cdb566` 建立了 `FOLD_FACES`、`LOWER_INTERFACE_FACES`、`USB_FACES`、`FLIPPED_EDGES`；2026-10-11 的提交 `02e7b48` 又按编号加了面 355、411，并翻转了一条对角线。这违反"几何处理交给算法、不由 agent 手改"的规则。
   - **不采用"来源面"映射**：第 2.4 节的映射只是探测，用来证明生成链能在新外壳上跑通。它把同一批手选的面搬到新网格上，而且让碰撞网格跨四层（修正、外观导出、外观网格基底、sim_visual）依赖最上游网格的面编号，每层都得携带上游元数据。搬过去以后，新外壳上还出现了两处自交。
   - **方向**：

@@ -235,12 +235,10 @@ class ConservativeResidualPlacement(unittest.TestCase):
         return data, metadata
 
     def test_subpixel_center_miss_moves_every_involved_chart_and_no_other(self):
-        from xbox_gamepad_physics.builders.shell_textures.coverage import chain_footprint
         data, metadata = self.case()
         before = {key: value.copy() for key, value in data.items()}
         self.assertFalse(packing.raster(data['uv_new'][data['tri'][:2]]*32, (32, 32)).any())
-        self.assertGreater(len(packing._closed_xy(data['uv_new'], data['tri'][:1], 64,
-                                                chain_footprint())), 0)
+        self.assertGreater(len(packing._closed_xy(data['uv_new'], data['tri'][:1], 64)), 0)
         self.assertEqual(overlap_pairs(data['uv_new'], data['tri'], 32), [(0, 1)])
         result, report = packing._place_residual_charts(data, metadata, [(0, 1)], self.settings)
         placements = report['residual_chart_placement']['placements']

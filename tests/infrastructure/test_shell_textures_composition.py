@@ -11,7 +11,7 @@ from xbox_gamepad_physics.builders.shell_textures.bake import ROLES
 from xbox_gamepad_physics.builders.shell_textures.compose import (
     compose, composite_array, owned_coverage, raster, bake_support, extend_baked_values,
 )
-from xbox_gamepad_physics.builders.shell_textures.coverage import chain_footprint
+from xbox_gamepad_physics.builders.texture_coverage import covered_texels
 
 
 class ShellTextureCompositionTests(unittest.TestCase):
@@ -76,7 +76,7 @@ class ShellTextureCompositionTests(unittest.TestCase):
         self.assertTrue(shell.any())
         gltf = triangles.copy()
         gltf[:, :, 1] = 1 - gltf[:, :, 1]
-        x, y = chain_footprint()(gltf[0], 16, 16)
+        x, y = covered_texels(gltf[0], 16, 16)
         self.assertTrue(np.all(owned[15 - y % 16, x % 16]))
 
     def test_touching_cells_and_degenerate_footprints_use_chain_definition(self):
@@ -85,7 +85,7 @@ class ShellTextureCompositionTests(unittest.TestCase):
             _, owned, _ = owned_coverage(triangles, 16, 0)
             gltf = triangles.copy()
             gltf[:, :, 1] = 1 - gltf[:, :, 1]
-            x, y = chain_footprint()(gltf[0], 16, 16)
+            x, y = covered_texels(gltf[0], 16, 16)
             self.assertTrue(np.all(owned[15 - y % 16, x % 16]))
 
     def test_empty_target_coverage_is_invalid(self):

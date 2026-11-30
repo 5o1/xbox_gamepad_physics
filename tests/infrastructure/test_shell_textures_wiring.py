@@ -113,7 +113,7 @@ class ShellTextureWiringTest(unittest.TestCase):
         for name in ('visual_meshbase.glb', 'materials.json', 'manifest.json'):
             (visual / name).write_text('{}')
         config['resources'].update(static_visual={'version': static.name}, visual_meshbase={'version': visual.name})
-        for resource, upstream in (('collision_meshbase', {'visual_meshbase': visual.name}),
+        for resource, upstream in (('collision_meshbase', {'static_visual': static.name}),
                                    ('collision_coacd', {'collision_meshbase': 'test-corrected'})):
             directory = assets / resource / 'test-corrected'
             directory.mkdir(parents=True)

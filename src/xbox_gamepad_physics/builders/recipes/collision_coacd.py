@@ -1,10 +1,14 @@
 """CoACD generation recipe with the existing frozen policy."""
 import json
+from pathlib import Path
 
 from .common import ROOT, package_versions
 
 GENERATOR = 'src/xbox_gamepad_physics/builders/maintainer_coacd.py'
 POLICY = ROOT / 'src/xbox_gamepad_physics/build_data/references/full_controls.json'
+BUILDER_ROOT = Path('src/xbox_gamepad_physics/builders')
+SOURCES = tuple(BUILDER_ROOT / name for name in (
+    'coacd_containment', 'common_collision.py', 'paths.py'))
 
 
 def parameters():
