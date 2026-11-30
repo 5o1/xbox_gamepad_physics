@@ -1,46 +1,22 @@
-"""Direct sim_visual geometry, in simulation metres. No author-face provenance."""
-import json
+"""Direct static OBJ geometry in simulation meters."""
 import numpy as np
 import trimesh
 from scipy.spatial import cKDTree
+
+from ..press_direction import read_obj
 
 WELD_M = 1e-6
 DEGENERATE_HEIGHT_M = 1e-8
 
 
-def load_part(visual, part, scale):
-    document = json.loads((visual / part['file']).read_text())
-    if document['nodes'] != [{'mesh': 0, 'name': part['name']}]:
-        raise ValueError(f"unexpected scene transform in {part['file']}")
-
-    def accessor(index):
-        record = document['accessors'][index]
-        if record.get('sparse') or record.get('normalized'):
-            raise ValueError('sparse/normalized accessors are unsupported')
-        view = document['bufferViews'][record['bufferView']]
-        data = (visual / document['buffers'][view['buffer']]['uri']).read_bytes()
-        dtype = np.dtype({5126: '<f4', 5123: '<u2', 5125: '<u4'}[record['componentType']])
-        width = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3}[record['type']]
-        offset = view.get('byteOffset', 0) + record.get('byteOffset', 0)
-        stride = view.get('byteStride', width * dtype.itemsize)
-        return np.ndarray((record['count'], width), dtype=dtype, buffer=data,
-                          offset=offset, strides=(stride, dtype.itemsize)).astype(float)
-
-    vertices, faces, offset = [], [], 0
-    for primitive in document['meshes'][0]['primitives']:
-        if primitive.get('mode', 4) != 4:
-            raise ValueError('only TRIANGLES primitives supported')
-        points = accessor(primitive['attributes']['POSITION'])
-        triangles = (accessor(primitive['indices']).astype(np.int64).reshape(-1, 3)
-                     if 'indices' in primitive else np.arange(len(points)).reshape(-1, 3))
-        if not np.isfinite(points).all() or np.any(triangles < 0) or np.any(triangles >= len(points)):
-            raise ValueError('invalid primitive positions or indices')
-        vertices.append(np.column_stack((points[:, 0], -points[:, 2], points[:, 1])) * scale)
-        faces.append(triangles + offset)
-        offset += len(points)
-    if not vertices:
-        raise ValueError('part has no triangle primitives')
-    return trimesh.Trimesh(np.vstack(vertices), np.vstack(faces), process=False)
+def load_part(path, scale):
+    vertices, faces = read_obj(path)
+    # The OBJ exporter prints Blender's float32 world coordinates as decimals.
+    # Restore those coordinates before the float64 conversion to meters.
+    vertices = vertices.astype(np.float32).astype(np.float64) * scale
+    if not np.isfinite(vertices).all() or np.any(faces < 0) or np.any(faces >= len(vertices)):
+        raise ValueError(f'{path}: invalid part positions or triangle indices')
+    return trimesh.Trimesh(vertices, faces, process=False)
 
 
 def weld(mesh):

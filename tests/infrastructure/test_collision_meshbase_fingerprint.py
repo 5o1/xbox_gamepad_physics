@@ -41,18 +41,18 @@ class GeneratorInventoryTest(unittest.TestCase):
             build.__module__ = 'fixture_package'
             with mock.patch.dict(sys.modules, fixture_package=module), \
                  mock.patch.object(generator, 'ROOT', root), \
-                 mock.patch.dict(generator.GENERATORS, collision_meshbase='entry.py'), \
+                 mock.patch.dict(generator.GENERATORS, visual_meshbase='entry.py'), \
                  mock.patch.object(generator, 'stage_builders', return_value=(build,)):
-                before = set(generator.generator_files('collision_meshbase'))
+                before = set(generator.generator_files('visual_meshbase'))
                 self.assertIn(tool, before)
                 self.assertIn(package / 'notes.txt', before)
                 added = package / 'new_algorithm.py'
                 added.write_text('# newly added implementation\n')
-                self.assertEqual(set(generator.generator_files('collision_meshbase')) - before, {added})
+                self.assertEqual(set(generator.generator_files('visual_meshbase')) - before, {added})
                 cache = package / '__pycache__'
                 cache.mkdir()
                 (cache / 'runtime.pyc').write_bytes(b'cache')
-                self.assertNotIn(cache / 'runtime.pyc', generator.generator_files('collision_meshbase'))
+                self.assertNotIn(cache / 'runtime.pyc', generator.generator_files('visual_meshbase'))
 
 
 @unittest.skipIf(bool(MISSING), 'maintainer inventory needs: ' + ', '.join(MISSING))
@@ -74,7 +74,7 @@ class CollisionFingerprintTest(unittest.TestCase):
                  mock.patch.object(generator, 'generator_files', return_value=mirrored):
                 def fingerprint():
                     return version_id('generator', generator.generator_blobs('collision_meshbase'),
-                                      {'numpy': 'fixture'}, {}, {'visual_meshbase': 'fixture'})
+                                      {'numpy': 'fixture'}, {}, {'static_visual': 'fixture'})
                 baseline = fingerprint()
                 # Every discovered file participates, not only a fixed subset.
                 for path in mirrored:
@@ -89,12 +89,12 @@ class CollisionFingerprintTest(unittest.TestCase):
         with mock.patch.object(generator.importlib.metadata, 'version', side_effect=packages.__getitem__):
             tools = generator.tool_versions('collision_meshbase', generator.BLENDER)
         self.assertEqual(set(tools), {'python', *packages})
-        baseline = version_id('generator', {'source': 'blob'}, tools, {}, {'visual_meshbase': 'fixture'})
+        baseline = version_id('generator', {'source': 'blob'}, tools, {}, {'static_visual': 'fixture'})
         for name in tools:
             with self.subTest(tool=name):
                 changed = {**tools, name: tools[name] + '-changed'}
                 self.assertNotEqual(version_id('generator', {'source': 'blob'}, changed, {},
-                                              {'visual_meshbase': 'fixture'}), baseline)
+                                              {'static_visual': 'fixture'}), baseline)
 
 
 class NoForceFingerprintReuseTest(unittest.TestCase):

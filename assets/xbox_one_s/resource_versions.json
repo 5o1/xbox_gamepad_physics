@@ -7,7 +7,7 @@
     "shell_textures": {"version": "2026-11-29-0af89466"},
     "static_visual": {"version": "2026-11-29-eacb24fb"},
     "visual_meshbase": {"version": "2026-11-29-ea4822b0"},
-    "collision_meshbase": {"version": "2026-11-30-d4b81d4e"},
-    "collision_coacd": {"version": "2026-11-30-dde5f768"}
+    "collision_meshbase": {"version": "2026-11-30-b8b540b2"},
+    "collision_coacd": {"version": "2026-11-30-02a4d89d"}
   }
 }

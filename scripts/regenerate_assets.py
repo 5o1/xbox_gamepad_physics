@@ -24,7 +24,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
 from xbox_gamepad_physics.asset_versions import (
-    AssetVersions, find_version_by_fingerprint, publish_version, version_id,
+    AssetVersions, DEPENDENCIES, find_version_by_fingerprint, publish_version, version_id,
 )
 from xbox_gamepad_physics.errors import ResourceError
 from xbox_gamepad_physics.builders.recipes import common as shared_recipe
@@ -60,17 +60,20 @@ def stage_builders(stage):
 
 
 def generator_files(stage):
-    """Inventory generator packages automatically, plus own/shared recipe files.
-
-    Recipe modules have a separate ownership boundary: another stage's recipe
-    must not leak through the broad shared-builders package inventory. The broad
-    inventory of all other builder code is retained from E-2, with its known cost.
-    Interpreter caches are not source inputs. External script commands, if any,
-    still come from the same command factory used by an executed builder.
-    """
+    """Inventory the recipe's source inputs and exclude interpreter caches."""
+    current = recipe(stage)
     recipe_root = Path(shared_recipe.__file__).resolve().parent
-    paths = {ROOT / GENERATORS[stage], Path(recipe(stage).__file__).resolve(),
+    paths = {ROOT / GENERATORS[stage], Path(current.__file__).resolve(),
              Path(shared_recipe.__file__).resolve()}
+    if hasattr(current, 'SOURCES'):
+        for relative in current.SOURCES:
+            path = ROOT / relative
+            if path.is_dir():
+                paths.update(file for file in path.rglob('*') if file.is_file()
+                             and '__pycache__' not in file.parts and file.suffix not in {'.pyc', '.pyo'})
+            else:
+                paths.add(path)
+        return tuple(sorted(paths))
     for builder in stage_builders(stage):
         module = inspect.getmodule(builder)
         if module.__package__:
@@ -101,8 +104,21 @@ def write_config(path, config):
     path.write_text(json.dumps(config, indent=2) + '\n')
 
 
+def regeneration_stages(through):
+    if through is None:
+        return STAGES
+    selected = {through}
+    for stage in reversed(STAGES):
+        if stage in selected:
+            selected.update(DEPENDENCIES[stage])
+            if stage == 'static_visual':
+                # Static export uses the shell texture stage when enabled.
+                selected.add('shell_textures')
+    return tuple(stage for stage in STAGES if stage in selected)
+
+
 def regenerate(asset_root: Path, work_dir: Path, *, blender: Path = BLENDER,
-               force: bool = False, through: str = 'collision_coacd',
+               force: bool = False, through: str | None = None,
                update_config: bool = False, force_resource: str | None = None):
     asset_root, work_dir = asset_root.resolve(), work_dir.resolve()
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -118,7 +134,7 @@ def regenerate(asset_root: Path, work_dir: Path, *, blender: Path = BLENDER,
         config = json.loads(json.dumps(initial))
         config_path = working / 'resource_versions.json'
         write_config(config_path, config)
-        for stage in STAGES:
+        for stage in regeneration_stages(through):
             started = time.perf_counter()
             try:
                 versions = AssetVersions(working)
@@ -207,7 +223,7 @@ def main():
     parser.add_argument('--blender', type=Path, default=BLENDER)
     parser.add_argument('--force', action='store_true', help='compatibility option; current recipes are checked by default')
     parser.add_argument('--force-resource', choices=STAGES, help='compatibility option; matching fingerprints remain reusable')
-    parser.add_argument('--through', choices=STAGES, default='collision_coacd')
+    parser.add_argument('--through', choices=STAGES, help='regenerate a stage and its ancestors; default: all stages')
     parser.add_argument('--update-config', action='store_true', help='pin completed outputs after the requested chain succeeds')
     args = parser.parse_args()
     try:

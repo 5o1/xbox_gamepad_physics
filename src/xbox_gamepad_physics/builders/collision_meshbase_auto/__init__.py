@@ -44,21 +44,20 @@ def _button_solid(shells):
     return parsed
 
 
-def build(output, visual, *, motion=None, run_report=None):
+def build(output, static, *, scale, motion=None, run_report=None):
     """Validate two independent repair runs before publishing any output directory.
 
     The chain owns make_version and the final version ID; standalone output is
     an immutable review candidate, exactly as required by regenerate_assets.
     """
-    output, visual = Path(output).resolve(), Path(visual).resolve()
+    output, static = Path(output).resolve(), Path(static).resolve()
     if run_report is not None:
         run_report['components'] = {}
-    source = json.loads((visual / 'manifest.json').read_text())
-    scale = source['meters_per_native_unit']
+    source = json.loads((static / 'inventory.json').read_text())
     if not isinstance(scale, (float, int)) or not np.isfinite(scale) or scale <= 0:
         raise ValueError('meters_per_native_unit must be finite and positive')
-    parts = {part['name']: part for part in source['parts']}
-    meshes = {name: load_part(visual, parts[part], scale) for name, part in PART_BY_CONTROL.items()}
+    parts = {Path(part['file']).stem: part['file'] for part in source['objects']}
+    meshes = {name: load_part(static / parts[part], scale) for name, part in PART_BY_CONTROL.items()}
     selected, selection = select_components(meshes)
     sweeps = {}
     if motion is not None:
@@ -150,19 +149,20 @@ def build(output, visual, *, motion=None, run_report=None):
                 run_report['components'][name] = timing
             print(f'{name}: run timings {json.dumps(timing)}', flush=True)
             print(f'{name}: P1e topology/SAT/serialization/determinism PASS', flush=True)
-        manifest = {'meshes': paths, 'derived_from': {'source': 'common/xbox_one_s/visual/manifest.json',
+        manifest = {'meshes': paths, 'derived_from': {
+                    'source': f'assets/xbox_one_s/static_visual/{static.name}/inventory.json',
                     'generator': GENERATOR},
                     'license': source['license'], 'author': source['author'], 'source_url': source['source_url'],
-                    'changes': 'Automatic all-primitives selection, 1 um weld, scalar-grid P1e repair and independent shell closure; '
+                    'changes': 'Automatic component selection, 1 um weld, scalar-grid P1e repair and independent shell closure; '
                                'recess detail retained; no author face IDs or frozen geometry consumed.',
-                    'previous_versions': [], 'coordinate_frame': 'simulation: (x,-z,y); Z up; -y toward grip ends',
+                    'previous_versions': [], 'coordinate_frame': 'simulation: source world axes; Z up; -y toward grip ends',
                     'units': 'm', 'components': {name: selection['shell' if name == 'shell_front_plate' else name]['rule']
                                                for name in selected}}
         (staged / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
         (staged / 'generation_details.json').write_text(json.dumps(details, indent=2) + '\n')
         (staged / 'README.md').write_text(
             '# Xbox One S automatic collision mesh base\n\n'
-            'Generated from direct sim_visual geometry using all triangle primitives and A-5/P1e. '
+            'Generated from the static_visual part OBJs using A-5/P1e. '
             'The body shell and front plate are area-ranked; ABXY use the largest capped-volume piece; '
             'stick body and grip ring remain separate overlapping closed shells.\n\n'
             'P1e uses zero-displacement pinch splitting, minimum-area DP caps, and at most six '

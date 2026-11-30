@@ -1,7 +1,7 @@
 """Generate a real versioned collision stage twice; run only on the CPU node.
 
-Set XGP_STAGE_DETERMINISM_VISUAL to an existing sim_visual directory. The test
-uses all real input primitives and P1e gates; no geometry builder is mocked.
+Set XGP_STAGE_DETERMINISM=1 to use the pinned static OBJs and motion inputs.
+The real recipe runs every P1e gate.
 """
 from __future__ import annotations
 
@@ -19,8 +19,8 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
-VISUAL = os.environ.get('XGP_STAGE_DETERMINISM_VISUAL')
-MISSING = [name for name in ('numpy', 'trimesh', 'scipy')
+ENABLED = os.environ.get('XGP_STAGE_DETERMINISM') == '1'
+MISSING = [name for name in ('numpy', 'trimesh', 'scipy', 'manifold3d')
            if importlib.util.find_spec(name) is None]
 
 
@@ -35,20 +35,17 @@ def _json_keys(value):
 
 
 @unittest.skipIf(bool(MISSING), 'real-stage determinism needs: ' + ', '.join(MISSING))
-@unittest.skipUnless(VISUAL, 'set XGP_STAGE_DETERMINISM_VISUAL for the full real collision-stage fixture')
+@unittest.skipUnless(ENABLED, 'set XGP_STAGE_DETERMINISM=1 for the full real collision-stage fixture')
 class VersionedStageDeterminismTest(unittest.TestCase):
     def test_full_collision_versions_match_across_runs_and_creation_dates(self):
         sys.path.insert(0, str(ROOT / 'scripts'))
         import regenerate_assets as chain
         from xbox_gamepad_physics import asset_versions
-        from xbox_gamepad_physics.builders.collision_meshbase_auto import build
         from xbox_gamepad_physics.builders.recipes import collision_meshbase as recipe
         from xbox_gamepad_physics.builders.recipes import common
 
-        visual = Path(VISUAL).resolve()
-        self.assertTrue((visual / 'manifest.json').is_file(),
-                        f'missing input sim_visual manifest: {visual}')
-        upstream = {'visual_meshbase': 'shared-direct-input-fixture'}
+        asset_store = asset_versions.AssetVersions(ROOT / 'assets/xbox_one_s')
+        upstream = asset_store.upstream('collision_meshbase')
         blobs = chain.generator_blobs('collision_meshbase')
         tools = recipe.tools(chain.BLENDER)
         parameters = recipe.parameters()
@@ -63,17 +60,17 @@ class VersionedStageDeterminismTest(unittest.TestCase):
             for index, day in enumerate((date(2026, 11, 28), date(2026, 11, 29))):
                 store = temporary / f'run-{index}'
                 output = store / 'assets/xbox_one_s/collision_meshbase' / identifier
-                run_report = {}
                 log = io.StringIO()
                 with mock.patch.object(asset_versions, 'date') as clock, redirect_stdout(log):
                     clock.today.return_value = day
                     # This is the actual full 17-component repair, including its
                     # independent repeat, serialization, manifold and SAT gates.
-                    manifest = build(output, visual, run_report=run_report)
+                    run_report = recipe.generate(output, inputs=ROOT, versions=asset_store)
                     common.finish('collision_meshbase', output, generator=recipe.GENERATOR,
                                   upstream=upstream, blobs=blobs, tools=tools,
                                   parameters=parameters, identifier=identifier,
                                   fingerprint=fingerprint)
+                manifest = json.loads((output / 'manifest.json').read_text())
                 self.assertNotIn('date', manifest['derived_from'])
                 self.assertEqual(set(run_report['components']), set(manifest['meshes']))
                 for component, timing in run_report['components'].items():
