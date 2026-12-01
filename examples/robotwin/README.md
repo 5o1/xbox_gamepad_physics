@@ -2,8 +2,9 @@
 
 Install the wheel with `[build,robotwin,example]`, import its input zip, and set
 `XBOX_GAMEPAD_PHYSICS_RESOURCES`. The full-controls default requires the supplied SAPIEN
-`3.0.3+concon.physx5.6.1.a5` wheel (Python 3.10, Linux x86_64, glibc 2.35+);
-the validated a2, a3 and a4 builds are also supported. Use CPU PhysX for click preload.
+`3.1.0.dev0+concon.physx5.11.a6` wheel (CPython 3.11/3.12, Linux x86_64, glibc 2.35+).
+On Python 3.10, the extra installs no SAPIEN dependency. For GPU physics, follow the
+[GPU scene and batch setup](../../docs/robotwin_gpu.md).
 
 ## Export a standalone example
 

@@ -79,7 +79,7 @@ python -m xbox_gamepad_physics status --backend all --profile full_controls
 
 ## RoboTwin / SAPIEN
 
-`full_controls` 默认使用闭合meshbase的SDF碰撞体，RoboTwin extra固定为SAPIEN 3.0.3。
+`full_controls` 默认使用闭合meshbase的SDF碰撞体，RoboTwin extra 固定为 SAPIEN a6（CPython 3.11/3.12）。
 CoACD作为显式变体保留：`load_into_scene(..., collision="coacd")` 或实验配置
 `gamepad.collision: coacd`，支持3.0.0b1和3.0.3。低版本默认调用报错，
 给出升级到3.0.3或显式选择CoACD两条出路，不静默回退。
@@ -125,7 +125,7 @@ gamepad.set_gamepad_targets(state)
 
 ```sh
 xbox-gamepad-physics example export ./gamepad_example
-python3.10 ./gamepad_example/run_robotwin.py ./gamepad_example/smoke_full_controls.yaml \
+python3.11 ./gamepad_example/run_robotwin.py ./gamepad_example/smoke_full_controls.yaml \
   --resources ./gamepad_resources --set params.steps=2000 --output /tmp/robotwin-full-controls
 ```
 

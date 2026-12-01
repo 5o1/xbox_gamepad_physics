@@ -13,9 +13,9 @@ CPU 物理可与 GPU 渲染组合。
 依赖；不通过 PyPI 分发。
 
 ```sh
-python3.11 -m pip install "./xbox_gamepad_physics-0.5.1-py3-none-any.whl[build,robotwin]"
+python3.11 -m pip install "./xbox_gamepad_physics-0.6.0-py3-none-any.whl[build,robotwin]"
 python3.11 -m xbox_gamepad_physics build-resources \
-  --archive ./xbox_gamepad_physics-resources-0.5.1.zip \
+  --archive ./xbox_gamepad_physics-resources-0.6.0.zip \
   --resources ./gamepad_resources --offline
 export XBOX_GAMEPAD_PHYSICS_RESOURCES="$PWD/gamepad_resources"
 ```
@@ -123,18 +123,18 @@ articulation；第二次 `setup_demo()` 会重建 scene/handle，并从中立手
 这些入口直接使用 wheel 内实现和静态模块，不需要本项目检出、CDN 或首次 npm 下载。
 
 ```sh
-python3.10 -m pip install "./xbox_gamepad_physics-0.4.2-py3-none-any.whl[example]"
+python3.11 -m pip install "./xbox_gamepad_physics-0.6.0-py3-none-any.whl[example]"
 xbox-gamepad-physics example export ./gamepad_example
-python3.10 ./gamepad_example/run_robotwin.py --help
+python3.11 ./gamepad_example/run_robotwin.py --help
 ```
 
 导出目录含一个薄入口和 `smoke_full_controls.yaml`、`render_review.yaml`。实际运行需用户自己的
-SAPIEN 3.0.3/RoboTwin fork 环境及已准备资源；可加装 `[build,robotwin,example]`，先按资源导入
+SAPIEN a6/RoboTwin fork 环境及已准备资源；可加装 `[build,robotwin,example]`，先按资源导入
 说明离线构建，再执行：
 
 ```sh
-python3.10 ./gamepad_example/run_robotwin.py ./gamepad_example/smoke_full_controls.yaml --resources ./gamepad_resources
-python3.10 ./gamepad_example/run_robotwin.py ./gamepad_example/render_review.yaml --resources ./gamepad_resources --output ./review_output
+python3.11 ./gamepad_example/run_robotwin.py ./gamepad_example/smoke_full_controls.yaml --resources ./gamepad_resources
+python3.11 ./gamepad_example/run_robotwin.py ./gamepad_example/render_review.yaml --resources ./gamepad_resources --output ./review_output
 ```
 
 默认输出在用户 cwd 的 `build/runs/`，`--output` 可指定位置；记录包、SAPIEN 和资源版本。
@@ -160,7 +160,7 @@ overlay 默认打印带小型 canonical demo trace 的本地地址；demo 是合
 检出中的 `python3 run_robotwin.py ...`、`npm run viewer`、`npm run gamepad-overlay` 保留薄入口。
 ### 遥操作：默认单机，远程可选
 
-首发目标是 Linux x86_64 + NVIDIA、Python 3.10、SAPIEN 3.0.3。安装本地 Release wheel 的
+当前目标是 Linux x86_64 + NVIDIA、CPython 3.11/3.12、SAPIEN a6。安装本地 Release wheel 的
 `[robotwin,teleop]` extras；teleop extra 同时包含离线资源构建所需的依赖。FFmpeg、NVIDIA
 驱动和 Vulkan 是系统前置条件：FFmpeg 必须带 `h264_nvenc` 并能在所选 GPU 实际编码；
 浏览器需要支持 H.264 WebCodecs 和 Pointer Lock。Node、Blender、SSH、WSL 都不是单机依赖。
@@ -168,7 +168,7 @@ overlay 默认打印带小型 canonical demo trace 的本地地址；demo 是合
 路径为 `assets/embodiments/aloha-agilex/urdf/arx5_description_isaac.urdf`；这些外部资产不放入本包的 zip。
 
 ```sh
-python3.10 -m pip install './xbox_gamepad_physics-0.4.2-py3-none-any.whl[robotwin,teleop]'
+python3.11 -m pip install './xbox_gamepad_physics-0.6.0-py3-none-any.whl[robotwin,teleop]'
 xbox-gamepad-physics build-resources --archive ./xbox_gamepad_physics-resources-0.4.2.zip --resources ./gamepad_resources --offline
 xbox-gamepad-physics teleop --robotwin-root /path/to/RoboTwin --gpu 0 --resources ./gamepad_resources --output ./teleop_session --port 8775
 ```
@@ -382,7 +382,7 @@ print(pad.scene_flags)
 三种情况都继续加载，不修改场景。调用方可以按类别过滤这条警告。手柄的原生圆锥版本检查接受 a2 至 a6。
 
 **其他后端。**
-- Isaac Lab：设置 `PhysxCfg.enable_external_forces_every_iteration=True`。Isaac Lab 2.3.2 中它默认为 False，3.0 起默认为 True。本包的 Isaac preview 目前不检查这个设置。
+- Isaac Lab：设置 `PhysxCfg.enable_external_forces_every_iteration=True`。Isaac Lab 3.0 默认开启。本包的 Isaac preview 目前不检查这个设置。
 - MuJoCo：不适用。MuJoCo 的按键限位问题是另一个根因（RC3），见弹片原型报告。
 
 **已知风险和未验证范围。** [PhysX #607](https://github.com/NVIDIA-Omniverse/PhysX/issues/607)报告，开启该选项并施加关节力时，入射关节力读数可能出错；本包不使用这个读数。a4 只在 CPU PhysX 上验证过（默认值、读回、PGS 拒绝、RC1 单自由度平衡）；GPU PhysX 下的行为未验证。

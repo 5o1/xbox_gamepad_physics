@@ -2,8 +2,8 @@
 
 更新于 2026-12-02。目标是把 Xbox One S 手柄做成可交互的物理资产，供下游的灵巧手操作、游戏强化学习和视觉-语言-动作实验使用。
 
-- **当前发布准备**：v0.5.1 修正 Pair 的按压方向，更新 Guide 周围的外壳与前面板碰撞体，支持从只读目录加载最新资源，并增加 RoboTwin 的 TGS 配置读回。
-- **默认碰撞体**：三个后端均使用 SDF；SAPIEN full_controls 需要 5o1/SAPIEN fork Release 的 PhysX 5.6.1/a5 port（a2/a3/a4 仍兼容），MuJoCo 需要负责人 fork，Isaac 预览默认使用 0.5 mm 网格。CoACD 保留为可显式选择的变体。
+- **当前发布准备**：v0.6.0 将碰撞与渲染资源解耦，更新三个后端的运行环境，加入 RoboTwin GPU 物理和可选的 ABXY 内嵌字母。
+- **默认碰撞体**：三个后端均使用 SDF。RoboTwin 使用 SAPIEN a6（PhysX 5.11），MuJoCo 使用官方 3.17.0，Isaac 预览使用 0.5 mm 网格。CoACD 保留为显式对照。
 - **完整过程与证据**：见阶段报告 `docs/reports/xbox_one_s_physics_asset_report.html`。
 - **需要负责人确认或实物测量的事项**：见 `docs/pending_user_review.md`。
 
@@ -27,6 +27,15 @@
 | SAPIEN 小球端到端按压（26 项，信号到 overlay） | SDF 下 23 项通过；Pair、L3、R3 未通过，见第 4 节（2026-10-12） | 遥操作阶段 2 报告第 26 节 |
 | MuJoCo 小球端到端按压（同一份 26 项冻结用例） | SDF 下 25/26；仅 Pair 失败，不是实时性能验收 | `build/experiments/mb_m2/acceptance_round_20261020/` |
 | Isaac 小球端到端按压（同一份 26 项冻结用例） | SDF 0.5 mm 下 22/26；Guide、Pair、L3、R3 失败，预览交付 | `build/experiments/mb_i2/` |
+
+### 版本 v0.6.0 发布准备（2026-12-02）
+
+- `collision_meshbase` 与 `visual_meshbase` 均从 `static_visual` 派生。五项输入资源版本变化后，v0.5.1 的生成目录需要用 v0.6.0 的 ZIP 重新构建。合并 `579283d` 中五项资源的网格与纹理载荷逐字节一致，版本和溯源字段随依赖关系变化。
+- RoboTwin 使用 Linux x86_64、glibc ≥ 2.35 上的 CPython 3.11/3.12 与 SAPIEN a6。Python 3.10 下 `robotwin` extra 不安装 SAPIEN。GPU 物理加入批量 handle、批量弹片继电器和 CUDA 渲染。开启每次求解迭代外力时，原生 mimic 须在 articulation 插入场景前创建。a6 GPU 相机组仅支持光栅化。[RoboTwin GPU 文档](robotwin_gpu.md)
+- SAPIEN a6 相机可逐个启用 ABXY 内嵌字母，每次绑定对应一个手柄。光栅阴影贴图保留原字形，开启 RT 时，同相机中其他物体的像素变化最高可达 5/255。负责人仍在确认最终外观。[内嵌字母文档](robotwin_cap_letters.md)
+- MuJoCo extra 在 Linux x86_64、Python 3.10/3.11 安装官方 PyPI 3.17.0 wheel。Isaac 预览改用外部 Python 3.12、Isaac Sim 6.2.0、Lab 3.0.0、兼容 PyTorch，Linux NVIDIA 驱动须达到 595.58.03。Sim 5.1 / Lab 2.3.2 环境沿用 v0.5.1。
+- 已知限制。RoboTwin CPU 与 GPU 的冻结 4 mm 半径 Pair 探针接触外壳，2 mm 半径用例仅为诊断。a6 刚体惯量下限为 1×10⁻⁶ kg·m²。PhysX 5.7 移除位置钳制后，移动关节可能在越界数微米的位置静止。
+- Isaac 建议使用 1 ms。Sim 6.2 的 H-1 生产 GPU 记录中，两版探针在 1 ms 均通过 26/26。4 ms 下，v1 的 Pair 和六个倾斜用例未通过。v2 在 `right_x_pos`、`right_x_neg`、`right_y_neg` 记录到数值发散，`left_y_neg` 执行出错，Pair 和 `right_y_pos` 未通过物理评分。[Isaac 后端文档](isaac_backend.md)
 
 ### 版本 v0.5.1 发布准备（2026-12-02）
 

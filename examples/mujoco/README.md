@@ -1,6 +1,6 @@
 # MuJoCo user examples
 
-Use Linux x86_64, Python 3.10/3.11 and the fork wheel installed by `[mujoco]`.
+Use Linux x86_64, Python 3.10/3.11 and the SHA-256-pinned official MuJoCo 3.17.0 PyPI wheel installed by `[mujoco]`.
 Install `[build,mujoco]` when generating resources. The fork Release fixes the
 MuJoCo 3.16.0 mesh SDF sign error pending upstream PR #3689.
 
