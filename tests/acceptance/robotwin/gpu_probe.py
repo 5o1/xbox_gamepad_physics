@@ -13,7 +13,7 @@ from tests.acceptance.robotwin import executor, run_suite
 from tests.acceptance.robotwin.test_gpu_handle import make_system, subscene
 from tests.acceptance.robotwin.timestep_protocol import resample_suite
 from tests.acceptance.runner import ball_force
-from xbox_gamepad_physics.robotwin.snap import packaged_snap_record
+from xbox_gamepad_physics.robotwin.snap import SNAP, drive_of, packaged_snap_record
 
 
 class GpuSphereProbe(executor.RobotwinPressExecutor):
@@ -75,19 +75,33 @@ def probe_trace(probe, suite, case, targets):
     direction = np.asarray(case.plan["direction"], dtype=float)
     direction /= np.linalg.norm(direction)
     gpu = isinstance(probe, GpuSphereProbe)
+    pad = probe.gamepad
+    column = pad._binding(joint).qpos_offset
+    snap = (pad._gpu.pads[pad.articulation] if gpu else pad._snap)
+    law = snap.laws[joint] if gpu else snap._laws[column]
     result = []
     for step, target in enumerate(targets):
-        pre_q = probe.gamepad.joint_position(joint)
+        pre_q = pad.joint_position(joint)
+        pre_qd = pad.joint_velocity(joint)
         ball = probe.ball_state()
         force = ball_force(suite.settings, target, ball["position_m"], ball["velocity_m_s"],
                            suite.fixture["gravity_m_s2"])
         probe.apply_ball_force(force)
         probe.step(suite.fixture["dt_s"])
         impulse = probe.probe_impulse(body) if gpu else cpu_impulse(probe, probe.links[body])
+        state, side = snap.states[joint] if gpu else (snap._state[column], snap._side[column])
+        mode = pad.snap_modes()[joint]
+        if mode == SNAP:
+            stiffness, drive_target = drive_of(law, state, side)
+        else:
+            stiffness = pad._binding(joint).joint.stiffness
+            drive_target = pad._passive_targets[joint]
         result.append({
-            "step": step, "pre_q": pre_q, "q": probe.gamepad.joint_position(joint),
-            "state": probe.gamepad.snap_states()[joint],
+            "step": step, "pre_q": pre_q, "pre_qd": pre_qd, "q": pad.joint_position(joint),
+            "state": pad.snap_states()[joint], "internal_state": state, "mode": mode, "side": side,
             "force_n": float(np.dot(impulse, direction) / suite.fixture["dt_s"]),
+            "elastic_generalized_effort": stiffness * (drive_target - pre_q),
+            "snap_reference": {"press_q": law.q_p, "release_q": law.q_r, "repress_q": law.q_v},
         })
     return result
 
@@ -139,8 +153,26 @@ def compare(cpu, gpu, case):
         return [{"from": previous[0], "to": name, **rows[0]}
                 for previous, (name, rows) in zip(groups, groups[1:])]
 
+    def first_difference(field, samples):
+        for x, y in samples:
+            if x[field] != y[field]:
+                return {"step": x["step"], "cpu": x[field], "gpu": y[field],
+                        "delta": y[field] - x[field]}
+        return None
+
+    contact = [(x, y) for x, y in zip(cpu, gpu) if x["force_n"] or y["force_n"]]
+    force_delta = np.asarray([y["force_n"] - x["force_n"] for x, y in contact])
+    press_force = ({"steps_with_contact": len(force_delta),
+                    "max_abs_delta_n": float(np.abs(force_delta).max()),
+                    "mean_abs_delta_n": float(np.abs(force_delta).mean()),
+                    "rms_delta_n": float(np.sqrt(np.mean(force_delta ** 2)))}
+                   if len(force_delta) else None)
+
     return {"passed": passed, "case": case.case_id, "states": states, "equivalent_peak_n": fp,
             "cpu_events": events(a), "gpu_events": events(b),
+            "first_force_difference": first_difference("force_n", contact),
+            "first_q_difference": first_difference("q", zip(cpu, gpu)),
+            "first_contact_q_difference": first_difference("q", contact), "press_force": press_force,
             "tolerance_n": tolerance, "crossings": crosses, "curves": curves}
 
 
