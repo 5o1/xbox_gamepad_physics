@@ -371,11 +371,13 @@ def _configure_joints(
             configuration.damping,
             force_limit=configuration.force_limit,
         )
-        set_friction(configuration.friction)
-        if configuration.friction_params is not None:
+        if configuration.friction_params is None:
+            set_friction(configuration.friction)
+        else:
             setter = getattr(joint, "set_friction_params", None)
             if not callable(setter):
-                raise SceneCompatibilityError(f"{configuration.name}: dimensional friction requires the approved SAPIEN PhysX5.6.1 port")
+                raise SceneCompatibilityError(f"{configuration.name}: dimensional friction requires SAPIEN with set_friction_params; install the [robotwin] extra")
+            # The authored dimensional model replaces the legacy coefficient.
             set_friction(0.0)
             setter(*configuration.friction_params)
         set_target(configuration.target)

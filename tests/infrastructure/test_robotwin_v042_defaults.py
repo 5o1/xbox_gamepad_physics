@@ -57,7 +57,7 @@ class RoboTwinDefaultsTest(unittest.TestCase):
 
     def test_only_explicit_engine_builds_support_native_cone(self):
         policy={'mechanism':'native_d6_cone'}
-        self.assertTrue(NATIVE_D6_SAPIEN_VERSION.endswith('.a5'))
+        self.assertTrue(NATIVE_D6_SAPIEN_VERSION.endswith('.a6'))
         self.assertIn('3.0.3+concon.physx5.6.1.a3',NATIVE_D6_COMPATIBLE_VERSIONS)
         for version in NATIVE_D6_COMPATIBLE_VERSIONS:
             require_native_cone_engine(policy,version)

@@ -1,7 +1,7 @@
 """SAPIEN a4 scene-option binding and loader warning against an installed wheel.
 
 CPU PhysX only; no renderer and no CUDA device lookup. The binding checks run
-only with the a4 wheel. The loader check runs with any SAPIEN that can load the
+with the a4 through a6 wheels. The loader check runs with any SAPIEN that can load the
 built full_controls resources, and expects a warning unless the option is on.
 """
 from importlib import metadata, util
@@ -15,14 +15,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
 
 A4_VERSION = "3.0.3+concon.physx5.6.1.a4"
 A5_VERSION = "3.0.3+concon.physx5.6.1.a5"
-OPTION_VERSIONS = (A4_VERSION, A5_VERSION)
+from xbox_gamepad_physics.robotwin.physical import NATIVE_D6_SAPIEN_VERSION
+
+HOOK_VERSIONS = (A5_VERSION, NATIVE_D6_SAPIEN_VERSION)
+OPTION_VERSIONS = (A4_VERSION, *HOOK_VERSIONS)
 try:
     INSTALLED = metadata.version("sapien")
 except metadata.PackageNotFoundError:
     INSTALLED = None
 
 
-@unittest.skipUnless(INSTALLED in OPTION_VERSIONS, "requires the SAPIEN a4 or a5 wheel")
+@unittest.skipUnless(INSTALLED in OPTION_VERSIONS, "requires a SAPIEN wheel with the external-forces scene option")
 class SapienA4BindingsTest(unittest.TestCase):
     def setUp(self):
         from sapien import physx
@@ -98,7 +101,7 @@ class SapienA4BindingsTest(unittest.TestCase):
             self.assertFalse(p.PhysxCpuSystem().get_enable_external_forces_every_iteration())
 
 
-@unittest.skipUnless(INSTALLED == A5_VERSION, "requires the SAPIEN a5 wheel")
+@unittest.skipUnless(INSTALLED in HOOK_VERSIONS, "requires a SAPIEN wheel with native callbacks and mimic controls")
 class SapienA5HookTest(unittest.TestCase):
     """Pre-step callback hook and step counter; inert unless a callback is registered."""
 
@@ -232,7 +235,7 @@ MIMIC_URDF = """<?xml version="1.0"?>
 """
 
 
-@unittest.skipUnless(INSTALLED == A5_VERSION, "requires the SAPIEN a5 wheel")
+@unittest.skipUnless(INSTALLED in HOOK_VERSIONS, "requires a SAPIEN wheel with native callbacks and mimic controls")
 class SapienA5MimicTest(unittest.TestCase):
     """a5 rev3: native PhysX mimic joints (owner 2026-11-30). PhysX enforces
     q_a + gear_ratio * q_b + offset = 0; URDF mimic maps to a = follower, b = leader,

@@ -31,7 +31,7 @@ def attach_shaft_limits(scene, articulation, motion, policy):
         parent = joints[click_name].get_child_link()
         child = links[limit["moving_link"]]
         if policy["mechanism"] == "native_d6_cone":
-            # +X maps to the shaft's +Z. Approved a2/a3 builds enable both
+            # +X maps to the shaft's +Z. Compatible SAPIEN builds enable both
             # swing limits; translations and twist remain free.
             frame = sapien.Pose(limit["pivot_in_moving_m"], [math.sqrt(.5), 0, -math.sqrt(.5), 0])
             parent_frame = parent.entity_pose.inv() * child.entity_pose * frame
@@ -69,9 +69,8 @@ CPU_PRELOAD_NOTICE = (
     "-7.4 N native generalized preload to each click DOF. The 10.4 N cap applies only "
     "to the spring drive. A later set_qf overwrite removes preload; compose caller "
     "loads with the existing qf. The loader never initializes or steps a scene."
-    " Dimensional joint_friction_params require the approved PhysX5.6.1 port; "
-    "legacy coefficient resources remain loadable. native_d6_cone requires the "
-    "approved a3 port (validated a2 is also supported); stock/a1 are incompatible. "
+    " Dimensional joint_friction_params use SAPIEN's set_friction_params binding."
+    " Use the [robotwin] extra for the native D6 cone and dimensional friction. "
     "Full-controls defaults use implicit drive damping and timestep-selected "
     "per-articulation iterations (1 ms: 10/1; 4 ms: 64/16). "
     "Damping and spring share the original drive cap; equivalence to an unbounded "
