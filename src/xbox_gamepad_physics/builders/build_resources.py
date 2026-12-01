@@ -105,7 +105,7 @@ def nodes(inputs: Path, *, evidence: Path = DATA_ROOT, calibration=None, asset_t
     def generate_mujoco(out, root):
         mujoco_node.generate(out, root)
         document_dependency(out, MUJOCO_RELEASE_GUIDANCE)
-    return (
+    graph = (
         replace(mujoco_node, generate=generate_mujoco),
         Node("kinematics", (
             str(static / "inventory.json"),
@@ -132,14 +132,6 @@ def nodes(inputs: Path, *, evidence: Path = DATA_ROOT, calibration=None, asset_t
         ), ("kinematics",), RESOURCE_OUTPUTS["sim_visual"],
              lambda out, root: _generator("export_sim_visual_assets", out, kinematics=kin(root), inputs=inputs),
              (*code("export_sim_visual_assets"), *(str(BUILDER_ROOT.parent / "backends/common" / name) for name in ("appearance.py", "model.py")))),
-        Node("robotwin_cap_letters", (str(visual_base),),
-             ("sim_visual", "common_motion"), RESOURCE_OUTPUTS["robotwin_cap_letters"],
-             lambda out, root: _generator("build_robotwin_cap_letters", out,
-                                          visual_base=visual_base, visual=visual(root),
-                                          motion=root / RESOURCE_OUTPUTS["common_motion"] / "full_controls.json"),
-             (*code("build_robotwin_cap_letters", "export_sim_visual_assets"),
-              str(BUILDER_ROOT.parent / "robotwin/cap_letters.py"),
-              str(BUILDER_ROOT.parent / "robotwin/cap_letter_templates"))),
         Node("collision", (str(meshbase), str(frozen), str(policy)),
              (), RESOURCE_OUTPUTS["collision"],
              lambda out, root: _generator("common_collision", out, meshbase=meshbase,
@@ -158,6 +150,18 @@ def nodes(inputs: Path, *, evidence: Path = DATA_ROOT, calibration=None, asset_t
              (*code("build_robotwin_full_controls", "common_collision"), *physical_sources,
               adapter_source, str(BUILDER_ROOT.parent / "robotwin/mappings.py")), options),
     )
+    if asset_targets is not None and "robotwin_cap_letters" in asset_targets:
+        graph += (
+            Node("robotwin_cap_letters", (str(visual_base),),
+                 ("sim_visual", "common_motion"), RESOURCE_OUTPUTS["robotwin_cap_letters"],
+                 lambda out, root: _generator("build_robotwin_cap_letters", out,
+                                              visual_base=visual_base, visual=visual(root),
+                                              motion=root / RESOURCE_OUTPUTS["common_motion"] / "full_controls.json"),
+                 (*code("build_robotwin_cap_letters", "export_sim_visual_assets"),
+                  str(BUILDER_ROOT.parent / "robotwin/cap_letters.py"),
+                  str(BUILDER_ROOT.parent / "robotwin/cap_letter_templates"))),
+        )
+    return graph
 
 
 def _selected_graph(inputs, evidence, *, backends=("robotwin",), targets=None, runtime="python", calibration=None):
