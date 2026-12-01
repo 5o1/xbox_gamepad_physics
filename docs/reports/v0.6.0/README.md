@@ -1,18 +1,18 @@
 # v0.6.0 发布准备与验收
 
-**关键门槛未通过。** 私有信息扫描在制品和截至打包提交 `083c928` 的 38 个提交中命中 51 处。输入 ZIP 有 7 处，提交差异有 44 处。已停止本轮在运行的验收任务，等待负责人裁定。
+**历史验收停止记录。** 历史改写前的私有信息扫描在制品和截至原打包提交 `0e4fca2` 的 38 个提交中命中 51 处。输入 ZIP 有 7 处，提交差异有 44 处。当时已停止在运行的验收任务。裁定 4 已批准从改写后的历史重新构建，并按制品字节对比结果执行后续验收。
 
 ## 发布内容
 
 | 合并提交 | 变化 |
 | --- | --- |
 | `579283d` | `collision_meshbase` 直接从 `static_visual` 派生，与 `visual_meshbase` 同级。五项输入版本变化见下表。 |
-| `800436f` | Linux x86_64 的 Python 3.10/3.11 改用官方 PyPI MuJoCo 3.17.0，固定 wheel 的 SHA-256。该版本包含上游网格 SDF 符号修复。 |
-| `2d823f1` | Isaac 预览改用外部 Python 3.12、Isaac Sim 6.2.0、Isaac Lab 3.0.0 和兼容 PyTorch，NVIDIA Linux 驱动测试基线为 595.58.03。5.1 / 2.3.2 路径保留在 v0.5.1。 |
-| `eb5d43a` | 采用 T1 路线，`robotwin` 固定 5o1/SAPIEN 的 `3.1.0.dev0+concon.physx5.11.a6`。引擎基于 SAPIEN dev 与 PhysX 5.11，支持 Linux x86_64 / glibc ≥ 2.35 上的 CPython 3.11/3.12。Python 3.10 下 pip 可安装主包，`robotwin` extra 不会安装 SAPIEN。 |
-| `96768dc` | 任一非有限轨迹值会产生 `numerical_divergence`。严格 JSON 用 null 保存非有限值，并用 `nonfinite_fields` 记录路径。含检出模式修正及 `15be0e7` 的 Lab 3.0 验收适配。 |
-| `5cb14cb` | RoboTwin GPU 原生加载、批量 handle、批量弹片继电器、CUDA 渲染及 GPU 冻结验收执行器。每迭代外力开启时，在插入场景前创建原生 mimic。a6 CUDA 相机组仅支持光栅化。 |
-| `b444e06`、`1018bda` | a6 相机可逐个启用 ABXY 浮雕。负责人选定 2.0 mm 厚度，证据记录仅用于渲染。 |
+| `f910a93` | Linux x86_64 的 Python 3.10/3.11 改用官方 PyPI MuJoCo 3.17.0，固定 wheel 的 SHA-256。该版本包含上游网格 SDF 符号修复。 |
+| `c214908` | Isaac 预览改用外部 Python 3.12、Isaac Sim 6.2.0、Isaac Lab 3.0.0 和兼容 PyTorch，NVIDIA Linux 驱动测试基线为 595.58.03。5.1 / 2.3.2 路径保留在 v0.5.1。 |
+| `f7934b8` | 采用 T1 路线，`robotwin` 固定 5o1/SAPIEN 的 `3.1.0.dev0+concon.physx5.11.a6`。引擎基于 SAPIEN dev 与 PhysX 5.11，支持 Linux x86_64 / glibc ≥ 2.35 上的 CPython 3.11/3.12。Python 3.10 下 pip 可安装主包，`robotwin` extra 不会安装 SAPIEN。 |
+| `8528553` | 任一非有限轨迹值会产生 `numerical_divergence`。严格 JSON 用 null 保存非有限值，并用 `nonfinite_fields` 记录路径。含检出模式修正及 `a2e93a7` 的 Lab 3.0 验收适配。 |
+| `5a289e2` | RoboTwin GPU 原生加载、批量 handle、批量弹片继电器、CUDA 渲染及 GPU 冻结验收执行器。每迭代外力开启时，在插入场景前创建原生 mimic。a6 CUDA 相机组仅支持光栅化。 |
+| `9dcd478`、`0211942` | a6 相机可逐个启用 ABXY 浮雕。负责人选定 2.0 mm 厚度，证据记录仅用于渲染。 |
 
 | 输入 | v0.5.1 | v0.6.0 候选 |
 | --- | --- | --- |
@@ -43,7 +43,7 @@
 
 ## 最终制品验收与停止位置
 
-候选在全新 CPU 环境由提交 `083c928` 的 Git 归档构建。wheel 内 47 个 a6 模板和仅用于渲染的厚度记录与提交逐字节一致，生成的着色器包不在 wheel 内。输入 ZIP 共 100 项。wheel 中的资源锁对应 v0.6.0 下载地址与该 ZIP 的 SHA-256。RoboTwin、MuJoCo 和 Isaac 隔离安装的 264 个包文件逐项匹配，三个后端的离线资源准备通过。
+改写前的候选在全新 CPU 环境由提交 `0e4fca2` 对应的原始 Git 归档构建。wheel 内 47 个 a6 模板和仅用于渲染的厚度记录与提交逐字节一致，生成的着色器包不在 wheel 内。输入 ZIP 共 100 项。wheel 中的资源锁对应 v0.6.0 下载地址与该 ZIP 的 SHA-256。RoboTwin、MuJoCo 和 Isaac 隔离安装的 264 个包文件逐项匹配，三个后端的离线资源准备通过。
 
 唯一合并冲突在 `docs/robotwin_cap_letters.md`。合并保留了主线当前浮雕的边界，也保留了旧平面 R-8 测量作为历史记录。已确认的常规相机结果为光栅 Color、RT Color 与 Radiance 在斜视特写和全景的各次比较中均有 0 个变化像素，每次比较 1,440,000 个像素。
 
