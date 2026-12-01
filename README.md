@@ -26,14 +26,13 @@ https://github.com/user-attachments/assets/437b2daa-8db3-4d99-9adf-82efef8c7dae
 
 ## Requirements
 
-Targets are Linux x86_64. RoboTwin uses Python 3.10, glibc 2.35 or newer,
-the [RoboTwin fork](https://github.com/5o1/RoboTwin), and the supplied
-`3.0.3+concon.physx5.6.1.a5` SAPIEN build, which the `robotwin` extra installs.
-Its wheel, source bundle and patches are attached to the
-[engine release](https://github.com/5o1/SAPIEN/releases/tag/3.0.3-concon.physx5.6.1.a5) of the 5o1/SAPIEN fork (branch `concon/3.0.3-physx5.6.1`);
-a4 and a3 builds remain supported. v0.4.3 and earlier used a3. CPU physics works without a CUDA
-toolkit; rendering needs a compatible graphics driver. Stick-click preload is
-currently supported by CPU physics, with GPU rendering available.
+Targets are Linux x86_64. RoboTwin uses Python 3.11, glibc 2.35 or newer,
+the [RoboTwin fork](https://github.com/5o1/RoboTwin), and SAPIEN
+`3.1.0.dev0+concon.physx5.11.a6` (PhysX 5.11). The `robotwin` extra pins the
+[5o1/SAPIEN wheel](https://github.com/5o1/SAPIEN/releases/tag/3.1.0.dev0-concon.physx5.11.a6) from branch `concon/sapien-3.1.0-dev`.
+The loader also accepts manually installed a2 through a5 builds.
+CPU physics works without a CUDA toolkit. GPU rendering needs a compatible
+graphics driver. Stick-click preload is supported on CPU PhysX.
 MuJoCo supports Python 3.10/3.11 with the official PyPI wheels below. Rendering requires
 a working graphics driver. The Isaac preview requires the external Python 3.11,
 Lab 2.3.2 / Sim 5.1 stack and compatible torch. Optional tools depend on the entry point:
@@ -52,7 +51,7 @@ provided separately.
 
 | Backend | Version | Raster | Ray tracing | Status⁶ |
 | --- | --- | --- | --- | --- |
-| SAPIEN | 3.0.3 port / PhysX 5.6.1 | Yes¹ | Optional² | Ready; timestep-selected iterations⁷ |
+| SAPIEN | 3.1.0 dev / PhysX 5.11 | Yes¹ | Optional² | Ready; timestep-selected iterations⁷ |
 | Blender | 4.5.9 | — | Cycles³ | Reference |
 | MuJoCo | 3.17.0 | Yes⁴ | — | Ready |
 | Isaac Sim | 5.1 | — | Yes⁵ | Preview |
@@ -109,8 +108,8 @@ Download the wheel and resource zip from the
 The package is distributed through Release attachments rather than PyPI.
 
 ```sh
-python3.10 -m pip install "./xbox_gamepad_physics-0.5.1-py3-none-any.whl[build,robotwin]"
-python3.10 -m xbox_gamepad_physics build-resources \
+python3.11 -m pip install "./xbox_gamepad_physics-0.5.1-py3-none-any.whl[build,robotwin]"
+python3.11 -m xbox_gamepad_physics build-resources \
   --archive ./xbox_gamepad_physics-resources-0.5.1.zip \
   --resources ./gamepad_resources --offline
 export XBOX_GAMEPAD_PHYSICS_RESOURCES="$PWD/gamepad_resources"
@@ -201,11 +200,10 @@ option, the registered protocol v3 passed every case. Evidence:
 [snap-prototype report](docs/reports/2026-11-19-snap-prototype/README.md)
 (RC1, protocol v3).
 
-- The option needs SAPIEN `3.0.3+concon.physx5.6.1.a4` or later (a3 plus this option's
-  binding and readback; default False, as upstream); the pinned a5 includes it.
+- SAPIEN a4, a5, and a6 expose the option and its readback. The engine default is False.
 - PhysX reads it only when the scene is created, and it requires TGS. Whoever
   creates the scene enables it. `robotwin.create_scene` does so for the scenes it
-  creates (on a4 or a5 with TGS): it sets the option only for that creation and then
+  creates (on a4, a5, or a6 with TGS): it sets the option only for that creation and then
   restores the previous global PhysX scene config. `load_into_scene` never changes
   global settings or your scene.
 - `load_into_scene` reads the created scene back into `pad.scene_flags` and
@@ -242,11 +240,8 @@ between a released and a pressed linear drive branch with a four-state relay
 start of each step; the curves are per-family modeling choices, not 1708
 measurements (`references/full_controls.json` `snap_switch_model`).
 
-- SAPIEN `3.0.3+concon.physx5.6.1.a5` with CPU PhysX runs the relay automatically:
-  a C++ band check per pad calls Python only when a key leaves its band. On a quiet
-  node the cost on steps without a switch was 0.27-0.40 µs per pad (median; p99 at
-  most 0.76 µs). a5 is published on the 5o1/SAPIEN fork; the recipe is in
-  `experiments/robotwin/sapien_a5/README.md`.
+- SAPIEN a5 and a6 with CPU PhysX run the relay automatically. A C++ band check
+  per pad calls Python only when a key leaves its band.
 - On a3, a4 or upstream SAPIEN (no pre-step hook) the snap law is disabled: the keys
   keep the production linear drive, `pad.snap_modes()` reports `"production"`, and the
   loader warns (`SnapUpdateWarning`). To use the snap law there, call
@@ -320,8 +315,8 @@ Examples export a runner and two configurations into a directory you choose:
 
 ```sh
 xbox-gamepad-physics example export ./gamepad_example
-python3.10 ./gamepad_example/run_robotwin.py ./gamepad_example/smoke_full_controls.yaml --resources ./gamepad_resources
-python3.10 ./gamepad_example/run_robotwin.py ./gamepad_example/render_review.yaml --resources ./gamepad_resources --output ./review_output
+python3.11 ./gamepad_example/run_robotwin.py ./gamepad_example/smoke_full_controls.yaml --resources ./gamepad_resources
+python3.11 ./gamepad_example/run_robotwin.py ./gamepad_example/render_review.yaml --resources ./gamepad_resources --output ./review_output
 ```
 
 Local teleoperation is the default. Supply your RoboTwin checkout and a new

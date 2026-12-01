@@ -14,7 +14,9 @@ import warnings
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
 
-A5_VERSION = "3.0.3+concon.physx5.6.1.a5"
+from xbox_gamepad_physics.robotwin.physical import NATIVE_D6_SAPIEN_VERSION
+
+HOOK_VERSIONS = ("3.0.3+concon.physx5.6.1.a5", NATIVE_D6_SAPIEN_VERSION)
 try:
     INSTALLED = metadata.version("sapien")
 except metadata.PackageNotFoundError:
@@ -25,7 +27,7 @@ RAMP = 2000  # steps from 0 to 2 Fp and back
 TOLERANCE_FP = 0.05
 
 
-@unittest.skipUnless(INSTALLED == A5_VERSION, "requires the SAPIEN a5 wheel")
+@unittest.skipUnless(INSTALLED in HOOK_VERSIONS, "requires a SAPIEN wheel with native pre-step callbacks")
 class PadSnapFlipTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -97,7 +99,7 @@ class PadSnapFlipTest(unittest.TestCase):
         self._check("dpad_vertical", "dpad_up", -1.0, "dpad_vertical", "dpad_metal_dome_v1")
 
 
-@unittest.skipUnless(INSTALLED == A5_VERSION, "requires the SAPIEN a5 wheel")
+@unittest.skipUnless(INSTALLED in HOOK_VERSIONS, "requires a SAPIEN wheel with native pre-step callbacks")
 class PadReleaseSweepTest(unittest.TestCase):
     """Owner 2026-11-30 ("修"): the releasing staircase must not create a rest at r_on.
 

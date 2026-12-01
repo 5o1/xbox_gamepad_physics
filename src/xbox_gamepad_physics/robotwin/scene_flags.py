@@ -1,6 +1,6 @@
 """Load-time readback of SAPIEN scene options that affect gamepad dynamics.
 
-The SAPIEN ``3.0.3+concon.physx5.6.1.a4`` port binds the PhysX TGS creation
+The RoboTwin extra's SAPIEN build binds the PhysX TGS creation
 flag ``eENABLE_EXTERNAL_FORCES_EVERY_ITERATION_TGS`` as the scene option
 ``enable_external_forces_every_iteration``. PhysX fixes it when the scene is
 created; like upstream, it defaults to False. The party that creates the scene
@@ -66,7 +66,7 @@ def warn_if_external_forces_off(flags: SceneFlags, *, stacklevel: int = 2) -> No
         state = (
             f"cannot be confirmed: scene.physx_system has no get_{EXTERNAL_FORCES_OPTION}() "
             f"readback (installed SAPIEN: {flags.sapien_version or 'not installed'}; the option "
-            f"and its readback exist from {EXTERNAL_FORCES_SAPIEN_VERSION})"
+            f"and its readback were introduced in {EXTERNAL_FORCES_SAPIEN_VERSION})"
         )
     warnings.warn(
         f"SAPIEN scene option {EXTERNAL_FORCES_OPTION} {state}. Without it, PhysX TGS "

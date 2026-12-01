@@ -21,9 +21,6 @@ def probe(shader, output=None):
     from transforms3d.quaternions import mat2quat
     from xbox_gamepad_physics.robotwin import load_into_scene
 
-    # Stock 3.0.3 or one of the supplied 3.0.3+concon builds (the robotwin extra pins a5).
-    if sapien.__version__.split("+")[0] != "3.0.3":
-        raise RuntimeError("The insertion gate requires SAPIEN 3.0.3")
     render = sapien.render
     render.set_camera_shader_dir(shader)
     render.set_ray_tracing_samples_per_pixel(64)

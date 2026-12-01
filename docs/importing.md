@@ -1,6 +1,9 @@
 # 安装与资源导入
 
-0.5.1 包含 RoboTwin/SAPIEN、MuJoCo 和 Isaac 预览。RoboTwin 使用 Linux x86_64、Python 3.10 与 SAPIEN `3.0.3+concon.physx5.6.1.a5`（glibc ≥2.35；v0.4.3 及更早版本随附 a3）；CPU 物理不需要 CUDA toolkit，渲染另需兼容显卡驱动；MuJoCo 支持 Linux x86_64 的 Python 3.10/3.11；Isaac 前置为外部 Python 3.11 / Lab 2.3.2 / Sim 5.1 / torch。
+本包包含 RoboTwin/SAPIEN、MuJoCo 和 Isaac 预览。RoboTwin 使用 Linux x86_64、Python 3.11、
+glibc ≥ 2.35 与 SAPIEN `3.1.0.dev0+concon.physx5.11.a6`（PhysX 5.11）。
+CPU 物理无需 CUDA toolkit，渲染另需兼容显卡驱动。MuJoCo 支持 Linux x86_64 的 Python 3.10/3.11；
+Isaac 前置为外部 Python 3.11 / Lab 2.3.2 / Sim 5.1 / torch。
 Release 附件为 wheel、输入 zip 和 `SHA256SUMS`，不上 PyPI。自有代码为 MIT，资产沿用
 第三方许可；CC BY 4.0 正文规范链接与署名见 `THIRD_PARTY_NOTICES.md`。
 
@@ -15,12 +18,12 @@ SAPIEN 材质按 `materials.json` 用常数 64/255 选择透明 pass，源贴图
 ## 安装与离线导入
 
 ```sh
-python3.10 -m pip install "./xbox_gamepad_physics-0.5.1-py3-none-any.whl[build,robotwin]"
-python3.10 -m xbox_gamepad_physics build-resources \
+python3.11 -m pip install "./xbox_gamepad_physics-0.5.1-py3-none-any.whl[build,robotwin]"
+python3.11 -m xbox_gamepad_physics build-resources \
   --archive ./xbox_gamepad_physics-resources-0.5.1.zip \
   --resources ./gamepad_resources --offline
 export XBOX_GAMEPAD_PHYSICS_RESOURCES="$PWD/gamepad_resources"
-python3.10 -m xbox_gamepad_physics status --backend robotwin
+python3.11 -m xbox_gamepad_physics status --backend robotwin
 ```
 
 `[build]` 声明 numpy、trimesh、Pillow 和 manifold3d；不含 CoACD。已有依赖的离线安装
@@ -67,7 +70,9 @@ python3.10 -m xbox_gamepad_physics status --backend robotwin
 
 ## RoboTwin / SAPIEN
 
-完整控件 profile 默认使用 `collision="sdf"`，RoboTwin extra 固定为 SAPIEN `3.0.3+concon.physx5.6.1.a5`，wheel 来自 5o1/SAPIEN fork 的[引擎 Release](https://github.com/5o1/SAPIEN/releases/tag/3.0.3-concon.physx5.6.1.a5)（a4、a3 仍受支持；v0.4.3 及更早版本固定为 v0.4.2 Release 的 a3）。
+完整控件 profile 默认使用 `collision="sdf"`。RoboTwin extra 固定使用
+SAPIEN `3.1.0.dev0+concon.physx5.11.a6`，wheel 来自 5o1/SAPIEN fork 的[引擎 Release](https://github.com/5o1/SAPIEN/releases/tag/3.1.0.dev0-concon.physx5.11.a6)。
+手动安装的 a2 至 a5 仍可加载原生角锥；采用 a5 的 v0.5.1 发布制品使用 Python 3.10。
 求解迭代按场景物理步长选择：1 ms 为 10/1，4 ms 为 64/16；中间步长向上选择已验证点，超过 4 ms 时警告并继续。可显式覆盖并通过 `pad.solver_policy` 读回，详见 [RoboTwin 步长策略](robotwin_backend.md#按物理步长选择迭代2026-11-10)。
 默认加载1 mm SDF；显式传 `collision="coacd"` 或在实验 YAML 下设置
 `gamepad.collision: coacd` 可保留CoACD变体（支持3.0.0b1和3.0.3）。

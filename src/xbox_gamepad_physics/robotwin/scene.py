@@ -17,7 +17,7 @@ def require_sapien():
         if error.name != "sapien":
             raise
         raise MissingBackendDependencyError(
-            "This operation requires SAPIEN 3.0.3; install the [robotwin] extra."
+            "This operation requires SAPIEN. Install the [robotwin] extra."
         ) from error
     return sapien
 
@@ -53,7 +53,7 @@ def _with_external_forces(config):
 def _external_forces_for_creation(physx):
     """Enable the creation-time external-force option for one creation, then restore.
 
-    Acts only when the installed SAPIEN binds the option (a4); yields
+    Acts only when the installed SAPIEN binds the option; yields
     ``_with_external_forces`` for creation paths that pass their own config,
     or None when the option is unbound (older builds stay exactly unchanged).
     The global PhysX scene config is set only under TGS (PhysX rejects the
@@ -79,7 +79,7 @@ def create_scene(*, timestep=0.004, render=True, lighting=True):
     Uses the caller's current global renderer settings (SAPIEN defaults to
     rasterization); never selects a global shader or changes PhysX SDF settings.
     On SAPIEN builds that bind ``enable_external_forces_every_iteration``
-    (3.0.3+concon.physx5.6.1.a4 and later) with a TGS global config, that option is
+    (a4, a5, or a6) with a TGS global config, that option is
     temporarily set to True for this scene's creation only, and the previous
     global PhysX scene config is restored afterwards (also on error). PhysX
     fixes the option at creation, so the new scene keeps it; scenes created

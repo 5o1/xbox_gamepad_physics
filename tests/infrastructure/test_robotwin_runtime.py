@@ -386,7 +386,7 @@ class RoboTwinRuntimeTest(unittest.TestCase):
                 self.assertIn("cannot be confirmed: scene.physx_system has no "
                               "get_enable_external_forces_every_iteration() readback", message)
                 self.assertIn("installed SAPIEN: 3.0.3;", message)
-                self.assertIn("exist from 3.0.3+concon.physx5.6.1.a4", message)
+                self.assertIn("were introduced in 3.0.3+concon.physx5.6.1.a4", message)
                 self.assertIn("Loading continues unchanged", message)
                 self.assertEqual(pad.scene_flags, SceneFlags(None, "unavailable", "3.0.3"))
 
