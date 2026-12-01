@@ -1,19 +1,19 @@
 from unittest import mock
 from pathlib import Path
-import sys
 import tempfile
 import unittest
 
 
-ROOT = Path(__file__).resolve().parents[2]
-for path in (ROOT / "src", ROOT / "scripts"):
-    if str(path) not in sys.path:
-        sys.path.insert(0, str(path))
-
-from build_common_motion import build  # noqa: E402
 from xbox_gamepad_physics.motion import motion_from_dict
+from xbox_gamepad_physics.builders import build_common_motion
 from xbox_gamepad_physics.backends.common.constraints import ShaftTiltLimit
 from xbox_gamepad_physics import load_motion_contract  # noqa: E402
+from tests.infrastructure.checkout import require_checkout
+
+
+def build(output):
+    require_checkout("assets/xbox_one_s/resource_versions.json")
+    return build_common_motion.build(output)
 
 
 class CommonMotionAssetTest(unittest.TestCase):
@@ -30,6 +30,7 @@ class CommonMotionAssetTest(unittest.TestCase):
             self.assertEqual(len(motion.signal_controller.physical_event_mappings), 1)
 
     def test_owner_selected_radial_deadzone_clears_residual_without_rescaling(self):
+        require_checkout("build/resources/common/xbox_one_s/motion/full_controls.json")
         motion = load_motion_contract("full_controls")
         controller = motion.signal_controller
         self.assertEqual([g.neutral_epsilon for g in controller.radial_groups], [.02, .02])
@@ -73,6 +74,7 @@ class CommonMotionAssetTest(unittest.TestCase):
         self.assertEqual(len(motion.signal_controller.available_channels), 21)
 
     def test_public_contract_owns_ranges_and_signal_constraints(self):
+        require_checkout("build/resources/common/xbox_one_s/motion/full_controls.json")
         motion = load_motion_contract("full_controls")
         self.assertEqual(len(motion.joints), 20)
         self.assertEqual(len(motion.signal_controller.available_channels), 21)

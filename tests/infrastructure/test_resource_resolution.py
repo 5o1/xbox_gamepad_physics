@@ -17,11 +17,7 @@ import unittest
 from unittest import mock
 import zipfile
 
-ROOT = Path(__file__).resolve().parents[2]
-for path in (ROOT / "src", ROOT / "scripts"):
-    if str(path) not in sys.path:
-        sys.path.insert(0, str(path))
-
+from tests.infrastructure.checkout import ROOT, require_checkout
 from xbox_gamepad_physics.builders import build_resources as builder
 from xbox_gamepad_physics import resources
 from xbox_gamepad_physics._resource_cache import cache_lock
@@ -51,7 +47,8 @@ class ResourceResolutionTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             os.environ[resources.RESOURCE_ENV] = str(root)
-            with mock.patch.object(resources, "_prepare") as prepare:
+            with mock.patch.object(resources, "_repository", return_value=ROOT), \
+                    mock.patch.object(resources, "_prepare") as prepare:
                 self.assertEqual(resources.resource_root(), root)
                 prepare.assert_called_once_with(root, ROOT)
                 os.environ[resources.RESOURCE_ENV] = str(root / "other")
@@ -80,8 +77,10 @@ class ResourceResolutionTest(unittest.TestCase):
             self.assertNotIn("mujoco/full_controls/xbox_one_s.xml", resources.missing_resources(root, backends=("mujoco",)))
 
     def test_repository_precedes_project_root(self):
+        require_checkout("assets", "scripts/build_resources.py")
         with tempfile.TemporaryDirectory() as directory:
-            with working_directory(Path(directory)):
+            with mock.patch.object(resources, "PACKAGE_ROOT", ROOT / "src/xbox_gamepad_physics"), \
+                    working_directory(Path(directory)):
                 self.assertEqual(resources._resolve_root(), (ROOT / "build/resources", "repository", ROOT))
 
     def test_installed_package_uses_nearest_project_ancestor(self):
@@ -220,7 +219,7 @@ resources._builder = lambda _: SimpleNamespace(build=lambda output, **kwargs: bu
 assert resources.load_json_resource("test", "profile")["complete"]
 assert (resources.resource_root() / "test/profile/second.txt").is_file()
 ''')
-            env = dict(os.environ, PYTHONPATH=os.pathsep.join((str(ROOT / "src"), str(ROOT / "scripts"))))
+            env = os.environ.copy()
             processes = [subprocess.Popen([sys.executable, str(worker), str(repo)], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for _ in range(2)]
             for process in processes:
                 stdout, stderr = process.communicate(timeout=30)
@@ -386,7 +385,7 @@ class ReleaseDownloadTest(unittest.TestCase):
             base = Path(directory); package, project, _, requests = self._release(base)
             home = base / "home"; home.mkdir()
             installed = base / "installed/site-packages"; target = installed / "xbox_gamepad_physics"
-            shutil.copytree(ROOT / "src/xbox_gamepad_physics", target,
+            shutil.copytree(resources.PACKAGE_ROOT, target,
                             ignore=shutil.ignore_patterns("resource_data", "__pycache__", "_resource_lock.json"))
             shutil.copy2(package / "_resource_lock.json", target)
             metadata = installed / "xbox_gamepad_physics-0.0.0+fixture.dist-info"; metadata.mkdir()

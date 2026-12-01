@@ -3,8 +3,9 @@ import sys
 import unittest
 from pathlib import Path
 
+from tests.infrastructure.checkout import ROOT, require_checkout
 
-ROOT = Path(__file__).resolve().parents[1]
+require_checkout("scripts/build_kinematics.py", "assets/xbox_one_s/resource_versions.json")
 sys.path.insert(0, str(ROOT / "scripts"))
 import build_kinematics as builder
 from xbox_gamepad_physics.asset_versions import resolve_asset

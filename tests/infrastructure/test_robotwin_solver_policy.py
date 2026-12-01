@@ -56,6 +56,10 @@ class SolverPolicyTest(unittest.TestCase):
         self.assertEqual(select_solver_iterations({}, None).source, 'scene_default')
 
     def test_existing_diagnostic_overrides_support_both_resource_formats(self):
+        from tests.infrastructure.checkout import require_checkout
+
+        require_checkout('experiments/robotwin/station_rtf/overrides.py',
+                         'experiments/robotwin/view_attribution/run.py')
         from experiments.robotwin.station_rtf.overrides import policy
         from experiments.robotwin.view_attribution.run import fixed_iterations
         from xbox_gamepad_physics.robotwin import loader

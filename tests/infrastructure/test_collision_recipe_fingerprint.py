@@ -13,7 +13,9 @@ import tempfile
 import unittest
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[2]
+from tests.infrastructure.checkout import ROOT, require_checkout, source_checkout_test
+
+require_checkout('scripts/regenerate_assets.py')
 sys.path.insert(0, str(ROOT / 'scripts'))
 import regenerate_assets as generator
 from xbox_gamepad_physics.asset_versions import version_id
@@ -25,6 +27,8 @@ MISSING = [name for name in ('numpy', 'trimesh', 'scipy')
 @unittest.skipIf(bool(MISSING), 'recipe discovery needs: ' + ', '.join(MISSING))
 class StageRecipeFingerprintTest(unittest.TestCase):
     def setUp(self):
+        if not Path(generator.shared_recipe.__file__).resolve().is_relative_to(ROOT / 'src'):
+            return  # The source-inventory test wrapper will start the checkout subprocess.
         from xbox_gamepad_physics.builders.recipes import common
 
         self.stages = tuple(stage for stage in generator.STAGES if generator.recipe_available(stage))
@@ -80,6 +84,7 @@ class StageRecipeFingerprintTest(unittest.TestCase):
                                        {'python': 'fixture'}, {}, upstream, created='2026-11-28')
         return result
 
+    @source_checkout_test('scripts/regenerate_assets.py')
     def test_generic_orchestrator_bytes_change_no_stage_fingerprints(self):
         for stage, files in self.files.items():
             with self.subTest(stage=stage):
@@ -88,6 +93,7 @@ class StageRecipeFingerprintTest(unittest.TestCase):
         self.mutate(self.orchestrator)
         self.assertEqual(self.direct_fingerprints(), before)
 
+    @source_checkout_test('scripts/regenerate_assets.py')
     def test_each_recipe_changes_only_its_own_direct_fingerprint(self):
         before = self.direct_fingerprints()
         for changed_stage, path in self.recipes.items():
@@ -102,6 +108,7 @@ class StageRecipeFingerprintTest(unittest.TestCase):
                                  {changed_stage})
                 self.mirrored(path).write_bytes(original)
 
+    @source_checkout_test('scripts/regenerate_assets.py')
     def test_shared_recipe_common_changes_all_direct_fingerprints(self):
         for files in self.files.values():
             self.assertIn(self.common, files)
@@ -111,6 +118,7 @@ class StageRecipeFingerprintTest(unittest.TestCase):
         self.assertEqual({stage for stage in self.stages if before[stage] != after[stage]},
                          set(self.stages))
 
+    @source_checkout_test('scripts/regenerate_assets.py')
     def test_recipe_changes_reach_children_only_via_upstream_ids(self):
         before_direct = self.direct_fingerprints()
         before_chain = self.chain_fingerprints()

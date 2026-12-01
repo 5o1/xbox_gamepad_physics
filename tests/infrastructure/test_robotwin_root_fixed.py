@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 import sys
 import unittest
 
-from infrastructure.test_robotwin_runtime import FakeArticulation
+from tests.infrastructure.test_robotwin_runtime import FakeArticulation
 from xbox_gamepad_physics.robotwin.articulation import XboxOneSArticulation
 from xbox_gamepad_physics.robotwin.errors import SceneCompatibilityError
 from xbox_gamepad_physics.controller import AxisSignalMapping, GamepadSignalController

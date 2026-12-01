@@ -11,7 +11,9 @@ import types
 import unittest
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[2]
+from tests.infrastructure.checkout import ROOT, require_checkout, source_checkout_test
+
+require_checkout('scripts/regenerate_assets.py')
 sys.path.insert(0, str(ROOT / 'scripts'))
 import regenerate_assets as generator
 from xbox_gamepad_physics.asset_versions import version_id
@@ -57,6 +59,7 @@ class GeneratorInventoryTest(unittest.TestCase):
 
 @unittest.skipIf(bool(MISSING), 'maintainer inventory needs: ' + ', '.join(MISSING))
 class CollisionFingerprintTest(unittest.TestCase):
+    @source_checkout_test('scripts/regenerate_assets.py')
     def test_modifying_each_executed_package_file_changes_fingerprint(self):
         paths = generator.generator_files('collision_meshbase')
         package = ROOT / 'src/xbox_gamepad_physics/builders/collision_meshbase_auto'

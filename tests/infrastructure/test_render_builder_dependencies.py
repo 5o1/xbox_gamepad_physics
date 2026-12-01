@@ -1,14 +1,13 @@
 """Shared and collision generators must be independent of render-only code."""
 import ast
-from pathlib import Path
 import sys
 import unittest
 
-from xbox_gamepad_physics import asset_versions
+from tests.infrastructure.checkout import ROOT, require_checkout, source_checkout_test
 from xbox_gamepad_physics.builders.shell_correction.versioning import generator_identity
 
 
-ROOT = Path(asset_versions.__file__).resolve().parents[2]
+require_checkout("scripts/regenerate_assets.py")
 sys.path.insert(0, str(ROOT / "scripts"))
 import regenerate_assets
 
@@ -46,6 +45,7 @@ def render_references(path):
 
 
 class RenderBuilderDependenciesTest(unittest.TestCase):
+    @source_checkout_test("scripts/build_shell_correction.py")
     def test_stage_sources_exclude_render_builders(self):
         for stage in STAGES:
             inventory = source_inventory(stage)
