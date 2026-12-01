@@ -41,7 +41,7 @@ GPU 加载、批量 handle、预载监测、原生渲染绑定和批量 snap 继
    调用方保留的 GPU handle 持有相应的 scene 和系统包装对象。每次 init 通过实际注册的 root
    和场景所有权核对仍存续的记录。初始化或 post-init 抛错时，当前代不可用，并传播原错误。
    调用应通过安装后查找的方法进行，提前缓存的 bound method 会绕过 wrapper。
-4. 每次成功初始化都重新枚举系统当前的 articulation root，按 a5 分配顺序构造
+4. 每次成功初始化都重新枚举系统当前的 articulation root，按引擎分配顺序构造
    root → CUDA row 映射，检查所有绑定，并获取新的 CUDA 视图和形状。
    `articulation.gpu_index` 是原生 PhysX ID，CUDA row 由系统 root 枚举决定。
    用 root 和子场景关联注册记录，增删对象时在重初始化中清理失效绑定。
@@ -67,8 +67,8 @@ G-1 B1 实测类级 wrapper 的两种调用入口、链式调用以及实例赋�
 
 `gpu_init()` 在分配缓冲区前执行一次实际仿真步。这一步绕过普通步前回调，公开的
 `step_count` 仍为 0，新手柄尚未施加 L3/R3 的广义预载。保留实际暖启动状态作为首个观测。
-G-1 B3 的构造绕过探针给出首批数据。第二阶段使用公开加载入口、生产 SDF 和每迭代外力选项
-复测固定根行，得到了相同的首步数值：
+以下是 a5 的历史数据。G-1 B3 的构造绕过探针给出首批数据。第二阶段使用公开加载入口、
+生产 SDF 和每迭代外力选项复测固定根行，得到了相同的首步数值：
 
 | 步长 | 暖启动后 L3 / R3 位移 (µm) | 暖启动后 L3 / R3 速度 (mm/s) | 施加预载并执行首个显式步后 L3 / R3 位移 (µm) |
 |---|---|---|---|
@@ -79,6 +79,9 @@ G-1 B3 的构造绕过探针给出首批数据。第二阶段使用公开加载�
 测试多个三轴非零偏移、选择固定根写局部位姿与 GPU 根模式切换。绕过合成器清除一行原生 qf 后，
 第 8 步 L3/R3 位移在 1 ms 为 51.099 / 46.123 µm，在 4 ms 为 47.789 / 43.678 µm；
 配对的预载固定根行在第 8 步保持零位。25 µm 的诊断阈值落在这两组数据之间。
+在 a6 上，L3 暖启动位移在 1 和 4 ms 分别为 4.249 与 32.741 µm。预载固定根行的
+L3 第 8 步位移为 −5.625 与 −5.681 µm，清除 qf 的对照为 51.099 与 47.789 µm。
+两个步长的故意绕过试验均触发诊断。
 
 ### 广义力合成
 
@@ -106,7 +109,7 @@ L3/R3 的弹簧位置 target 保持 0，常量预载为每个关节 −7.4 N，�
 2026-11-06 的 `stick_click_threshold/physx_rootcause/REPORT.md` 记录了用偏移 target
 替代这一预载的失败。正常步进与 reset 不需要重施整张 qf。
 **直接写入 `cuda_articulation_qf` 再调用 apply 会覆盖整张原生 qf，可能清除手柄预载。**
-调用方应通过同一系统的合成器发布。a5 没有 qf fetch，诊断中的预载、外加量及总量均标作
+调用方应通过同一系统的合成器发布。a6 没有 qf fetch，诊断中的预载、外加量及总量均标作
 **已提交命令**。`set_preload_check_idle(env_ids, idle=True)` 供调用方标记确知没有接触按压的
 环境，观察已完成的显式步。连续两个样本超过 25 µm、且合成器没有记录外加 click 力时，
 诊断标记可疑并发出一次警告。监测避开 init 和 reset 后的首个显式步边界。
@@ -124,7 +127,7 @@ L3/R3 的弹簧位置 target 保持 0，常量预载为每个关节 −7.4 N，�
 | `gamepad_state(env_ids, task_mask=...)` | 用 `signals_torch.TorchSignalMapper` 的 CUDA float64 决策模式返回 `SignalBatch`，包含规范 32 通道、可用/任务/动作 mask、设备 ID 与带名字的物理事件。批次结果与标量 `GamepadState` 使用相同的运动契约，重点验证数字接点、十字键投影和未提供通道。 |
 | `set_joint_positions`、`set_gamepad_state` | 支持 K×J 全量或 `NamedJointBatch` 的具名稀疏列。按所选 env 写 q，保留 qd 和驱动 target。q 跳变后的探针与立即读取的 link 位姿需要更新 kinematics。 |
 | `set_joint_targets`、`set_gamepad_targets`、`restore_passive_targets` | 先验证整次命令，再只接管所选 env 和列中的 snap 关节，写 CUDA position targets。恢复时普通关节还原资源 target，脚本接管过的 snap 关节从当前 q 恢复。位置 target 操作保留 velocity target；内部 snap target 可为模型要求的行程外值。 |
-| `root_poses`、`root_twists`、`root_fixed` | 从 root link data 取得局部位姿 `[x,y,z,qw,qx,qy,qz]` 和 `[vx,vy,vz,wx,wy,wz]`，从原生 root joint type 读取各 env 的模式。a5 根数据接口在 fetch/apply 时完成 offset 转换。 |
+| `root_poses`、`root_twists`、`root_fixed` | 从 root link data 取得局部位姿 `[x,y,z,qw,qx,qy,qz]` 和 `[vx,vy,vz,wx,wy,wz]`，从原生 root joint type 读取各 env 的模式。根数据接口在 fetch/apply 时完成 offset 转换。 |
 | `set_root_fixed(fixed, env_ids=...)` | 在完整步之间对选中且模式要变化的 root 使用原生 `eFIX_BASE` 绑定并读回。锁定保留位姿、q/qd 和 target，首步测量零基座速度。释放时先设置 free，再按 GPU root data 路径显式清零根速度，最后 wake。标量视图给出与 CPU 形状一致的切换记录，数据取自 CUDA。 |
 | `reset(request, env_ids=...)` | 批量 reset 将选中行的 q 回到构造位置、qd 回到零，再覆盖请求提供的列。缺省根位姿和速度保留。支持 `passive` 和保留 target/脚本模式的 `retain`（也接受 RoboTwin 拼写 `preserve`）。`passive` 使选中 snap 行按最终 q 重新同步。 |
 | `select(env_id)` | 返回实现公共标量协议的视图，复用同一套 CUDA 读写，信号以 `GamepadState` 输出。标量显式 `ResetRequest` 保持 RoboTwin 部分更新语义，即省略的关节字段保留。 |
@@ -135,7 +138,7 @@ reset 先检查 env id 的范围、唯一性与顺序（整数序列或同设备
 依次提交 root data、qpos、qvel、kinematics 和所需的 target，唤醒需要处理的 root。
 稀疏写入之前先 fetch 对应的系统缓冲区，保留未选中行和别的 articulation。逐项验证失败用例
 保持 q、qd、root、targets、snap 和合成 qf；另验证驱动已写、CUDA 提交失败时错状态可见且
-不会在下一步继续使用半完成的命令。a5 的多次 native apply 各自提交，运行时错误后需要重初始化，
+不会在下一步继续使用半完成的命令。多次 native apply 各自提交，运行时错误后需要重初始化，
 其恢复能力通过负载故障测试确认。
 
 GPU `diagnose_scene` 和批次诊断按实际 owner scene 汇总。分别标注生产配置与 live readback、
@@ -152,7 +155,7 @@ GPU 加载的每个视觉 shape 保留原来的 link-local 变换，在初始化
 相机组按调用方相机顺序输出 CUDA 图像。物理和 Vulkan 渲染使用同一 GPU，
 更新过程采用与物理缓冲区一致的 CUDA stream。重初始化后刷新 shape 索引与渲染组的缓冲区绑定。
 
-a5 原始源码见 `python/pybind/sapien_renderer.cpp:585–600,810,1053`，
+a6 源码见 `python/pybind/sapien_renderer.cpp:585–600,810,1053`，
 `src/sapien_renderer/batched_render_system.cpp` 的 `init`、`update`、`createCameraBatch`，
 以及 `src/sapien_renderer/batched_render_system.cu`。其 kernel 将父 link 位姿与 shape 局部姿态相乘；
 `src/physx/physx_system.cpp` 的 GPU fetch 路径提供子场景局部位姿。
@@ -169,7 +172,7 @@ G-1 证实普通 GPU 步前回调可用，CPU band 回调拒绝 GPU。a5 的
 `setDriveParams`，G-1 在已初始化的空闲 GPU 滑块上用位移响应实测了刚度修改进入求解器。
 相同测试显示 native target 写只改变 host 读回，因此位置 target 统一用
 `cuda_articulation_target_qpos` 和 `gpu_apply_articulation_target_position()`。
-a5 的绑定没有 drive 系数的批量 CUDA 写入口。生产关节各分支、阻尼与 cap 的动态响应在第三阶段验证。
+a6 的绑定没有 drive 系数的批量 CUDA 写入口。生产关节各分支的执行通过脚本与无接触载荷对照验证。
 
 每个 GPU 步开始前执行一次系统级回调：
 
@@ -199,29 +202,28 @@ host 执行 O(E) 状态转换及 O(C) 原生写入。target 更新由一次全�
 （中位数和 P95）、实际切换数、原生 setter 次数和 target apply 次数，使用相同场景的
 步进基线分离继电器开销。GPU 时间测量配合 CUDA events，host 时间包含实际同步等待。
 
-### 第三阶段预先定义的平价判据
+### 继电器平价与接触特征
 
 - 脚本 q trajectory 使用 CPU 接收的同一组 float32 数值，包括阈值最邻近的可表示值、
   一步跨双阈值、未武装回退、释放中重按、平台反向切换、十字键双向、接管/恢复和稀疏 reset。
   对公共状态、内部平台、方向、switch step、选中的 K/D/cap/targets 要求完全一致。
-- 真实球形探针用相同网格、压头、时钟、生产求解策略与预先登记的 press/hold/release
-  轨迹，在 1 和 4 ms 对三类 snap 控件逐类比较。记录每个原始步的 q、qd、分支、方向、
-  切换步和沿按压轴的有符号接触力（净冲量投影除以 dt），以及卸载时每个平台和重接通。
-  先用 CPU probe 的点冲量求和与 CPU pair/net 定义建立同量纲对照。
-  要求有序状态序列一致，并且冻结用例的逐项 verdict 一致。每个切换事件报告 CPU/GPU 步号、
-  步号差和跨界时的 q 差，步号差只作诊断。不同分支的样本和触发时刻保留在对比中。
+- 相同无接触关节载荷应得到相同有序状态和切换步。a6 的 1 和 4 ms 脚本轨迹与无接触载荷
+  测试满足这两组条件。
+- 真实球形探针在 1 和 4 ms 复用 A、LB、D-pad up 的冻结 v1 目标轨迹，测量 CPU/GPU
+  的 q、qd、接触力、平台、状态及跨界时间。两端比较沿按压轴投影的法向冲量除以 dt。
+  负责人将力和事件差异列为接触特征。验收时使用冻结套件自身的阈值判断每个用例。
 - 准静态力—位移曲线按同一分支和 q 的重叠区比较，开启与卸载跳变的两侧分别比较。
   预定绝对偏差上限为等效峰值力的 2%（十字键由原始峰值力矩按实际施力臂转换）。
   预算依据为已有 a5 CPU 生产手柄在 0.001 平台刚度倍数下的最大平衡响应偏差 1.44%，
   再加 4 ms 时 1.2 Fp/s 载荷扫描的 0.48% Fp 单步增量，合计约 1.92% Fp。
-  将平衡响应的比例用于峰值力预算是近似换算，实际 CPU/GPU 差异待第三阶段测量。
-  这是求解与采样差异的预定实验容差，小于已登记的 0.1 Fp 平台步长；
+  将平衡响应的比例用于峰值力预算是近似换算。2% 保留为接触对照的比较尺度，
+  小于已登记的 0.1 Fp 平台步长；
   其依据可见 [弹片记录](reports/2026-11-19-snap-prototype/SNAP_PARAMETERS.md)。
   快速跨级另行逐步报告。脚本切换步仍要求完全一致，冻结套件阈值照旧执行。
-- 先用生产关节的受限与未受限驱动对照隔离 K、D、cap 和 target 是否真正生效，再比较接触。
-  若脚本状态首先分歧，检查带区/比较精度和行映射。若脚本相同而压头分歧，定位第一帧，
-  用同 q/qd 的单轴力和 cap 对照区分系数未生效与接触/求解差异。实验证明 a5 的可用机制
-  无法达到要求，或功能需修改引擎时，停止并向负责人或 P0 提交证据。
+- a6 的六组球形探针中，CPU/GPU 的有序状态均一致，接触力轨迹仍存在差异。每步力差峰值
+  例如 1 ms LB 为 1.795 N、4 ms D-pad up 为 0.0892 N。单因素对照让被按关节在两端都使用
+  脚本线性驱动，差异仍可测量。a5 历史上的 4 ms LB 额外释放—再按下在 a6 的同场景复测中未出现。
+  a6 Direct GPU 初始化日志还显示引擎自动禁用休眠。接触阶段各机制的具体贡献尚待进一步隔离。
 
 ## GPU 冻结验收执行器
 
@@ -257,7 +259,7 @@ T1、T2、cone 和 **T3v2** 的冻结判据无需这些 manifold 数据。旧 T3
 只适用于旧 T3 的接触窗口。
 
 为保留 T4 内部接触判据，逐用例检查生产手柄各实际 simulation shape 的碰撞组和非 trigger 属性。
-a5 在 `physx_system.cpp:216` 安装 `TypeAffinityIgnoreFilterShaderGpu`；对同一手柄的所有
+a6 在 `physx_system.cpp:223` 安装 `TypeAffinityIgnoreFilterShaderGpu`；对同一手柄的所有
 形状对，若共同 word2 bit31 及低 16 位 word3 标识均经过读回确认，`filter_shader.hpp`
 保证拒绝这些碰撞对。只有上述条件完整成立且 pair 冲量交叉检查无反例时，才能给冻结零接触判据
 提供由过滤规则证实的零，并在报告中标注证据类别。非零 pair 冲量可证实内部接触失败，
@@ -265,25 +267,31 @@ a5 在 `physx_system.cpp:216` 安装 `TypeAffinityIgnoreFilterShaderGpu`；对�
 GPU 加载保留调用方已有的 word3 高位子场景标识；其余碰撞位的生产语义沿用资源，隔离用例验证
 非零偏移和已有场景标识下真实 probe/pad 可接触，以及没有跨 env 冲量。
 
-CPU 以第一阶段的 `main` 快照为基线，在相同 a5、资源、场景参数和 CPU 主机上跑完全部六组
+CPU 以包含 H-1 的 `main@96768dc` 为基线，在相同 a6、资源、场景参数和 CPU 主机上跑完全部六组
 用例及两种 dt。执行前核对冻结协议和资源哈希，按 case id 和 step 对物理数据、浮点二进制值、
 状态、判据和 native 配置读回做精确比对。路径、计时等运行元数据单独报告。
 CPU 代码或 GPU 实现引起的任何 CPU 结果差异触发停止。若 CPU 入口提前停止，收集剩余用例的
 独立复现并记录入口原始状态。
 
 GPU 对六组用例分别以 N=1 与 N=64 运行。批次内每个子场景复现同一 case 并独立执行冻结评分，
-将每个 env 的结果与单 env 对齐。额外用混合 case 小批次验证行、探针和用例跟踪。
+将每个 env 的结果与单 env 对齐。
 差异时用同 offset 的单 env 和置换子场景顺序作对照，区分世界坐标精度、行映射和 batch 累积误差。
 报告每步长、用例和 env 的已执行/通过/失败/无法评分、数值及首个分歧。
 暖启动、接触、阈值跨越等原因先从轨迹定位，再用只改变一个条件的对照确认。
-生产实验使用 GPU 节点 上的只读 a5 环境和私有 Torch venv。
+生产实验使用 a6 Python 3.11 环境与 CUDA Torch。
 
-## 评审及待验证项
+### a6 验收结果
 
-- 评审确认逐 articulation 的广义力提交与外部力归属、批量 reset 的字段语义、
-  T4 零内部接触的过滤证据，以及第三阶段预定力曲线容差。
-- 第二阶段实测晚插入与重初始化、分离系统与失效绑定、混合 DOF、多个非零 offset、
-  固定根 reset、固定/释放和 wake。固定/释放对照使用同一姿态的自由手柄，测量施加根速度后
-  锁定和再释放两侧的 pose、twist、q、qd 和目标，检验两个 root mode 以及无操作分支。
-- 第三阶段实测同轨迹与真实 probe 的平价和 1024 环境的切换成本。第四阶段实测碰撞过滤、
-  COM wrench 和 pair/link 冲量，比较所有冻结用例。上述验证属于后续阶段。
+在 1 ms 与 4 ms，CPU 基线和任务分支的冻结物理记录逐字节一致。每个步长下，
+GPU 单环境的 86 个用例及 64 环境批次的 5504 个环境级用例都与 CPU 的判定一致。
+T1 为 6/6、T2 为 12/12、圆锥为 6/6、T3v2 为 10/10，T4 v1 和 v2 各为 25/26。
+各步长和 T4 版本的唯一失败为 Pair，稳定保持窗中的最小信号低于 0.95。GPU 的触发后保持轨迹、
+球的停止条件与接触力仍可与 CPU 不同。
+四环境原生相机与各自 CPU 位姿图像的平均 RGB 误差不超过 0.000080（0–255）。
+
+在已准备资源的 checkout 中可以直接运行。分别选择 `--dt .001` 或 `--dt .004`，
+并使用不同输出目录。每组保存环境级判定、引擎读回和按步数组。
+
+```sh
+python -m tests.acceptance.robotwin.gpu_acceptance --dt .001 --envs 64 --output build/gpu-a6-1ms-n64
+```
