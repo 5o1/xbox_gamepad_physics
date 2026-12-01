@@ -38,6 +38,8 @@ SAPIEN 3.1.0 dev 从 PR #308 起将刚体惯量张量的每个主轴分量限制
 
 本包同时包含 MuJoCo 后端和 Isaac 预览；本文只说明 RoboTwin/SAPIEN。其他入口见 [MuJoCo](mujoco_backend.md) 与 [Isaac 预览](isaac_backend.md)。三个后端的加载、外观、接触验收与硬件标定分别表述。
 
+SAPIEN a6 GPU 物理的批量接口、弹片继电器与接触验收见 [RoboTwin GPU 物理](robotwin_gpu.md)。
+
 ## 接口边界
 
 RoboTwin backend 的正式入口是：
@@ -237,7 +239,7 @@ for _ in range(100):
 
 适用范围是 **SAPIEN 3.0.3 的 CPU PhysX**。根类型切换走 eFIX_BASE，不是内部关节的 `setJointType`；[PhysX API 实现](https://github.com/NVIDIA-Omniverse/PhysX/blob/105.1-physx-5.3.1/physx/source/physx/src/NpArticulationReducedCoordinate.cpp#L94) 允许在物理步之外设置 articulation flag。[SAPIEN 构建配置](https://github.com/haosulab/SAPIEN/blob/3.0.3/cmake/physx5.cmake#L5) 指定 PhysX 5.3.1。
 
-本接口的实际切换在 `PhysxGpuSystem` 下明确抛出 `SceneCompatibilityError`，包括 GPU/批量 PhysX。原因是完整的释放/记录契约需要逐对象 CPU 速度和状态访问，而 [PhysX 5.3.1 的根速度写入](https://github.com/NVIDIA-Omniverse/PhysX/blob/105.1-physx-5.3.1/physx/source/physx/src/NpArticulationReducedCoordinate.cpp#L448) 在 Direct GPU API 初始化后非法；[SAPIEN 的 GPU 状态接口](https://github.com/haosulab/SAPIEN/blob/3.0.3/src/physx/articulation.cpp#L239) 也限制逐对象 qvel。不能仅凭 flag getter 改变就声称 GPU 整套语义成立。本接口不提供重建 GPU batch 或缓存重初始化方案。GPU 机器上的 CPU 物理配合 GPU 渲染属于支持路径；多个 CPU 场景也不等同于 GPU 批量物理。重复请求相同状态仍为无操作。
+这里记录的是 CPU handle 的切换语义。GPU 加载返回专用 handle，并在初始化后通过 [GPU 根数据缓冲区](robotwin_gpu.md#批量-handle-与-reset) 执行切换和读回。两个路径对已处于请求状态的根节点都保持无操作。
 
 已知问题：手柄倾斜冻结后，摇杆信号会偏约 **0.03**。负责人决定暂不处理；观察和证据见 [倾斜摇杆偏移报告](reports/stick_tilt_deflection_20261013/REPORT.md)。本接口不补偿该偏移。
 
@@ -257,9 +259,10 @@ SDF 默认的26项冻结按压为23通过，Pair、L3、R3失败，未在本版�
 
 ### 裁定8：CPU场景范围（2026-11-07）
 
-RoboTwin 的 `envs/_base_task.py` 使用CPU PhysX场景。**SAPIEN GPU模式暂不支持按压预压。** 此前公开GPU预压函数仅做过模拟buffer测试，未完成native GPU验证，本轮已删除该函数及公开推荐。CPU预压仍在load_into_scene时叠加，无需调用方额外函数。CPU物理配合GPU渲染不受此限制。
+RoboTwin 的 `envs/_base_task.py` 使用 CPU PhysX 场景，CPU 预压在 `load_into_scene` 时叠加。
+使用 GPU PhysX 时，预载在调用方的 `gpu_init()` 返回前经原生 GPU 缓冲区提交，见 [GPU 广义力合成](robotwin_gpu.md#广义力合成)。
 
-SAPIEN3.0.3没有gpu_init后的原生钩子；加载器不替调用方初始化、步进或管理全局生命周期。GPU模式不应静默加载成没有预压的软弹簧；full_controls的GPU加载明确报告暂不支持。
+加载器保留调用方的初始化与步进所有权。GPU 路径用类级 Python hook 完成每次初始化后的预载与缓冲区绑定。
 
 ## 2026-11-07：a2 后端候选
 
@@ -406,7 +409,7 @@ print(pad.scene_flags)
 **运行方式。**
 - SAPIEN a5 和 a6，CPU PhysX：每个手柄注册一个 C++ 区间门（`PhysxSystem.register_pre_step_band_callback`）。C++ 每步读一次关节位置，与当前区间比较；只有某个键离开区间时才调用 Python，由 Python 换状态、写驱动、更新区间。无需调用方做任何事。
 - a3、a4 和上游 SAPIEN：没有步前回调，翻转模型默认关闭：弹片按键保持生产线性驱动（与加入继电器之前逐位相同），`pad.snap_modes()` 报告 `"production"`，加载时发出 `SnapUpdateWarning`（`RuntimeWarning` 的子类）。要在这些版本上使用翻转模型，调用 `pad.enable_snap(manual=True)`；此后必须在每次 `scene.step()` 之前调用 `xbox_gamepad_physics.robotwin.update_snap(scene)`，否则按键停在最后的翻转分支上。
-- GPU PhysX：不支持，翻转模型关闭，按键保持生产线性驱动，发出 `SnapUpdateWarning`；不能开启。加载继续。
+- GPU PhysX：同一个系统注册一个普通步前回调，对批量 q 运行区间门，再按需写入驱动系数和 GPU target。显式接管和恢复见 [GPU 弹片继电器](robotwin_gpu.md#gpu-弹片继电器)。
 
 a5 的构建配方、接口和验证见 `experiments/robotwin/sapien_a5/README.md`。a5 发布在 5o1/SAPIEN fork（分支 `concon/3.0.3-physx5.6.1`，[Release 3.0.3-concon.physx5.6.1.a5](https://github.com/5o1/SAPIEN/releases/tag/3.0.3-concon.physx5.6.1.a5)）。
 

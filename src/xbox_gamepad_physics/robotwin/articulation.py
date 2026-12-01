@@ -55,6 +55,7 @@ class XboxOneSArticulation(SignalHandleMixin):
     backend = "robotwin"
     profile = "full_controls"
     capabilities = frozenset({"named_joints", "signals", "birth_fixed_free", "runtime_root_switch_cpu"})
+    _read_construction_qpos = True
 
     def __init__(
         self,
@@ -99,13 +100,16 @@ class XboxOneSArticulation(SignalHandleMixin):
                 f"non-scalar={non_scalar}"
             )
 
-        get_qpos = getattr(articulation, "get_qpos", None)
-        if not callable(get_qpos):
-            raise JointConfigurationError("loaded articulation does not expose get_qpos()")
-        qpos = get_qpos()
-        if len(qpos) != offset:
+        if self._read_construction_qpos:
+            get_qpos = getattr(articulation, "get_qpos", None)
+            if not callable(get_qpos):
+                raise JointConfigurationError("loaded articulation does not expose get_qpos()")
+            width = len(get_qpos())
+        else:
+            width = articulation.dof
+        if width != offset:
             raise JointConfigurationError(
-                f"qpos length {len(qpos)} does not match active-joint DOF total {offset}"
+                f"qpos length {width} does not match active-joint DOF total {offset}"
             )
         self._bindings = bindings
         if not isinstance(signal_controller, GamepadSignalController):

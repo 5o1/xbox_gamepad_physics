@@ -71,6 +71,35 @@ def axial_step(e, force):
             "application_point_m": center.tolist()}
 
 
+def score_t1(side, angle, rows):
+    loading = [r for r in rows if r["loading"]]
+    crossing = lambda level: next((r["applied_force_n"] for r in loading if r["travel"] >= level), None)
+    f05, f50, f95 = [crossing(v) for v in (.05, .5, .95)]
+    window = f95-f05 if f95 is not None and f05 is not None else None
+    expected = 7.4/math.cos(math.radians(angle))
+    low = [r for r in rows if r["applied_force_n"] < .9*7.4/r["cosine"]]
+    low_max = max(max(r["travel"], r["raw_fraction"]) for r in low)
+    angle_error = max(abs(r["shaft_angle_deg"]-angle) for r in rows)
+    passed = (low_max <= .05 and window is not None and window <= 1
+              and f50 is not None and abs(f50/expected-1) <= .1
+              and max(rows[-1]["travel"], rows[-1]["raw_fraction"]) <= .05 and angle_error <= .5)
+    return {"side": side, "angle_deg": angle, "trigger_force_n": f50,
+        "predicted_force_n": expected, "transition_window_n": window,
+        "low_force_max_signal_or_fraction": low_max, "final": rows[-1],
+        "max_angle_error_deg": angle_error, "passed": passed}
+
+
+def score_t2(side, multiplier, rows, dt):
+    stable = rows[-round(.5/dt):]
+    low = max(max(r["travel"], r["raw_fraction"]) for r in stable)
+    high = min(min(r["travel"], r["raw_fraction"]) for r in stable)
+    middle = lambda samples: sum(.05 < r["travel"] < .95 for r in samples)/len(samples)
+    passed = low <= .05 if multiplier <= .95 else high >= .95
+    return {"side": side, "multiplier": multiplier, "force_n": multiplier*7.4,
+        "stable_max": low, "stable_min": high, "middle_time_fraction": middle(rows),
+        "stable_middle_time_fraction": middle(stable), "passed": passed}
+
+
 def t1(output, *, stop_on_failure=True, cases=None, timestep=None):
     results = []
     for side in ("left", "right"):
@@ -89,21 +118,9 @@ def t1(output, *, stop_on_failure=True, cases=None, timestep=None):
                     sink.write(row)
             finally:
                 sink.close()
-            loading = [r for r in rows if r["loading"]]
-            crossing = lambda level: next((r["applied_force_n"] for r in loading if r["travel"] >= level), None)
-            f05, f50, f95 = [crossing(v) for v in (.05, .5, .95)]
-            window = f95-f05 if f95 is not None and f05 is not None else None
-            expected = 7.4/math.cos(math.radians(angle))
-            low = [r for r in rows if r["applied_force_n"] < .9*7.4/r["cosine"]]
-            low_max = max(max(r["travel"], r["raw_fraction"]) for r in low)
-            angle_error = max(abs(r["shaft_angle_deg"]-angle) for r in rows)
-            passed = (low_max <= .05 and window is not None and window <= 1
-                      and f50 is not None and abs(f50/expected-1) <= .1
-                      and max(rows[-1]["travel"], rows[-1]["raw_fraction"]) <= .05 and angle_error <= .5)
-            results.append({"side": side, "angle_deg": angle, "trigger_force_n": f50,
-                "predicted_force_n": expected, "transition_window_n": window,
-                "low_force_max_signal_or_fraction": low_max, "final": rows[-1],
-                "max_angle_error_deg": angle_error, "passed": passed})
+            result = score_t1(side, angle, rows)
+            results.append(result)
+            passed = result["passed"]
             save(output/"results.json", {"passed": all(r["passed"] for r in results), "results": results})
             if not passed and stop_on_failure:
                 return False
@@ -124,14 +141,9 @@ def t2(output, *, timestep=None):
                     sink.write(row)
             finally:
                 sink.close()
-            stable = rows[-round(.5/e.dt):]
-            low = max(max(r["travel"], r["raw_fraction"]) for r in stable)
-            high = min(min(r["travel"], r["raw_fraction"]) for r in stable)
-            middle = lambda samples: sum(.05 < r["travel"] < .95 for r in samples)/len(samples)
-            passed = low <= .05 if multiplier <= .95 else high >= .95
-            results.append({"side": side, "multiplier": multiplier, "force_n": multiplier*7.4,
-                "stable_max": low, "stable_min": high, "middle_time_fraction": middle(rows),
-                "stable_middle_time_fraction": middle(stable), "passed": passed})
+            result = score_t2(side, multiplier, rows, e.dt)
+            results.append(result)
+            passed = result["passed"]
             save(output/"results.json", {"passed": all(r["passed"] for r in results), "results": results})
             if not passed:
                 return False

@@ -30,11 +30,10 @@ is mirrored for q < 0.
 Per step the hot path is one batched ``get_qpos()`` per articulation and three
 in-place numpy comparisons against preallocated band arrays; drives are written
 only for joints whose drive changed (a branch switch or a plateau boundary). One callback per scene updates every pad.
-On SAPIEN builds with ``PhysxSystem.register_pre_step_callback`` (a5) the relay
-runs automatically before each step. Without the hook (a3, a4, upstream SAPIEN) and on
-GPU PhysX the snap law is disabled at load: the buttons keep the production linear
-drive, bitwise as before the relay existed, and a ``SnapUpdateWarning`` says so. On
-CPU builds without the hook a caller can opt in with ``pad.enable_snap(manual=True)``;
+On SAPIEN a5 the CPU relay runs automatically before each step. The GPU loader
+installs its own batched adapter, which uses the laws and transitions here.
+CPU builds without the hook (a3, a4, upstream SAPIEN) retain the production drive
+at load and emit ``SnapUpdateWarning``. Callers can opt in with ``pad.enable_snap(manual=True)``;
 from then on it must call ``update_snap(scene)`` (or ``pad.update_snap()``) before
 every ``scene.step()``, otherwise the buttons stay on their last snap branch.
 """
@@ -250,6 +249,24 @@ def pressed_branch(state: int) -> bool:
     return state in (UNARMED, ARMED)
 
 
+def snap_bands(law, state, side):
+    """Inclusive pre-step candidate bounds in the signed joint coordinates."""
+    inf = math.inf
+    if state == RELEASED:
+        return (-law.q_p if law.two_sided else -inf), law.q_p
+    if state == UNARMED:
+        lo, hi = law.q_p, law.q_r
+    elif state == ARMED:
+        lo, hi = law.q_r, inf
+    elif state == RECOVERING or not law.plateau_lower:
+        lo, hi = (law.q_r, law.q_v) if law.plateau_lower else (law.q_a, law.q_v)
+    else:
+        j = state - RECOVERING - 1
+        lo = law.plateau_lower[j]
+        hi = law.q_r if j == 0 else law.plateau_lower[j - 1]
+    return (-hi, -lo) if side < 0 else (lo, hi)
+
+
 class PadRelay:
     """Relay state of one gamepad articulation. Not thread-safe; CPU PhysX."""
 
@@ -319,23 +336,7 @@ class PadRelay:
         if self._band_sink is not None:
             self._band_sink(self._lo, self._hi)
 
-    def _bands(self, law, state, side):
-        inf = math.inf
-        if state == RELEASED:
-            return (-law.q_p if law.two_sided else -inf), law.q_p
-        if state == UNARMED:
-            lo, hi = law.q_p, law.q_r
-        elif state == ARMED:
-            lo, hi = law.q_r, inf
-        elif state == RECOVERING or not law.plateau_lower:  # releasing on the pressed branch
-            lo, hi = (law.q_r, law.q_v) if law.plateau_lower else (law.q_a, law.q_v)
-        else:  # releasing on plateau j: leave it below its lower or above its upper boundary
-            j = state - RECOVERING - 1
-            lo = law.plateau_lower[j]
-            hi = law.q_r if j == 0 else law.plateau_lower[j - 1]
-        if side < 0:
-            lo, hi = -hi, -lo
-        return lo, hi
+    _bands = staticmethod(snap_bands)
 
     def _apply(self, offset, state, side) -> None:
         law = self._laws[offset]

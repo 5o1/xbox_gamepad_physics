@@ -87,6 +87,10 @@ def diagnose_scene(scene):
     """
     scene = _resolve_scene(scene)
     sapien = require_sapien()
+    if type(getattr(scene, "physx_system", None)).__name__ == "PhysxGpuSystem":
+        from .gpu import diagnose_gpu_scene
+
+        return diagnose_gpu_scene(scene)
     records = getattr(scene, _LOADS_ATTRIBUTE, {})
     findings = []
     gamepads = []
