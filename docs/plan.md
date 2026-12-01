@@ -32,10 +32,12 @@
 
 - `collision_meshbase` 与 `visual_meshbase` 均从 `static_visual` 派生。五项输入资源版本变化后，v0.5.1 的生成目录需要用 v0.6.0 的 ZIP 重新构建。合并 `579283d` 中五项资源的网格与纹理载荷逐字节一致，版本和溯源字段随依赖关系变化。
 - RoboTwin 使用 Linux x86_64、glibc ≥ 2.35 上的 CPython 3.11/3.12 与 SAPIEN a6。Python 3.10 下 `robotwin` extra 不安装 SAPIEN。GPU 物理加入批量 handle、批量弹片继电器和 CUDA 渲染。开启每次求解迭代外力时，原生 mimic 须在 articulation 插入场景前创建。a6 GPU 相机组仅支持光栅化。[RoboTwin GPU 文档](robotwin_gpu.md)
-- SAPIEN a6 相机可逐个启用 ABXY 内嵌字母，每次绑定对应一个手柄。光栅阴影贴图保留原字形，开启 RT 时，同相机中其他物体的像素变化最高可达 5/255。负责人仍在确认最终外观。[内嵌字母文档](robotwin_cap_letters.md)
+- SAPIEN a6 相机可逐个启用 ABXY 内嵌字母，每次绑定对应一个手柄。光栅阴影贴图保留原字形，开启 RT 时，同相机中其他物体的像素变化最高可达 5/255。负责人仍在确认最终外观。斜视光栅深度待修正，最终制品的相机边界待复验。[内嵌字母文档](robotwin_cap_letters.md)
 - MuJoCo extra 在 Linux x86_64、Python 3.10/3.11 安装官方 PyPI 3.17.0 wheel。Isaac 预览改用外部 Python 3.12、Isaac Sim 6.2.0、Lab 3.0.0、兼容 PyTorch，Linux NVIDIA 驱动须达到 595.58.03。Sim 5.1 / Lab 2.3.2 环境沿用 v0.5.1。
 - 已知限制。RoboTwin CPU 与 GPU 的冻结 4 mm 半径 Pair 探针接触外壳，2 mm 半径用例仅为诊断。a6 刚体惯量下限为 1×10⁻⁶ kg·m²。PhysX 5.7 移除位置钳制后，移动关节可能在越界数微米的位置静止。
 - Isaac 建议使用 1 ms。Sim 6.2 的 H-1 生产 GPU 记录中，两版探针在 1 ms 均通过 26/26。4 ms 下，v1 的 Pair 和六个倾斜用例未通过。v2 在 `right_x_pos`、`right_x_neg`、`right_y_neg` 记录到数值发散，`left_y_neg` 执行出错，Pair 和 `right_y_pos` 未通过物理评分。[Isaac 后端文档](isaac_backend.md)
+
+[本版发布准备与验收记录](reports/v0.6.0/README.md)。
 
 ### 版本 v0.5.1 发布准备（2026-12-02）
 

@@ -19,7 +19,7 @@ https://github.com/user-attachments/assets/437b2daa-8db3-4d99-9adf-82efef8c7dae
 - Textured Xbox One S model with 2K PBR textures and articulated controls.
 - Load into an existing RoboTwin task or SAPIEN scene with a caller-selected pose.
 - Read signals and set joint positions or drive targets by name.
-- Fix or release the root at runtime with CPU PhysX.
+- Fix or release the root at runtime on CPU or a6 GPU PhysX.
 - Packaged examples, browser viewer, signal overlay, and local teleoperation.
 - Offline resource import and local generation from approved inputs.
 - Threshold-force stick presses, shell-fixed click motion, and 1.22 mm ABXY travel.
@@ -58,7 +58,7 @@ provided separately.
 
 ¹ SAPIEN raster uses the frozen `visual_meshbase` face groups for ABXY lettering. Use `load_into_scene`; direct mesh/URDF imports bypass materials and SDF setup. SDF is the default; provide a static box, not `add_ground`, as support.
 
-² SAPIEN ray tracing is optional. Firefly noise and faint ABXY lettering are known issues; OIDN helps noise but does not resolve the lettering limitation. The optional recessed-letter shaders bind to one pad per camera binding. Raster shadow maps still contain the original glyphs. An opted-in ray-traced camera can shift other objects by up to 5/255 per channel. SAPIEN a6 CUDA camera groups support raster only. [Cap-letter guide](docs/robotwin_cap_letters.md)
+² SAPIEN ray tracing is optional. Firefly noise and faint ABXY lettering are known issues; OIDN helps noise but does not resolve the lettering limitation. The optional recessed-letter shaders apply per camera. The R-8 baseline used one pad per binding, kept the original glyphs in raster shadow maps, and shifted other objects by up to 5/255 per channel in opted-in RT. Final release render validation is pending an oblique raster depth correction. SAPIEN a6 CUDA camera groups support raster only. [Cap-letter guide](docs/robotwin_cap_letters.md)
 
 ³ Cycles is the approved Boiler Room appearance reference, not an interactive runtime requirement.
 
@@ -189,9 +189,7 @@ def load_actors(self):
 
 Drive targets take effect during subsequent physics steps. For direct state
 synchronization, `set_gamepad_state(target)` writes joint positions instead.
-Call `set_root_fixed(bool)` only between completed physics steps; it supports
-CPU PhysX, including GPU rendering, and rejects GPU/batched PhysX. Full
-integration details are in [RoboTwin backend documentation](docs/robotwin_backend.md).
+Call `set_root_fixed(bool)` between completed physics steps. On a6 GPU PhysX, use the scalar handle or pass selected environment IDs to the batch method. See [RoboTwin backend documentation](docs/robotwin_backend.md) and the [GPU lifecycle](docs/robotwin_gpu.md).
 
 ### Scene option: external forces every iteration
 
@@ -253,7 +251,7 @@ measurements (`references/full_controls.json` `snap_switch_model`).
   `pad.enable_snap(manual=True)`; from then on
   `xbox_gamepad_physics.robotwin.update_snap(scene)` is required before every
   `scene.step()`, otherwise the keys stay on their last snap branch.
-- GPU PhysX: the snap law is disabled (production linear drive) and cannot be enabled.
+- SAPIEN a6 GPU PhysX runs the batched relay. [RoboTwin GPU guide](docs/robotwin_gpu.md)
 - `set_joint_target` / `set_gamepad_targets` put snap keys in scripted mode (the
   production linear drive) until `restore_passive_targets()`. `pad.snap_modes()` and
   `pad.snap_states()` read the mode and relay state back.
