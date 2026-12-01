@@ -45,4 +45,5 @@ layout(push_constant) uniform Constants {
   int xgpOpaqueB;
   int xgpOpaqueX;
   int xgpOpaqueY;
+  float reliefThicknessMM;
 };

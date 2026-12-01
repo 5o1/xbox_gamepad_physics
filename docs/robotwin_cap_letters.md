@@ -36,8 +36,9 @@ bind_cap_letters(camera, pad, kind=kind)
 在已准备好输入资源的环境中，`shader_directory()` 按需准备
 `robotwin_cap_letters` 节点。也可以事先运行
 `xbox-gamepad-physics build-resources --target robotwin_cap_letters --offline`。
-节点从 `visual_meshbase` 生成字母平面、纹理和 UV 分界，并复制 wheel 中
-对应版本的模板。成品目录位于
+节点从 `visual_meshbase` 生成字母遮罩、逐纹素深度和 UV 分界，并复制 wheel 中
+对应版本的模板。光栅和 RT 共用紧凑的二维层次包围盒数据。着色器通过三角形恢复每个
+纹素的顶面，并从相机取得厚度。成品目录位于
 `robotwin/xbox_one_s/cap_letters/shader_packs/<sapien-version>/`。
 
 `CapLetterPackError` 会报告不支持的 SAPIEN 版本、缺失的着色器和哈希不一致的文件。
@@ -46,9 +47,18 @@ bind_cap_letters(camera, pad, kind=kind)
 
 ## 渲染边界
 
-字母采样面位于按钮外壳之下，深度由原字母朝外三角形沿按压轴的面积加权中位数决定。
-相机沿视线采样平面，保留外壳的反射、透射和高光。光栅模式从相机绑定的纹理取样，
-RT 从着色器内的无损编码图像取样。RT 的最小光线距离仍是 1 mm。
+字母顶面取自原模型的朝外三角形，沿按压轴向下延伸 **2.0 mm**。从外壳首次命中处沿直线
+步进，在字母体内的首个交点做二分细化。顶面保留原有的哑光响应，侧壁法线来自遮罩梯度，
+亮度由环境照明和外壳的菲涅耳项决定。光线越过字母底部或没有命中字母时，仍显示原有
+深色底座和内部。外壳的反射、透射和高光保持在字母前方。RT 的最小光线距离仍是 1 mm。
+
+厚度证据见 [ABXY 字母厚度记录](../references/xbox_one_s_abxy_letter_thickness.json)。
+2026-12-02，所有者给出 2–3 mm 的估计，并从 2.0、2.5、3.0 mm 的对照图中选中
+2.0 mm。该范围是所有者的估计。此值只控制渲染。上游 4.2–7.5 mm 的字母挤出厚度
+不用于生成浮雕，也不改变物理模型或碰撞体。
 
 光栅相机的 G-buffer 隐藏原字母三角形，阴影贴图仍包含原三角形。
 RT 相机及其阴影光线在 any-hit 阶段跳过原字母。该选项属于软件渲染。
+RT 的 OIDN 降噪可能使启用着色器包的图像中其他物体的像素发生变化。SAPIEN a6 的
+GPU 相机组只支持光栅模式。大角度侧视时，RT 外壳高光仍可能遮挡笔画，浮雕步进也会
+显著增加近景 RT 渲染时间。

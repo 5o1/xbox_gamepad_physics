@@ -72,18 +72,8 @@ layout(location = 2) out uvec4 outSegmentation;
 layout(location = 3) out vec4 outPositionRaw;
 
 #include "./xgp_ids.glsl"
-layout(set = 3, binding = 9) uniform sampler2D samplerXgpGlyphA;
-layout(set = 3, binding = 10) uniform sampler2D samplerXgpGlyphB;
-layout(set = 3, binding = 11) uniform sampler2D samplerXgpGlyphX;
-layout(set = 3, binding = 12) uniform sampler2D samplerXgpGlyphY;
-vec4 xgpSample(int key, vec2 uv) {
-  if (key == 0) return texture(samplerXgpGlyphA, uv);
-  if (key == 1) return texture(samplerXgpGlyphB, uv);
-  if (key == 2) return texture(samplerXgpGlyphX, uv);
-  if (key == 3) return texture(samplerXgpGlyphY, uv);
-  return vec4(0);
-}
-
+layout(constant_id = 28) const float reliefThicknessMM = 0.0;
+#include "../common/relief.glsl"
 void main() {
   outSegmentation = inSegmentation;
 
@@ -222,11 +212,16 @@ void main() {
     mat4 modelView = cameraBuffer.viewMatrix * objectTransformBuffer.modelMatrix;
     vec3 localEye = (inverse(modelView) * vec4(0, 0, 0, 1)).xyz;
     vec3 localRay = normalize(objectCoord - localEye);
-    vec2 layerUV = r7PlaneUV(key, objectCoord, localRay);
-    if (r7ValidUV(layerUV)) {
-      vec4 layer = xgpSample(key, layerUV);
-      vec3 layerNormal = normalize(mat3(objectTransformBuffer.modelMatrix) * r7Axis[key]);
+    ReliefHit hit;
+    if (reliefIntersect(key, objectCoord, localRay, hit)) {
+      vec4 layer = vec4(reliefLetterColor[key], 1.0);
+      vec3 axis = normalize(mat3(objectTransformBuffer.modelMatrix) * r7Axis[key]);
+      vec3 layerNormal = normalize(mat3(objectTransformBuffer.modelMatrix) * hit.normal);
       vec3 matte = diffuseIBL(layer.rgb, layerNormal) + sceneBuffer.ambientLight.rgb * layer.rgb;
+      if (!hit.top) {
+        float exposed = (1.0 + dot(layerNormal,axis))*0.5;
+        matte = exposed*matte + (1.0-exposed)*reliefCapFresnelAverage(materialBuffer.ior)*diffuseIBL(layer.rgb,axis);
+      }
       float passage = (1.0 - albedo.a) * (1.0 - r7Fresnel(dot(normal, camDir), materialBuffer.ior));
       float layerOpacity = passage * layer.a;
       float combined = albedo.a + layerOpacity;

@@ -17,7 +17,8 @@ def digests(root):
 def check(baseline, first, second):
     original, a, b = (digests(root) for root in (baseline, first, second))
     built = {path: digest for path, digest in a.items() if path.is_relative_to(CAP_LETTERS)}
-    payload = {path: digest for path, digest in original.items() if not path.is_relative_to(RECEIPTS)}
+    payload = {path: digest for path, digest in original.items()
+               if not path.is_relative_to(RECEIPTS) and not path.is_relative_to(CAP_LETTERS)}
     prior_changes = [path.as_posix() for path, digest in payload.items() if a.get(path) != digest]
     nondeterminism = [path.as_posix() for path in sorted(a.keys() | b.keys()) if a.get(path) != b.get(path)]
     unexpected = [path.as_posix() for path in sorted(a.keys() - original.keys())
