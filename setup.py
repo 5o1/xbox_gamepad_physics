@@ -34,7 +34,10 @@ setup(
         "build": ["numpy>=1.24", "trimesh>=4.4", "Pillow>=9", "manifold3d==3.5.4"],
         "teleop": ["aiohttp>=3.9", "PyYAML>=6", "numpy>=1.24", "Pillow>=9", "transforms3d>=0.4", "opencv-python>=4.8", "trimesh>=4.4", "manifold3d==3.5.4"],
         "maintainer": ["coacd==1.0.14", "scipy==1.15.3", "trimesh>=4.4", "Rtree"],
-        "robotwin": ['sapien @ https://github.com/5o1/SAPIEN/releases/download/3.0.3-concon.physx5.6.1.a5/sapien-3.0.3%2Bconcon.physx5.6.1.a5-cp310-cp310-manylinux_2_35_x86_64.whl#sha256=a1ab63c5f5f4062c8bd15f10ec395dff83205bf5e3cf39a5f7d021de6178d375 ; python_version == "3.10" and platform_system == "Linux" and platform_machine == "x86_64"'],
+        "robotwin": [
+            'sapien @ https://github.com/5o1/SAPIEN/releases/download/3.1.0.dev0-concon.physx5.11.a6/sapien-3.1.0.dev0%2Bconcon.physx5.11.a6-cp311-cp311-manylinux_2_35_x86_64.whl#sha256=2dafde57e7e79d66e495bdf93e43992e7bee37efd8eede6a617be462d9e2693d ; python_version >= "3.11" and python_version < "3.12" and platform_system == "Linux" and platform_machine == "x86_64" and platform_python_implementation == "CPython"',
+            'sapien @ https://github.com/5o1/SAPIEN/releases/download/3.1.0.dev0-concon.physx5.11.a6/sapien-3.1.0.dev0%2Bconcon.physx5.11.a6-cp312-cp312-manylinux_2_35_x86_64.whl#sha256=c8794e5eef877d245ef819402cce65e98ebf6d579c157201f2605cb316562c56 ; python_version >= "3.12" and python_version < "3.13" and platform_system == "Linux" and platform_machine == "x86_64" and platform_python_implementation == "CPython"',
+        ],
         "mujoco": [
             'mujoco @ https://files.pythonhosted.org/packages/f9/db/360108471f993658d6a4f070fd521ace85d37a97a5c055144ac5a7eedfa3/mujoco-3.17.0-cp310-cp310-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl#sha256=0fa2b5731e2bee273e52e93fd3349d0b2651d2cb95ee30da0e7c5c1af1e6f125 ; python_version == "3.10" and platform_system == "Linux" and platform_machine == "x86_64"',
             'mujoco @ https://files.pythonhosted.org/packages/90/b8/1d1ccbee32bf9ffc26fe2f62207c4bae173c8791ee0da437c821c12a5c26/mujoco-3.17.0-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl#sha256=d66928d86a2d1b601bbaa4dc11db50214d17d5301bb8afd84721313b67ff0874 ; python_version == "3.11" and platform_system == "Linux" and platform_machine == "x86_64"',

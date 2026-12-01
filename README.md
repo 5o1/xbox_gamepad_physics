@@ -30,7 +30,8 @@ Targets are Linux x86_64. RoboTwin uses Python 3.11, glibc 2.35 or newer,
 the [RoboTwin fork](https://github.com/5o1/RoboTwin), and SAPIEN
 `3.1.0.dev0+concon.physx5.11.a6` (PhysX 5.11). The `robotwin` extra pins the
 [5o1/SAPIEN wheel](https://github.com/5o1/SAPIEN/releases/tag/3.1.0.dev0-concon.physx5.11.a6) from branch `concon/sapien-3.1.0-dev`.
-The loader also accepts manually installed a2 through a5 builds.
+The extra also offers a CPython 3.12 wheel. The loader accepts manually
+installed a2 through a5 builds.
 CPU physics works without a CUDA toolkit. GPU rendering needs a compatible
 graphics driver. Stick-click preload is supported on CPU PhysX.
 MuJoCo supports Python 3.10/3.11 with the official PyPI wheels below. Rendering requires
