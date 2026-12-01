@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 from importlib.metadata import PackageNotFoundError, version
 import json
+import math
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
@@ -98,9 +99,8 @@ def shader_directory(kind: ShaderKind, /) -> Path:
         raise CapLetterPackError(f"Cannot prepare SAPIEN {installed} {kind} cap-letter pack: {error}") from error
     marker = "gbuffer.vert" if kind == "default" else "camera.rgen"
     directory = _resource_file("shader_packs", installed, kind, marker).parent
-    includes = ("common/xgp_layer.glsl", "common/xgp_asset.glsl", f"{kind}/xgp_ids.glsl")
-    if kind == "rt":
-        includes += ("rt/xgp_image.glsl",)
+    includes = ("common/xgp_layer.glsl", "common/xgp_asset.glsl", "common/relief.glsl",
+                "common/relief_data.glsl", f"{kind}/xgp_ids.glsl")
     paths = [name for name in expected if name.startswith(("common/", kind + "/"))]
     missing = [name for name in (*paths, *includes) if not (directory.parent / name).is_file()]
     if missing:
@@ -126,8 +126,11 @@ def bind_cap_letters(camera: RenderCameraComponent, pad: XboxOneSArticulation, *
     scene = camera.entity.scene
     manifest = _resource_file("layers.json")
     try:
-        data = json.loads(manifest.read_text(encoding="utf-8"))["keys"]
-        records = {key: {field: data[key][field] for field in ("cap", "opaque", "image")} for key in KEYS}
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+        thickness = float(data["thickness_mm"])
+        if not math.isfinite(thickness) or thickness <= 0:
+            raise ValueError("expected a positive relief thickness in mm")
+        records = {key: {field: data["keys"][key][field] for field in ("cap", "opaque")} for key in KEYS}
     except (OSError, KeyError, TypeError, ValueError) as error:
         raise CapLetterPackError(f"Cannot read SAPIEN {installed} cap-letter resources {manifest}: {error}") from error
 
@@ -149,21 +152,7 @@ def bind_cap_letters(camera: RenderCameraComponent, pad: XboxOneSArticulation, *
         raise ValueError(f"cap letters require distinct nonzero signed 32-bit shape IDs: {ids}")
 
     try:
-        if kind == "default":
-            import numpy as np
-            from PIL import Image
-            from sapien.render import RenderTexture
-
-            textures = {}
-            for key in KEYS:
-                with Image.open(manifest.parent / records[key]["image"]) as image:
-                    pixels = np.array(image.convert("RGBA"))
-                textures[f"XgpGlyph{key}"] = RenderTexture(
-                    pixels, 2, "R8G8B8A8Unorm", mipmap_levels=1,
-                    filter_mode="linear", address_mode="edge", srgb=True,
-                )
-            for name, texture in textures.items():
-                camera.set_texture(name, texture)
+        camera.set_property("reliefThicknessMM", thickness)
         for name, value in ids.items():
             camera.set_property(name, value)
     except (OSError, RuntimeError, TypeError) as error:

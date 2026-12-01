@@ -151,12 +151,16 @@ def nodes(inputs: Path, *, evidence: Path = DATA_ROOT, calibration=None, asset_t
               adapter_source, str(BUILDER_ROOT.parent / "robotwin/mappings.py")), options),
     )
     if asset_targets is not None and "robotwin_cap_letters" in asset_targets:
+        name = "references/xbox_one_s_abxy_letter_thickness.json"
+        checkout_record = inputs / name
+        thickness = checkout_record if evidence == DATA_ROOT and checkout_record.is_file() else evidence / name
         graph += (
-            Node("robotwin_cap_letters", (str(visual_base),),
+            Node("robotwin_cap_letters", (str(visual_base), str(thickness)),
                  ("sim_visual", "common_motion"), RESOURCE_OUTPUTS["robotwin_cap_letters"],
                  lambda out, root: _generator("build_robotwin_cap_letters", out,
                                               visual_base=visual_base, visual=visual(root),
-                                              motion=root / RESOURCE_OUTPUTS["common_motion"] / "full_controls.json"),
+                                              motion=root / RESOURCE_OUTPUTS["common_motion"] / "full_controls.json",
+                                              thickness=thickness),
                  (*code("build_robotwin_cap_letters", "export_sim_visual_assets"),
                   str(BUILDER_ROOT.parent / "robotwin/cap_letters.py"),
                   str(BUILDER_ROOT.parent / "robotwin/cap_letter_templates"))),

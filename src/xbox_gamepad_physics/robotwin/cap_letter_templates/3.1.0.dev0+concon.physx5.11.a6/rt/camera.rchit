@@ -47,7 +47,7 @@ void unpackVertex(uint index, uint geometryIndex, out vec3 position, out vec3 no
 
 
 #include "./xgp_ids.glsl"
-#include "./xgp_image.glsl"
+#include "../common/relief.glsl"
 
 void main() {
   Object obj = objects.o[gl_InstanceID];
@@ -227,11 +227,17 @@ void main() {
   int r7Index = xgpCapKey(obj.segmentation.x);
   if (r7Index >= 0 && ray.depth == 0 && !isInside) {
     vec3 local = p0*b0 + p1*b1 + p2*b2;
-    vec2 layerUV = r7PlaneUV(r7Index, local, normalize(gl_ObjectRayDirectionEXT));
-    if (r7ValidUV(layerUV)) {
-      vec4 layer = xgpSample(r7Index, layerUV);
-      vec3 normal = normalize(mat3(gl_ObjectToWorldEXT) * r7Axis[r7Index]);
+    ReliefHit hit;
+    if (reliefIntersect(r7Index, local, normalize(gl_ObjectRayDirectionEXT), hit)) {
+      vec4 layer = vec4(reliefLetterColor[r7Index], 1.0);
+      vec3 axis = normalize(mat3(gl_ObjectToWorldEXT) * r7Axis[r7Index]);
+      vec3 normal = normalize(mat3(gl_ObjectToWorldEXT) * hit.normal);
       vec3 incoming = envmap != 0 ? textureLod(samplerEnvironment, normal.xzy, 4).rgb : ambientLight;
+      if (!hit.top) {
+        float exposed = (1.0 + dot(normal,axis))*0.5;
+        vec3 roof = envmap != 0 ? textureLod(samplerEnvironment, axis.xzy, 4).rgb : ambientLight;
+        incoming = exposed*incoming + (1.0-exposed)*reliefCapFresnelAverage(ior)*roof;
+      }
       float passage = transmission * (1.0 - r7Fresnel(dot(worldShadingNormal, V), ior));
       ray.radiance += layer.rgb * incoming * (passage * layer.a);
       if (rand > diffuseProb + specularProb && dot(L, worldShadingNormal) < 0.0)

@@ -1,7 +1,8 @@
-"""Bake the R-7 recessed ABXY layer from the reviewed visual meshbase."""
+"""Bake the camera-local ABXY letter relief from the reviewed visual meshbase."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 import hashlib
 import io
 import json
@@ -15,6 +16,7 @@ from ..robotwin.cap_letters import KEYS, SUPPORTED_VERSIONS, TEMPLATE_ROOT
 from .export_sim_visual_assets import read_glb
 
 IMAGE_SIZE = 512
+RELIEF_SIZE = 256
 
 
 def _accessor(doc, binary, index):
@@ -152,115 +154,196 @@ def _unit(vector):
     return vector / np.linalg.norm(vector)
 
 
-def _plane(triangles, uv, glyph, cap, press_axis, key):
+def _frame(triangles, glyph, cap, press_axis, key):
     cap_cross = np.cross(cap[:, 1] - cap[:, 0], cap[:, 2] - cap[:, 0])
     cap_normals = cap_cross / np.linalg.norm(cap_cross, axis=1)[:, None]
     cap_up = _unit(cap_normals[cap_normals[:, 1] > .8].mean(axis=0))
-    face_cross = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
-    dot = (face_cross @ cap_up) / np.maximum(np.linalg.norm(face_cross, axis=1), 1e-18)
-    top = glyph & (dot >= .45)
+    cross = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
+    normal = (cross @ cap_up) / np.maximum(np.linalg.norm(cross, axis=1), 1e-18)
+    top = glyph & (normal >= .45)
     if not top.any():
-        raise ValueError(f"{key} has no outward-facing glyph triangles of {glyph.sum()} glyph triangles")
+        raise ValueError(f"{key} has no outward-facing glyph top triangles")
 
     x, y, z = press_axis
     axis = _unit(-np.array([x, z, -y]))
     u = _unit(np.cross(axis, [0., 0., 1.]))
     v = np.cross(axis, u)
     frame = np.column_stack((u, v, axis))
-    projection = _Projection(triangles[top], frame)
-    projected_areas = np.abs(np.linalg.det(projection.xy[:, 1:] - projection.xy[:, :1]))
-    heights = projection.z.mean(axis=1)
-    order = np.argsort(heights)
-    plane = float(heights[order[np.searchsorted(np.cumsum(projected_areas[order]), projected_areas.sum()/2)]])
-    _, _, ceiling = _Projection(cap, frame).frontmost(projection.xy.mean(axis=1))
-    if not np.isfinite(ceiling).all() or np.any(ceiling <= plane):
-        raise ValueError(f"{key} glyph plane is outside the cap over {int((~np.isfinite(ceiling) | (ceiling <= plane)).sum())} glyph faces")
-
-    low = projection.xy.min(axis=(0, 1))
-    high = projection.xy.max(axis=(0, 1))
+    projected = triangles[top] @ frame
+    low = projected[:, :, :2].min(axis=(0, 1))
+    high = projected[:, :, :2].max(axis=(0, 1))
     margin = (high - low) * .04
-    record = {"axis": axis.tolist(), "u": u.tolist(), "v": v.tolist(), "plane": plane,
+    record = {"axis": axis.tolist(), "u": u.tolist(), "v": v.tolist(),
               "low": (low - margin).tolist(), "span": ((high + margin) - (low - margin)).tolist(),
               "glyph_triangles": int(glyph.sum()), "base_triangles": int((~glyph).sum()),
               "glyph_top_triangles": int(top.sum())}
-    return record, projection, uv[top]
+    return record, frame, top, projected
+
+
+def _vector_array(name, values):
+    kind = f"vec{len(values[0])}"
+    rows = ",\n".join(f"{kind}(" + ", ".join(f"{v:.12f}" for v in row) + ")" for row in values)
+    return f"const {kind} {name}[{len(values)}] = {kind}[{len(values)}](\n{rows});"
 
 
 def _layer_glsl(records):
     fields = {"r7Axis": "axis", "r7U": "u", "r7V": "v", "r7Lo": "low",
-              "r7Span": "span", "r7Height": "plane", "xgpDarkUV": "dark_uv"}
+              "r7Span": "span", "xgpDarkUV": "dark_uv"}
     lines = []
-    for field, name in fields.items():
-        values = [records[key][name] for key in KEYS]
-        if name == "plane":
-            kind = "float"
-            rows = [f"{value:.9f}" for value in values]
-        else:
-            kind = f"vec{len(values[0])}"
-            rows = [f"{kind}(" + ", ".join(f"{v:.9f}" for v in row) + ")" for row in values]
-        lines.append(f"const {kind} {field}[4] = {kind}[4](" + ", ".join(rows) + ");")
+    for name, field in fields.items():
+        values = [records[key][field] for key in KEYS]
+        kind = f"vec{len(values[0])}"
+        rows = [f"{kind}(" + ", ".join(f"{v:.9f}" for v in row) + ")" for row in values]
+        lines.append(f"const {kind} {name}[4] = {kind}[4](" + ", ".join(rows) + ");")
     return "\n".join(lines) + "\n"
 
 
-def _image_glsl(images):
-    """Encode each R-7 pixel exactly using shared quadtree nodes and an RGBA palette."""
-    pixels = np.stack(images).view("<u4")[..., 0]
-    palette, ids = np.unique(pixels, return_inverse=True)
-    blocks = ids.reshape(pixels.shape)
-    tables = []
-    while blocks.shape[-1] > 1:
-        quadrants = np.stack((blocks[:, ::2, ::2], blocks[:, ::2, 1::2],
-                              blocks[:, 1::2, ::2], blocks[:, 1::2, 1::2]), axis=-1)
-        children, ids = np.unique(quadrants.reshape(-1, 4), axis=0, return_inverse=True)
-        if children.max() >= 65536:
-            raise ValueError("ABXY image tables exceed the 16-bit child index capacity")
-        tables.append(children)
-        blocks = ids.reshape(quadrants.shape[:-1])
-    rgba = palette.view("u1").reshape(-1, 4).astype(float) / 255
-    rgba[:, :3] = _srgb_decode(rgba[:, :3])
-    roots = ", ".join(f"{index}u" for index in blocks.ravel())
-    colors = ",\n".join("vec4(" + ", ".join(f"{value:.10f}" for value in row) + ")" for row in rgba)
-    lines = [f"const uint xgpRoots[4] = uint[4]({roots});",
-             f"const vec4 xgpPalette[{len(rgba)}] = vec4[{len(rgba)}](\n{colors});"]
-    for level, children in enumerate(tables):
-        pairs = ",\n".join(f"uvec2({int(a) | int(b) << 16}u, {int(c) | int(d) << 16}u)"
-                           for a, b, c, d in children)
-        lines.append(f"const uvec2 xgpNodes{level}[{len(children)}] = uvec2[{len(children)}](\n{pairs});")
-    lookups = "\n".join(f"  node = xgpChild(xgpNodes{level}[node], t, {level});"
-                        for level in reversed(range(len(tables))))
-    lines.append(
-        f"""
-uint xgpChild(uvec2 node, ivec2 t, int bit) {{
-  uvec2 quadrant = uvec2((t >> bit) & 1);
-  return (node[quadrant.y] >> (16u * quadrant.x)) & 65535u;
-}}
-
-vec4 xgpTexel(int key, ivec2 target) {{
-  ivec2 t = clamp(target, ivec2(0), ivec2({IMAGE_SIZE - 1}));
-  uint node = xgpRoots[key];
-{lookups}
-  return xgpPalette[node];
-}}
-
-vec4 xgpSample(int key, vec2 uv) {{
-  vec2 p = uv * {IMAGE_SIZE}.0 - 0.5;
-  ivec2 base = ivec2(floor(p));
-  vec2 f = fract(p);
-  return mix(mix(xgpTexel(key, base), xgpTexel(key, base + ivec2(1, 0)), f.x),
-             mix(xgpTexel(key, base + ivec2(0, 1)), xgpTexel(key, base + ivec2(1, 1)), f.x), f.y);
-}}"""
-    )
-    return "\n".join(lines) + "\n"
+def _highest_surface(triangles, xy):
+    height = np.full(len(xy), -np.inf)
+    index = np.full(len(xy), -1)
+    for i, tri in enumerate(triangles):
+        edges = (tri[1:, :2] - tri[:1, :2]).T
+        if abs(np.linalg.det(edges)) < 1e-12:
+            continue
+        bary = (xy - tri[0, :2]) @ np.linalg.inv(edges).T
+        inside = (bary >= -1e-8).all(axis=1) & (bary.sum(axis=1) <= 1 + 1e-8)
+        z = tri[0, 2] + bary @ (tri[1:, 2] - tri[0, 2])
+        select = inside & (z > height)
+        height[select] = z[select]
+        index[select] = i
+    return index, height
 
 
-def build(output: Path, *, visual_base: Path, visual: Path, motion: Path):
+@dataclass(frozen=True)
+class _Relief:
+    top: np.ndarray
+    base: np.ndarray
+    planes: np.ndarray
+    color: np.ndarray
+
+
+def _wall_draft(letter, scale_mm):
+    cross = np.cross(letter[:, 1] - letter[:, 0], letter[:, 2] - letter[:, 0])
+    normals = cross / np.linalg.norm(cross, axis=1)[:, None]
+    walls = np.abs(normals[:, 2]) < .9
+    slopes = np.abs(normals[walls, 2]) / np.linalg.norm(normals[walls, :2], axis=1)
+    return float(np.max(np.ptp(letter[walls, :, 2], axis=1) * slopes * scale_mm))
+
+
+def _grid():
+    u, v = np.meshgrid((np.arange(RELIEF_SIZE) + .5) / RELIEF_SIZE,
+                       (np.arange(RELIEF_SIZE) + .5) / RELIEF_SIZE)
+    return np.column_stack((u.ravel(), v.ravel()))
+
+
+def _encode_reliefs(reliefs, records, scale_mm):
+    # A stackless 2D BVH of affine triangles represents the same 256²
+    # column assignments in both renderers without an RT texture descriptor.
+    nodes, leaf_u, leaf_v, ranges = [], [], [], []
+    uv = _grid()
+    uv1 = np.column_stack((uv, np.ones(len(uv))))
+    for key, relief in zip(KEYS, reliefs):
+        record = records[key]
+        origin, span = np.asarray(record["low"]), np.asarray(record["span"])
+        triangles = (relief.top[:, :, :2] - origin) / span
+        offset = len(leaf_u)
+        for tri in triangles:
+            inverse = np.linalg.inv((tri[1:] - tri[:1]).T)
+            leaf_u.append([*inverse[0], -float(inverse[0] @ tri[0])])
+            leaf_v.append([*inverse[1], -float(inverse[1] @ tri[0])])
+
+        def emit(indices):
+            place = len(nodes)
+            nodes.append(None)
+            subset = triangles[indices]
+            bounds = [*subset.min(axis=(0, 1)), *subset.max(axis=(0, 1))]
+            if len(indices) == 1:
+                face = int(indices[0]) + 1
+            else:
+                centers = subset.mean(axis=1)
+                axis = int(np.argmax(np.ptp(centers, axis=0)))
+                order = indices[np.argsort(centers[:, axis], kind="stable")]
+                middle = len(order) // 2
+                emit(order[:middle])
+                emit(order[middle:])
+                face = 0
+            nodes[place] = (bounds, len(nodes), face)
+
+        start = len(nodes)
+        emit(np.arange(len(triangles)))
+        ranges.append((start, len(nodes), offset))
+
+        # Verify the encoded aperture and heights at every original texel
+        # center. Adjacent triangles may share an edge at the same height.
+        xy = uv * span + origin
+        expected, heights = _highest_surface(relief.top, xy)
+        xy1 = np.column_stack((xy, np.ones(len(xy))))
+        decoded = np.full(len(xy), -np.inf)
+        for bounds, _, face in nodes[start:]:
+            if not face:
+                continue
+            at = offset + face - 1
+            a, b = uv1 @ leaf_u[at], uv1 @ leaf_v[at]
+            lo, hi = bounds[:2], bounds[2:]
+            boxed = (uv >= np.asarray(lo) - 1e-8).all(axis=1) & (uv <= np.asarray(hi) + 1e-8).all(axis=1)
+            inside = boxed & (a >= -1e-8) & (b >= -1e-8) & (a+b <= 1+1e-8)
+            decoded[inside] = np.maximum(decoded[inside], (xy1 @ relief.planes[face - 1])[inside])
+        if not (np.array_equal(np.isfinite(decoded), expected >= 0)
+                and np.allclose(decoded[expected >= 0], heights[expected >= 0], rtol=0, atol=1e-10)):
+            raise ValueError(f"{key} encoded relief does not reproduce the authored top grid")
+
+    range_rows = ", ".join(f"ivec3({start},{end},{first})" for start, end, first in ranges)
+    node_rows = ", ".join(f"ivec2({skip},{face})" for _, skip, face in nodes)
+    return "\n".join((
+        f"const int reliefN={RELIEF_SIZE};",
+        f"const ivec3 reliefRanges[4]=ivec3[4]({range_rows});",
+        _vector_array("reliefNodeBounds", [node[0] for node in nodes]),
+        _vector_array("reliefLeafU", leaf_u),
+        _vector_array("reliefLeafV", leaf_v),
+        f"const ivec2 reliefNodes[{len(nodes)}]=ivec2[{len(nodes)}]({node_rows});",
+        "const int reliefTopOffset[4] = int[4](" + ", ".join(str(first) for _, _, first in ranges) + ");",
+        _vector_array("reliefTopPlanes", [row for item in reliefs for row in item.planes]),
+        _vector_array("reliefFloorVertices", [v for item in reliefs for v in item.base.reshape(-1, 3)]),
+        _vector_array("reliefZBounds", [[item.top[:, :, 2].min(), item.top[:, :, 2].max()] for item in reliefs]),
+        _vector_array("reliefLetterColor", [item.color for item in reliefs]),
+        "const float reliefMMPerUnit[4] = float[4](" + ", ".join([f"{scale_mm:.12f}"] * 4) + ");",
+    )) + "\n"
+
+
+def _thickness(path):
+    raw = path.read_bytes()
+    record = json.loads(raw)
+    value = float(record["value"])
+    if record["unit"] != "mm" or not np.isfinite(value) or value <= 0:
+        raise ValueError(f"expected a positive cap-letter thickness in mm in {path}")
+    return value, {"record": path.name, "sha256": hashlib.sha256(raw).hexdigest(), **record}
+
+
+def _write_grid(path, top, cap, record, thickness_mm, scale_mm):
+    xy = _grid() * record["span"] + record["low"]
+    _, height = _highest_surface(top, xy)
+    _, outer_cap = _highest_surface(cap, xy)
+    mask = np.isfinite(height)
+    if not np.isfinite(outer_cap[mask]).all():
+        raise ValueError(f"glyph has no outer cap over part of the relief grid: {path.name}")
+    depth = np.full(len(height), np.nan)
+    depth[mask] = (outer_cap[mask] - height[mask]) * scale_mm
+    shape = (RELIEF_SIZE, RELIEF_SIZE)
+    np.savez_compressed(path, mask=mask.reshape(shape), top_depth_mm=depth.reshape(shape),
+                        bottom_depth_mm=(depth + thickness_mm).reshape(shape))
+
+
+def build(output: Path, *, visual_base: Path, visual: Path, motion: Path, thickness: Path):
     source = visual_base / "visual_meshbase.glb"
     doc, binary = read_glb(source)
     native = json.loads((visual / "manifest.json").read_text())
     axes = {joint["name"]: joint["axis"] for joint in json.loads(motion.read_text())["joints"]}
     exported_bin = (visual / "meshes.bin").read_bytes()
     output.mkdir(parents=True)
-    records, images = {}, []
+    thickness_mm, thickness_record = _thickness(thickness)
+    # Match the single-precision scale used by the native shape loader.
+    scale_mm = float(np.float32(native["meters_per_native_unit"])) * 1000
+    records, reliefs = {}, []
     for key in KEYS:
         parts = [part for part in native["parts"] if part["source_name"] == f"{key} Button"]
         if len(parts) != 1:
@@ -288,26 +371,42 @@ def build(output: Path, *, visual_base: Path, visual: Path, motion: Path):
         cap, _ = coordinates["cap"]
         atlas = _atlas(doc, binary, doc["materials"][groups["OPAQUE"]["material"]])
         glyph, bounds = _separate_uv(key, uv, atlas)
-        record, projected, top_uv = _plane(vertices, uv, glyph, cap, axes[f"{key.lower()}_press"], key)
-        image = _bake_image(projected, top_uv, atlas, np.array(record["low"]), np.array(record["span"]))
-        image_name = f"{key}_interior_plane.png"
-        Image.fromarray(image).save(output / image_name)
-        records[key] = {**names, **record, "image": image_name, "dark_uv": bounds}
-        images.append(image)
+        record, frame, top, projected = _frame(vertices, glyph, cap, axes[f"{key.lower()}_press"], key)
+        backing = vertices[~glyph] @ frame
+        if len(backing) != 14:
+            raise ValueError(f"{key} relief expects 14 dark backing triangles, got {len(backing)}")
+        draft = _wall_draft(vertices[glyph] @ frame, scale_mm)
+        if draft > .2:
+            raise ValueError(f"{key} authored wall draft {draft:.3f} mm exceeds the straight-wall relief model")
+        image = _bake_image(_Projection(vertices[top], frame), uv[top], atlas,
+                            np.array(record["low"]), np.array(record["span"]))
+        palette = np.unique(image[image[..., 3] == 255, :3], axis=0)
+        if len(palette) != 1:
+            raise ValueError(f"{key} relief expects one solid authored letter color, got {len(palette)}")
+        color = _srgb_decode(palette[0].astype(float) / 255)
+        planes = np.stack([np.linalg.solve(np.column_stack((tri[:, :2], np.ones(3))), tri[:, 2])
+                           for tri in projected])
+        grid_name = f"{key}_relief.npz"
+        _write_grid(output / grid_name, projected, cap @ frame, record, thickness_mm, scale_mm)
+        records[key] = {**names, **record, "grid": grid_name, "dark_uv": bounds,
+                        "max_wall_draft_mm": draft}
+        reliefs.append(_Relief(projected, backing, planes, color))
 
     data = {
         "source": visual_base.name + "/" + source.name,
         "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
-        "frame": "glTF mesh-local; distances in native units",
-        "plane_rule": "R-7 area-weighted median of outward glyph-face centroids along the outward press axis; weights are projected triangle areas",
-        "image_rule": "512px RGBA; four quarter-offset samples per texel; four-percent bounds margin; R-7 transparent RGB guards",
+        "frame": "glTF mesh-local; grid depths measured in mm below the outer cap along the press axis",
+        "model": "authored glyph tops extruded along the press axis to the render-only thickness",
+        "encoding": "shared raster/RT affine surface data in a 2D BVH at relief texel centers; one sRGB-decoded solid color per key",
+        "thickness_mm": thickness_mm,
+        "thickness_evidence": thickness_record,
         "keys": records,
     }
     (output / "layers.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     layer = _layer_glsl(records)
-    texels = _image_glsl(images)
+    encoded = _encode_reliefs(reliefs, records, scale_mm)
     for version in SUPPORTED_VERSIONS:
         pack = output / "shader_packs" / version
         shutil.copytree(TEMPLATE_ROOT / version, pack)
         (pack / "common" / "xgp_asset.glsl").write_text(layer, encoding="utf-8")
-        (pack / "rt" / "xgp_image.glsl").write_text(texels, encoding="utf-8")
+        (pack / "common" / "relief_data.glsl").write_text(encoded, encoding="utf-8")
