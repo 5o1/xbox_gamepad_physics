@@ -10,8 +10,15 @@ import time
 import urllib.error
 import urllib.request
 
+import xbox_gamepad_physics
+
 HELPER=Path(__file__).with_name('_teleop_gateway_process.py')
 OPENER=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def gateway_environment():
+    import_root = Path(xbox_gamepad_physics.__file__).resolve().parents[1]
+    return dict(os.environ, PYTHONPATH=str(import_root))
 
 
 class GatewayProcess:
@@ -23,7 +30,7 @@ class GatewayProcess:
         self.url=f'http://127.0.0.1:{self.port}'
         self.output=(self.root/'stdout.log').open('w')
         self.errors=(self.root/'stderr.log').open('w')
-        env=dict(os.environ);env.pop('PYTHONPATH',None)
+        env=gateway_environment()
         command=[python,str(HELPER),'gateway','--run',str(self.run),'--port',str(self.port),'--timeout',str(timeout)]
         if deny_stop_file:command.append('--deny-stop-file')
         if source:command+=['--source',str(source)]

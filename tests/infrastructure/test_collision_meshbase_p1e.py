@@ -125,6 +125,9 @@ class P1eSerializedGateTest(unittest.TestCase):
         self.assertTrue(np.signbit(parsed[0, 0]), 'signed zero must survive the shipped-byte gate')
 
     def test_sat_matches_frozen_crossing_coplanar_and_shared_id_semantics(self):
+        from tests.infrastructure.checkout import require_checkout
+
+        require_checkout("assets/xbox_one_s/resource_versions.json")
         import numpy as np
         from xbox_gamepad_physics.builders.collision_meshbase_auto.validity import self_crossings
         from tests.infrastructure.test_collision_meshbase_asset import _self_crossings

@@ -103,14 +103,15 @@ def readback_usd(artifact, *, motion, physical, appearance, collision_sources):
 
 def readback_articulation(articulation, *, motion, physical):
     import numpy as np
-    view=articulation.root_physx_view
+    import warp as wp
+    view=articulation.root_view
     names=articulation.joint_names
     checks={}
     def check(name,actual,expected,atol=1e-10):
         a=np.asarray(actual);e=np.asarray(expected)
         assert a.shape==e.shape and np.allclose(a,e,rtol=5e-5,atol=atol),(name,a.tolist(),e.tolist())
         checks[name]={'max_abs':float(np.max(np.abs(a-e))),'actual':a.tolist()}
-    def array(t):return t.detach().cpu().numpy()
+    def array(t):return wp.to_torch(t).detach().cpu().numpy()
     for field,getter in (
         ('stiffness',view.get_dof_stiffnesses),('drive_damping',view.get_dof_dampings),
         ('effort_limit',view.get_dof_max_forces)):

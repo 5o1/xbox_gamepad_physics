@@ -9,7 +9,9 @@ import struct
 import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[2]
+from tests.infrastructure.checkout import ROOT, require_checkout
+
+require_checkout('scripts/build_visual_meshbase.py')
 MISSING = [name for name in ('numpy', 'PIL') if importlib.util.find_spec(name) is None]
 
 

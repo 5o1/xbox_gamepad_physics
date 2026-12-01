@@ -9,6 +9,7 @@ import unittest
 from datetime import date
 from unittest import mock
 
+from tests.infrastructure.checkout import ROOT, require_checkout, source_checkout_test
 from xbox_gamepad_physics.asset_versions import AssetVersions, publish_version, selected_source, version_id
 from xbox_gamepad_physics.errors import ResourceError
 
@@ -112,9 +113,10 @@ class AssetVersionTests(unittest.TestCase):
             publish_version(changed, destination)
         self.assertEqual((destination / 'mesh.obj').read_text(), 'fixture\n')
 
+    @source_checkout_test('scripts/regenerate_assets.py')
     def test_regeneration_reuses_recorded_fingerprint_across_days(self):
         import sys
-        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts'))
+        sys.path.insert(0, str(ROOT / 'scripts'))
         import regenerate_assets as generator
         from xbox_gamepad_physics import asset_versions
         source = self.version('source', 'upstream', '2026-10-01')
@@ -145,7 +147,8 @@ class AssetVersionTests(unittest.TestCase):
 
 class AssetPackageSelectionTests(unittest.TestCase):
     def test_package_contains_only_selected_versions(self):
-        root = Path(__file__).resolve().parents[2]
+        require_checkout('scripts/package_release_resources.py', 'assets/xbox_one_s/resource_versions.json')
+        root = ROOT
         spec = importlib.util.spec_from_file_location(
             'package_release_resources', root / 'scripts/package_release_resources.py')
         packager = importlib.util.module_from_spec(spec)
@@ -163,7 +166,8 @@ class AssetPackageSelectionTests(unittest.TestCase):
     def test_packaged_inputs_resolve_the_selected_chain(self):
         # A user root built only from the packaged inputs must resolve every
         # selected resource, including the source the viewer and builders read.
-        root = Path(__file__).resolve().parents[2]
+        require_checkout('scripts/package_release_resources.py', 'assets/xbox_one_s/resource_versions.json')
+        root = ROOT
         spec = importlib.util.spec_from_file_location(
             'package_release_resources', root / 'scripts/package_release_resources.py')
         packager = importlib.util.module_from_spec(spec)

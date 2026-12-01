@@ -9,7 +9,9 @@ import unittest
 from xbox_gamepad_physics.asset_versions import resolve_asset
 
 
-ROOT = Path(__file__).resolve().parents[2]
+from tests.infrastructure.checkout import ROOT, require_checkout
+
+require_checkout("assets/xbox_one_s/resource_versions.json")
 ASSET = resolve_asset(ROOT / "assets/xbox_one_s", "collision_meshbase")
 CONTROLS = {
     "a", "b", "x", "y", "guide", "view", "menu", "pair", "dpad",

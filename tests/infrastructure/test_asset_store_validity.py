@@ -102,11 +102,17 @@ class AssetStoreValidityTest(unittest.TestCase):
         self.assertEqual(validate_asset_store(self.root, resolve_default=False)["versions_checked"], 1)
 
     def test_checkout_store_has_all_upstream_inputs_and_resolves_default(self):
+        from tests.infrastructure.checkout import require_checkout
+
+        require_checkout("assets/xbox_one_s/resource_versions.json")
         report = validate_asset_store(ROOT / "assets/xbox_one_s")
         self.assertTrue(report["default_resolved"]["collision_meshbase"])
         self.assertTrue(report["default_resolved"]["collision_coacd"])
 
     def test_every_file_a_version_lists_is_in_the_checkout(self):
+        from tests.infrastructure.checkout import require_checkout
+
+        require_checkout("assets/xbox_one_s/resource_versions.json")
         # Repository-wide ignores (e.g. *.obj) can silently drop a new version's
         # payload from a commit; a checkout must carry every listed file.
         missing = []

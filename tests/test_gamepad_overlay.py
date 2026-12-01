@@ -3,11 +3,11 @@ import importlib.util
 import json
 import math
 import subprocess
-from pathlib import Path
 import unittest
 
+from tests.infrastructure.checkout import ROOT, require_checkout
 
-ROOT = Path(__file__).resolve().parents[1]
+require_checkout("scripts/generate_gamepad_overlay_demo.py")
 MODULE_SPEC = importlib.util.spec_from_file_location(
     "generate_gamepad_overlay_demo",
     ROOT / "scripts" / "generate_gamepad_overlay_demo.py",

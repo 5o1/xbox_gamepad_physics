@@ -8,12 +8,13 @@ import unittest
 import xml.etree.ElementTree as ET
 
 
-ROOT = Path(__file__).resolve().parents[2]
-SRC = ROOT / "src"
+from tests.infrastructure.checkout import ROOT, require_checkout
+
+require_checkout("scripts/build_robotwin_full_controls.py", "scripts/build_common_motion.py",
+                 "assets/xbox_one_s/resource_versions.json")
 SCRIPTS = ROOT / "scripts"
-for path in (SRC, SCRIPTS):
-    if str(path) not in sys.path:
-        sys.path.insert(0, str(path))
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
 
 BUILD_DEPS = all(importlib.util.find_spec(name) is not None for name in ("numpy", "trimesh", "manifold3d"))
 if BUILD_DEPS:

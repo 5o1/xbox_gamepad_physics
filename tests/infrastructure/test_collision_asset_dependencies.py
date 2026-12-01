@@ -1,12 +1,12 @@
 """Check the collision stages' declared and published asset ancestry."""
 import json
-from pathlib import Path
 import unittest
 
+from tests.infrastructure.checkout import ROOT, require_checkout
 from xbox_gamepad_physics import asset_versions
 
 
-ROOT = Path(asset_versions.__file__).resolve().parents[2] / 'assets/xbox_one_s'
+ASSETS = ROOT / 'assets/xbox_one_s'
 
 
 def ancestors(name, version, upstream):
@@ -22,17 +22,18 @@ def ancestors(name, version, upstream):
 
 class CollisionAssetDependenciesTest(unittest.TestCase):
     def test_visual_meshbase_is_absent_from_both_collision_chains(self):
-        versions = asset_versions.AssetVersions(ROOT)
+        require_checkout('assets/xbox_one_s/resource_versions.json')
+        versions = asset_versions.AssetVersions(ASSETS)
 
         def declared(resource, _):
             return versions.upstream(resource)
 
         def published(resource, identifier):
-            record = ROOT / resource / identifier / 'version.json'
+            record = ASSETS / resource / identifier / 'version.json'
             return json.loads(record.read_text())['upstream']
 
         def generation_recipe(resource, identifier):
-            record = ROOT / resource / identifier / 'generation_recipe.json'
+            record = ASSETS / resource / identifier / 'generation_recipe.json'
             if record.is_file():
                 return json.loads(record.read_text())['upstream versions']
             return published(resource, identifier)

@@ -10,7 +10,7 @@ import time
 import sys
 import tempfile
 import unittest
-from _teleop_gateway_client import GatewayProcess,HELPER,OPENER
+from _teleop_gateway_client import GatewayProcess,HELPER,OPENER,gateway_environment
 
 PYTHON=os.environ.get('XBOX_TELEOP_TEST_PYTHON',sys.executable)
 
@@ -18,6 +18,20 @@ PYTHON=os.environ.get('XBOX_TELEOP_TEST_PYTHON',sys.executable)
 @unittest.skipUnless(os.environ.get('XBOX_TELEOP_TEST_PYTHON') or importlib.util.find_spec('aiohttp'),
                      'gateway process tests need aiohttp or XBOX_TELEOP_TEST_PYTHON')
 class GatewayShutdownTest(unittest.TestCase):
+    def test_gateway_imports_the_same_module_as_the_parent(self):
+        from xbox_gamepad_physics.teleop.stream import gateway
+
+        with tempfile.TemporaryDirectory() as folder:
+            proc = GatewayProcess(PYTHON, folder)
+            try:
+                proc.ready()
+                child_module = Path((Path(folder) / 'gateway-module.txt').read_text())
+                self.assertEqual(proc.shutdown()[0], 200)
+                self.assertEqual(proc.exited(), 0)
+                self.assertEqual(child_module, Path(gateway.__file__).resolve())
+            finally:
+                proc.close()
+
     def check_exit(self, action, *, deny_stop_file=False):
         with tempfile.TemporaryDirectory() as folder:
             proc=GatewayProcess(PYTHON,folder,pipe=True,timeout=10,deny_stop_file=deny_stop_file)
@@ -42,7 +56,8 @@ class GatewayShutdownTest(unittest.TestCase):
             with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
             command=[PYTHON,'-m','xbox_gamepad_physics.teleop.remote_session','start','--run',str(run),'--',
                      PYTHON,str(HELPER),'gateway','--run',str(run),'--port',str(port),'--log-to-file']
-            result=subprocess.run(command,capture_output=True,text=True,check=True)
+            env = gateway_environment()
+            result=subprocess.run(command,env=env,capture_output=True,text=True,check=True)
             started=json.loads(result.stdout);pid=started['gateway_pid']
             try:
                 deadline=time.monotonic()+10
@@ -56,10 +71,10 @@ class GatewayShutdownTest(unittest.TestCase):
                 self.assertEqual(os.getpgid(pid),pid)
                 self.assertEqual(os.readlink(f'/proc/{pid}/fd/1'),str(run/'gateway.log'))
                 result=subprocess.run([PYTHON,'-m','xbox_gamepad_physics.teleop.remote_session','cleanup',
-                    '--run',str(run),'--shutdown','--wait','3'],capture_output=True,text=True,check=True)
+                    '--run',str(run),'--shutdown','--wait','3'],env=env,capture_output=True,text=True,check=True)
                 clean=json.loads(result.stdout)
                 self.assertEqual(clean['shutdown']['status'],200)
                 self.assertTrue(clean['all_exited']);self.assertEqual(clean['forced_cleanup'],[])
             finally:
                 subprocess.run([PYTHON,'-m','xbox_gamepad_physics.teleop.remote_session','cleanup',
-                    '--run',str(run),'--wait','0'],capture_output=True,check=False)
+                    '--run',str(run),'--wait','0'],env=env,capture_output=True,check=False)

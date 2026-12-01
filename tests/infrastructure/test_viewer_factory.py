@@ -8,10 +8,12 @@ import tempfile
 import unittest
 
 from xbox_gamepad_physics.web.server import create_viewer_server
+from tests.infrastructure.checkout import require_checkout
 
 
 class ViewerFactoryTest(unittest.TestCase):
     def test_factory_constructs_server_with_real_kinematics_closure(self):
+        require_checkout('assets/xbox_one_s/resource_versions.json')
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / 'resources'
             server = create_viewer_server(resources=root, offline=True, port=0)

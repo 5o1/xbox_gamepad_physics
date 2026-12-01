@@ -21,10 +21,12 @@ class RoboTwinDefaultsTest(unittest.TestCase):
         self.assertFalse(same_physics_input('mobility.urdf',a,a.replace(b'value="1"',b'value="2"')))
 
     def test_public_and_packaged_default_evidence(self):
+        from xbox_gamepad_physics.builders.paths import DATA_ROOT
+
         for name in ('full_controls.json', 'robotwin_v042_policy.json'):
-            self.assertEqual(load(ROOT/'references'/name), load(ROOT/'src/xbox_gamepad_physics/build_data/references'/name))
+            self.assertEqual(load(ROOT/'references'/name), load(DATA_ROOT/'references'/name))
         self.assertEqual(load(ROOT/'references/catalog.json')['sources']['robotwin_v042_policy'],
-                         load(ROOT/'src/xbox_gamepad_physics/build_data/references/catalog.json')['sources']['robotwin_v042_policy'])
+                         load(DATA_ROOT/'references/catalog.json')['sources']['robotwin_v042_policy'])
         options=load(ROOT/'references/full_controls.json')['backend_options']['robotwin']
         self.assertEqual(options['shaft_tilt_limit']['mechanism'],'native_d6_cone')
         self.assertEqual(options['joint_friction_viscous_mapping'],'drive_damping')

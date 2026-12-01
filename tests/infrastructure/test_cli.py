@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 import unittest
 from unittest import mock
+from tests.infrastructure.checkout import require_checkout
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -19,6 +20,9 @@ from xbox_gamepad_physics.cli import main  # noqa: E402
 
 
 class CliTest(unittest.TestCase):
+    def setUp(self):
+        require_checkout("assets/xbox_one_s/resource_versions.json")
+
     def test_status_reports_backend_entrypoints(self):
         output = io.StringIO()
         with redirect_stdout(output):

@@ -84,15 +84,26 @@ class PressTrajectory:
 
 
 def run_case(executor,suite,case,sink,*,maximum_steps=None):
-    if suite.probe_actuation is not None:
-        return run_case_drive(executor,suite,case,sink,maximum_steps=maximum_steps)
+    from .scoring import score_divergence
+
+    samples = []
+    run = run_case_drive if suite.probe_actuation is not None else run_case_force
+    try:
+        return run(executor, suite, case, sink, samples, maximum_steps=maximum_steps)
+    except Exception as error:
+        divergence = score_divergence(case, samples)
+        if divergence is None:
+            raise
+        return {**divergence, "execution_error": f"{type(error).__name__}: {error}"}
+
+
+def run_case_force(executor,suite,case,sink,samples,*,maximum_steps=None):
     from .scoring import target_value,score_case,scored_signals
     executor.reset_case(suite,case)
     trajectory=PressTrajectory(suite,case)
     dt=trajectory.dt
     if maximum_steps is None:
         maximum_steps=round(40/dt)
-    samples=[]
     for step in range(maximum_steps):
         target=trajectory.before_step(step)
         state=executor.ball_state()
@@ -104,12 +115,12 @@ def run_case(executor,suite,case,sink,*,maximum_steps=None):
         row["step"]=step
         row["probe"].update(phase=trajectory.phase,phase_age_s=(step-trajectory.phase_start)*dt,
                             target_m=target,force_n=force,stroke_m=trajectory.stroke,termination=trajectory.termination)
-        samples.append(row);sink.write(row)
+        sink.write(row);samples.append(row)
         if trajectory.phase=="done":return score_case(suite,case,samples)
     raise RuntimeError("press case exceeded the explicit step budget")
 
 
-def run_case_drive(executor,suite,case,sink,*,maximum_steps=None):
+def run_case_drive(executor,suite,case,sink,samples,*,maximum_steps=None):
     """ruling20 v2: the probe follows solver-drive targets; no probe force is written.
 
     Trajectory, press-stop rules and scoring are the v1 ones. The force given to
@@ -123,7 +134,6 @@ def run_case_drive(executor,suite,case,sink,*,maximum_steps=None):
     dt=trajectory.dt
     if maximum_steps is None:
         maximum_steps=round(40/dt)
-    samples=[]
     for step in range(maximum_steps):
         target=trajectory.before_step(step)
         executor.command_probe_target(target)
@@ -136,6 +146,6 @@ def run_case_drive(executor,suite,case,sink,*,maximum_steps=None):
         row["probe"].update(phase=trajectory.phase,phase_age_s=(step-trajectory.phase_start)*dt,
                             target_m=target,force_n=force,force_basis="v2 drive law after the step; not applied",
                             stroke_m=trajectory.stroke,termination=trajectory.termination)
-        samples.append(row);sink.write(row)
+        sink.write(row);samples.append(row)
         if trajectory.phase=="done":return score_case(suite,case,samples)
     raise RuntimeError("press case exceeded the explicit step budget")

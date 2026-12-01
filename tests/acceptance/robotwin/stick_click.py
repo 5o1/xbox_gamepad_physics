@@ -10,16 +10,11 @@ from pathlib import Path
 import numpy as np
 
 from tests.acceptance import load_suite
-from tests.acceptance.records import ResultSink
+from tests.acceptance.records import ResultSink, save_result as save
 from tests.acceptance.robotwin.executor import RobotwinPressExecutor
 
 PROTOCOL_PATH = Path(__file__).with_name("stick_click_protocol.json")
 P = json.loads(PROTOCOL_PATH.read_text())
-
-
-def save(path, value):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, indent=2, allow_nan=False)+"\n")
 
 
 def setup(side, angle=0, hold=True, *, timestep=None):

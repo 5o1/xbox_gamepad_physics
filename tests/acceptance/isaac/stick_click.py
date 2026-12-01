@@ -11,9 +11,7 @@ import math
 from pathlib import Path
 
 
-def save(path, value):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, indent=2, allow_nan=False)+'\n')
+from tests.acceptance.records import save_result as save
 
 
 def main():
@@ -58,10 +56,13 @@ def main():
         result['python_executable']=sys.executable
         import numpy as np
         import torch
-        import omni.usd
+        import omni.physics.tensors as tensors
+        import warp as wp
+        from isaaclab.sim.utils.stage import get_current_stage, get_current_stage_id
         from pxr import UsdGeom,UsdPhysics,PhysxSchema
         import isaaclab.sim as su
         from isaaclab.sim import SimulationCfg,SimulationContext
+        from isaaclab_physx.physics import PhysxCfg
         from isaaclab.assets import Articulation,RigidObject,RigidObjectCfg
         from isaaclab.sensors import ContactSensor,ContactSensorCfg
         from xbox_gamepad_physics.motion import motion_from_dict
@@ -111,9 +112,8 @@ def main():
         usd=artifact.usd_path
         if not a.baseline_resources:result['usd']=readback_usd(artifact,motion=motion,physical=physical,appearance=appearance,collision_sources=collisions)
         result['abxy_upper_m']={n:motion.joint_by_name[n+'_press'].upper for n in 'abxy'}
-        sim_cfg=SimulationCfg(dt=dt,device=a.device,gravity=tuple(P['gravity_m_s2']),log_dir=str(a.output/'lab_logs'))
-        # Registered run configuration (owner 2026-11-30: create scenes with the production config).
-        sim_cfg.physx.enable_external_forces_every_iteration=a.scene_config=='production'
+        sim_cfg=SimulationCfg(dt=dt,device=a.device,gravity=tuple(P['gravity_m_s2']),log_dir=str(a.output/'lab_logs'),
+            physics=PhysxCfg(enable_external_forces_every_iteration=a.scene_config=='production'))
         result['scene_config']=a.scene_config
         sim=SimulationContext(sim_cfg)
         cfg=make_articulation_cfg(usd,motion=motion,physical=physical,root_pose=root_pose,
@@ -124,7 +124,7 @@ def main():
         if a.test=='T4' and suite.probe_actuation is not None:
             # ruling20 v2: drive-held probe articulation; no free sphere and no probe force.
             from tests.acceptance.isaac.probe_rig import SPHERE,author
-            result['probe_rig']=author(omni.usd.get_context().get_stage(),suite,suite.case(a.case_id));probe_path=SPHERE
+            result['probe_rig']=author(get_current_stage(),suite,suite.case(a.case_id));probe_path=SPHERE
         if a.test in ['T3','T4'] and probe_path=='/World/Probe':
             probe=RigidObject(RigidObjectCfg(prim_path='/World/Probe',spawn=su.SphereCfg(
                 radius=suite.settings['radius_m'],mass_props=su.MassPropertiesCfg(mass=suite.settings['mass_kg']),
@@ -136,24 +136,26 @@ def main():
             sensors={link:ContactSensor(ContactSensorCfg(prim_path='/World/Gamepad/Links/'+link,
                 filter_prim_paths_expr=[probe_path],track_contact_points=True,update_period=0.,max_contact_data_count_per_prim=256)) for link in links}
         sim.reset();art.update(dt)
+        torch_view=tensors.create_simulation_view('torch', stage_id=get_current_stage_id())
+        native_art=torch_view.create_articulation_view(art.root_view.prim_paths[0])
         if 'probe_rig' in result:
             from tests.acceptance.isaac.probe_rig import IsaacProbeRig
             probe_rig=IsaacProbeRig(suite,suite.case(a.case_id),art.device);result['probe_rig_readback']=probe_rig.readback()
         result['native']=readback_articulation(art,motion=motion,physical=physical)
         fields=['solver_type','min_position_iteration_count','max_position_iteration_count',
                 'min_velocity_iteration_count','max_velocity_iteration_count','enable_external_forces_every_iteration']
-        result['physx_configuration']={n:getattr(sim.cfg.physx,n) for n in fields}
-        result['initial_effort_buffer_n']=art.data.joint_effort_target[0].cpu().tolist()
+        result['physx_configuration']={n:getattr(sim.cfg.physics,n) for n in fields}
+        result['initial_effort_buffer_n']=art.actuators.target_command.effort.torch[0].cpu().tolist()
         result['joint_names']=list(art.joint_names)
         result['click_usd_drive_target_m']={side:UsdPhysics.DriveAPI(
             stage_prim,'linear').GetTargetPositionAttr().Get() for side in ['left','right']
-            for stage_prim in [omni.usd.get_context().get_stage().GetPrimAtPath('/World/Gamepad/Joints/'+side+'_stick_click')]}
-        stage=omni.usd.get_context().get_stage()
+            for stage_prim in [get_current_stage().GetPrimAtPath('/World/Gamepad/Joints/'+side+'_stick_click')]}
+        stage=get_current_stage()
         native_api=PhysxSchema.PhysxArticulationAPI(stage.GetPrimAtPath('/World/Gamepad'))
         result['articulation_solver_iterations']={'position':native_api.GetSolverPositionIterationCountAttr().Get(),
             'velocity':native_api.GetSolverVelocityIterationCountAttr().Get()}
         pad=None if a.test=='readback' else bind_articulation(art,motion=motion,physical=physical)
-        result['bound_click_effort_n']={side:float(art.root_physx_view.get_dof_actuation_forces()[0,art.joint_names.index(side+'_stick_click')]) for side in ['left','right']}
+        result['bound_click_effort_n']={side:float(native_art.get_dof_actuation_forces()[0,art.joint_names.index(side+'_stick_click')]) for side in ['left','right']}
         def tick():
             art.write_data_to_sim()
             if probe:probe.write_data_to_sim()
@@ -163,10 +165,10 @@ def main():
         if a.test=='readback':
             click_ids=[art.joint_names.index(side+'_stick_click') for side in ['left','right']]
             def snapshot(label):
-                return {'phase':label,'buffer_n':art.data.joint_effort_target[0,click_ids].cpu().tolist(),
-                    'native_actuation_n':art.root_physx_view.get_dof_actuation_forces()[0,click_ids].cpu().tolist(),
-                    'native_projected_joint_n':art.root_physx_view.get_dof_projected_joint_forces()[0,click_ids].cpu().tolist(),
-                    'q_m':art.root_physx_view.get_dof_positions()[0,click_ids].cpu().tolist()}
+                return {'phase':label,'buffer_n':art.actuators.target_command.effort.torch[0,click_ids].cpu().tolist(),
+                    'native_actuation_n':native_art.get_dof_actuation_forces()[0,click_ids].cpu().tolist(),
+                    'native_projected_joint_n':native_art.get_dof_projected_joint_forces()[0,click_ids].cpu().tolist(),
+                    'q_m':native_art.get_dof_positions()[0,click_ids].cpu().tolist()}
             life=[snapshot('initialized_before_bind')]
             for _ in range(25):tick()
             life.append(snapshot('25_regular_write_steps_before_bind'))
@@ -175,18 +177,18 @@ def main():
             life.append(snapshot('25_regular_write_steps_after_reset_before_bind'))
             result['automatic_preload_lifecycle']=life
             result['automatic_preload_preserved']=all(abs(v+7.4)<1e-5 for r in life for k in ['buffer_n','native_actuation_n'] for v in r[k])
-            override=art.root_physx_view.get_dof_actuation_forces().clone();override[:,click_ids]=0.
-            art.root_physx_view.set_dof_actuation_forces(override,torch.tensor([0],device=art.device,dtype=torch.int64))
+            override=native_art.get_dof_actuation_forces().clone();override[:,click_ids]=0.
+            native_art.set_dof_actuation_forces(override,torch.tensor([0],device=art.device,dtype=torch.int64))
             control=[snapshot('native_effort_only_overwritten_to_zero')]
             art.write_data_to_sim();control.append(snapshot('lab_write_restores_persistent_buffer'))
             result['native_override_control']=control
             pad=bind_articulation(art,motion=motion,physical=physical)
-            initial=art.data.root_pos_w.clone()
+            initial=art.data.root_pos_w.torch.clone()
             if a.root_mode=='free':
-                v=torch.zeros((1,6),device=art.device);v[:,0]=.01;art.write_root_velocity_to_sim(v)
+                v=torch.zeros((1,6),device=art.device);v[:,0]=.01;art.write_root_velocity_to_sim_index(root_velocity=v)
             for _ in range(25):tick()
-            result['final_effort_buffer_n']=art.data.joint_effort_target[0].cpu().tolist()
-            result['root_delta_m']=(art.data.root_pos_w-initial)[0].cpu().tolist()
+            result['final_effort_buffer_n']=art.actuators.target_command.effort.torch[0].cpu().tolist()
+            result['root_delta_m']=(art.data.root_pos_w.torch-initial)[0].cpu().tolist()
             result['root_fixed']=bool(art.is_fixed_base)
             result['signals']=pad.gamepad_state().as_dict()
             result['passed']=result['automatic_preload_preserved'] and bool(art.is_fixed_base)==(a.root_mode=='fixed') and (a.root_mode=='fixed' or result['root_delta_m'][0]>.0001)
@@ -195,7 +197,7 @@ def main():
             from xbox_gamepad_physics.isaac.guide_clearance import SdfShapeCollection
             if a.normal_force not in P['vertical_forces_n']:raise ValueError('unregistered T3-v2 vertical force')
             side=a.side;cap=art.body_names.index(side+'_stick');shell=art.body_names.index('controller_body')
-            stage=omni.usd.get_context().get_stage()
+            stage=get_current_stage()
             paths=[str(prim.GetPath()) for prim in stage.Traverse()
                 if '/World/Gamepad/Links/'+side+'_stick/Collision/' in str(prim.GetPath()) and prim.IsA(UsdGeom.Mesh)]
             groups=[np.asarray(UsdGeom.Mesh(stage.GetPrimAtPath(path)).GetPointsAttr().Get(),dtype=float) for path in paths]
@@ -231,19 +233,19 @@ def main():
             click=art.joint_names.index(side+'_stick_click');rows=[]
             with (a.output/'trace.jsonl').open('w') as sink:
                 for spec in force_schedule(P):
-                    shell_q=art.data.body_link_quat_w[:,shell]
+                    shell_q=art.data.body_link_quat_w.torch[:,shell,[3,0,1,2]]
                     horizontal=_rotate(shell_q,x_axis)[0]*P['horizontal_force_n']*spec['gain']
                     vertical=_rotate(shell_q,z_axis)[0]*a.normal_force*spec['gain']
-                    application=art.data.body_link_pos_w[:,cap]+_rotate(art.data.body_link_quat_w[:,cap],point_local)
+                    application=art.data.body_link_pos_w.torch[:,cap]+_rotate(art.data.body_link_quat_w.torch[:,cap,[3,0,1,2]],point_local)
                     forces=torch.zeros((1,art.num_bodies,3),device=art.device);torques=torch.zeros_like(forces)
-                    positions=art.data.body_link_pos_w.clone();forces[:,cap]=horizontal+vertical;positions[:,cap]=application
+                    positions=art.data.body_link_pos_w.torch.clone();forces[:,cap]=horizontal+vertical;positions[:,cap]=application
                     art.write_data_to_sim()
-                    art.root_physx_view.apply_forces_and_torques_at_position(forces,torques,positions,env_ids,True)
+                    native_art.apply_forces_and_torques_at_position(forces,torques,positions,env_ids,True)
                     sim.step(render=False);art.update(dt)
-                    shaft=_rotate(art.data.body_link_quat_w[:,cap],z_axis)[0]
-                    inward=_rotate(art.data.body_link_quat_w[:,shell],z_axis)[0]
-                    cosine=float(torch.dot(shaft,inward).clamp(-1.,1.));q=float(art.data.joint_pos[0,click])
-                    bodies=torch.cat((art.data.body_link_pos_w[0],art.data.body_link_quat_w[0]),-1).cpu().tolist()
+                    shaft=_rotate(art.data.body_link_quat_w.torch[:,cap,[3,0,1,2]],z_axis)[0]
+                    inward=_rotate(art.data.body_link_quat_w.torch[:,shell,[3,0,1,2]],z_axis)[0]
+                    cosine=float(torch.dot(shaft,inward).clamp(-1.,1.));q=float(art.data.joint_pos.torch[0,click])
+                    bodies=torch.cat((art.data.body_link_pos_w.torch[0],art.data.body_link_quat_w.torch[0,:, [3,0,1,2]]),-1).cpu().tolist()
                     row={**spec,'q_m':q,'raw_fraction':q/P['travel_m'],
                         'signal':pad.gamepad_state().channel(side+'_stick'),'travel':pad.travel()[side+'_stick'],
                         'shaft_angle_deg':math.degrees(math.acos(cosine)),
@@ -256,9 +258,9 @@ def main():
         elif a.test in ['T1','T2','T3']:
             side=a.side;cap=art.body_names.index(side+'_stick');shell=art.body_names.index('controller_body')
             axis=torch.tensor([[0.,0.,-1.]],device=art.device)
-            inward=_rotate(art.data.body_link_quat_w[:,shell],axis)[0]
+            inward=_rotate(art.data.body_link_quat_w.torch[:,shell,[3,0,1,2]],axis)[0]
             # Actual collision vertices in the neutral native link frame define the cap center.
-            stage=omni.usd.get_context().get_stage()
+            stage=get_current_stage()
             vertices=[]
             for prim in stage.Traverse():
                 if '/World/Gamepad/Links/'+side+'_stick/Collision/' in str(prim.GetPath()) and prim.IsA(UsdGeom.Mesh):
@@ -273,18 +275,18 @@ def main():
             for _ in range(round(P['settle_s']/dt)):tick()
             click=art.joint_names.index(side+'_stick_click')
             def sample():
-                direction=_rotate(art.data.body_link_quat_w[:,cap],axis)[0]
+                direction=_rotate(art.data.body_link_quat_w.torch[:,cap,[3,0,1,2]],axis)[0]
                 cosine=float(torch.dot(direction,inward).clamp(-1.,1.))
-                q=float(art.data.joint_pos[0,click]);signal=pad.gamepad_state().channel(side+'_stick')
+                q=float(art.data.joint_pos.torch[0,click]);signal=pad.gamepad_state().channel(side+'_stick')
                 return {'q_m':q,'raw_fraction':q/P['travel_m'],'signal':signal,'travel':pad.travel()[side+'_stick'],'cosine':cosine,
                         'shaft_angle_deg':math.degrees(math.acos(cosine))}
             def axial(force):
-                direction=_rotate(art.data.body_link_quat_w[:,cap],axis)[0]
-                point=art.data.body_link_pos_w[:,cap]+_rotate(art.data.body_link_quat_w[:,cap],center)
+                direction=_rotate(art.data.body_link_quat_w.torch[:,cap,[3,0,1,2]],axis)[0]
+                point=art.data.body_link_pos_w.torch[:,cap]+_rotate(art.data.body_link_quat_w.torch[:,cap,[3,0,1,2]],center)
                 forces=torch.zeros((1,art.num_bodies,3),device=art.device);torques=torch.zeros_like(forces)
-                positions=art.data.body_link_pos_w.clone();forces[:,cap]=force*direction;positions[:,cap]=point
+                positions=art.data.body_link_pos_w.torch.clone();forces[:,cap]=force*direction;positions[:,cap]=point
                 art.write_data_to_sim()
-                art.root_physx_view.apply_forces_and_torques_at_position(forces,torques,positions,
+                native_art.apply_forces_and_torques_at_position(forces,torques,positions,
                     torch.tensor([0],device=art.device,dtype=torch.int32),True)
                 sim.step(render=False);art.update(dt)
                 return {**sample(),'applied_force_n':force,'force_vector_n':(force*direction).cpu().tolist(),'application_point_m':point[0].cpu().tolist()}
@@ -326,14 +328,14 @@ def main():
                     ray=torch.tensor(plan['direction'],device=art.device)
                     ray_origin=torch.tensor(plan['point_m'],device=art.device)
                     original_ray_origin=ray_origin.clone()
-                    world_vertices=art.data.body_link_pos_w[:,cap]+_rotate(art.data.body_link_quat_w[:,cap].expand(len(vertices),-1),torch.tensor(vertices,device=art.device,dtype=torch.float32))
+                    world_vertices=art.data.body_link_pos_w.torch[:,cap]+_rotate(art.data.body_link_quat_w.torch[:,cap,[3,0,1,2]].expand(len(vertices),-1),torch.tensor(vertices,device=art.device,dtype=torch.float32))
                     outward=-inward
                     upper_center_height=(world_vertices@outward).max()+suite.settings['radius_m']-.0002
                     ray_origin+=outward*(upper_center_height-torch.dot(ray_origin,outward))
                     distance=torch.linspace(-.02,.01,4097,device=art.device)
                     world=ray_origin+distance[:,None]*ray
-                    inverse=art.data.body_link_quat_w[:,cap].clone();inverse[:,1:]*=-1
-                    local=_rotate(inverse.expand(len(world),-1),world-art.data.body_link_pos_w[:,cap])
+                    inverse=art.data.body_link_quat_w.torch[:,cap,[3,0,1,2]].clone();inverse[:,1:]*=-1
+                    local=_rotate(inverse.expand(len(world),-1),world-art.data.body_link_pos_w.torch[:,cap])
                     data=sdf.get_sdf_and_gradients(local[None].expand(len(paths),-1,-1).contiguous())
                     values=data[:,:,-1].min(0).values-suite.settings['radius_m']
                     hits=torch.nonzero(values<=0).reshape(-1)
@@ -347,7 +349,7 @@ def main():
                         'fixture_revision':'ruling1_upper_cap_planar_pd_v3',
                         'initial_sdf_gradient_local':data[int(data[:,k,-1].argmin()),k,:3].cpu().tolist(),
                         'method':'same frozen tangent and lateral section; height at cooked cap top + radius - native contact offset; first SDF distance=radius crossing'}
-                    state=probe.data.default_root_state.clone();state[0,:3]=start;state[:,7:]=0;probe.write_root_state_to_sim(state);probe.reset();probe.update(dt)
+                    state=probe.data.default_root_state.torch.clone();state[0,:3]=start;state[:,7:]=0;probe.write_root_pose_to_sim_index(root_pose=state[:,:7].contiguous());probe.write_root_velocity_to_sim_index(root_velocity=state[:,7:].contiguous());probe.reset();probe.update(dt)
                     sensor=sensors[side+'_stick']
                     groups=[torch.tensor(UsdGeom.Mesh(stage.GetPrimAtPath(path)).GetPointsAttr().Get(),device=art.device) for path in paths]
                     upper_group=max(groups,key=lambda points:float(points[:,2].max()))
@@ -356,7 +358,7 @@ def main():
                     result['placement']['upper_cap_region_basis']='minimum local shaft-Z of the collision component with highest top; shared source geometry, no signal-based selection'
                     from tests.acceptance.isaac.t3_fixture import sphere_force
                     gradient=data[int(data[:,k,-1].argmin()),k,:3]
-                    surface_normal=_rotate(art.data.body_link_quat_w[:,cap],gradient[None])[0]
+                    surface_normal=_rotate(art.data.body_link_quat_w.torch[:,cap,[3,0,1,2]],gradient[None])[0]
                     surface_normal/=surface_normal.norm()
                     result['placement']['initial_sdf_normal_world']=surface_normal.cpu().tolist()
                     result['fixture_control']={'stiffness_n_m':suite.settings['stiffness_n_m'],'damping_ns_m':suite.settings['damping_ns_m'],
@@ -364,36 +366,36 @@ def main():
                         'horizontal_preload':'-Fn * sdf_normal_horizontal / sdf_normal_up; initial sloped-edge force balance'}
                     for i in range(round((P['T3']['push_s']+P['T3']['hold_s'])/dt)):
                         age=i*dt;target=start+tangent*min(.008,age*.005)
-                        force=torch.tensor(sphere_force(target.cpu().tolist(),probe.data.root_pos_w[0].cpu().tolist(),
-                            probe.data.root_lin_vel_w[0].cpu().tolist(),inward.cpu().tolist(),surface_normal.cpu().tolist(),
+                        force=torch.tensor(sphere_force(target.cpu().tolist(),probe.data.root_pos_w.torch[0].cpu().tolist(),
+                            probe.data.root_lin_vel_w.torch[0].cpu().tolist(),inward.cpu().tolist(),surface_normal.cpu().tolist(),
                             normal_force=a.normal_force,mass=suite.settings['mass_kg'],gravity=P['gravity_m_s2'],
                             stiffness=suite.settings['stiffness_n_m'],damping=suite.settings['damping_ns_m'],
                             horizontal_force_limit=suite.settings['force_limit_n']),device=art.device,dtype=torch.float32)
                         probe.permanent_wrench_composer.reset();probe.set_external_force_and_torque(force[None,None],torch.zeros((1,1,3),device=art.device),is_global=True)
                         tick()
-                        magnitudes,points,normals,separations,counts,starts=sensor.contact_physx_view.get_contact_data(dt=dt)
+                        magnitudes,points,normals,separations,counts,starts=map(wp.to_torch, sensor.contact_view.get_contact_data(dt=dt))
                         count=int(counts.reshape(-1)[0]);offset=int(starts.reshape(-1)[0]);normal_vertical=0.;details=[]
                         for j in range(offset,offset+count):
                             normal=normals[j];magnitude=float(magnitudes[j].reshape(-1)[0]);component=abs(magnitude*float(torch.dot(normal,inward)))
                             normal_vertical+=component
-                            cap_inverse=art.data.body_link_quat_w[:,cap].clone();cap_inverse[:,1:]*=-1
-                            contact_local=_rotate(cap_inverse,(points[j]-art.data.body_link_pos_w[0,cap])[None])[0]
+                            cap_inverse=art.data.body_link_quat_w.torch[:,cap,[3,0,1,2]].clone();cap_inverse[:,1:]*=-1
+                            contact_local=_rotate(cap_inverse,(points[j]-art.data.body_link_pos_w.torch[0,cap])[None])[0]
                             details.append({'point_cap_local_m':contact_local.cpu().tolist(),'upper_cap_region':float(contact_local[2])>=upper_contact_local_z_min,
                                 'signed_inward_normal_force_n':magnitude*float(torch.dot(normal,inward)),'normal_world':normal.cpu().tolist(),'normal_force_n':magnitude,'vertical_normal_force_n':component,'point_world_m':points[j].cpu().tolist()})
-                        frictions,friction_points,friction_counts,friction_starts=sensor.contact_physx_view.get_friction_data(dt=dt)
+                        frictions,friction_points,friction_counts,friction_starts=map(wp.to_torch, sensor.contact_view.get_friction_data(dt=dt))
                         fc=int(friction_counts.reshape(-1)[0]);fs=int(friction_starts.reshape(-1)[0])
                         tangent_patches=[{'force_world_n':frictions[j].cpu().tolist(),'point_world_m':friction_points[j].cpu().tolist()} for j in range(fs,fs+fc)]
                         row={**sample(),'time_s':(i+1)*dt,'normal_vertical_contact_n':normal_vertical,'cap_contact_points':count,
                             'tangential_contact_patches':tangent_patches,
                             'probe_force_n':force.cpu().tolist(),'contacts':details,
-                            'probe_position_m':probe.data.root_pos_w[0].cpu().tolist(),
-                            'probe_velocity_m_s':probe.data.root_lin_vel_w[0].cpu().tolist(),
+                            'probe_position_m':probe.data.root_pos_w.torch[0].cpu().tolist(),
+                            'probe_velocity_m_s':probe.data.root_lin_vel_w.torch[0].cpu().tolist(),
                             'pd_target_m':target.cpu().tolist(),
-                            'native_cap_force_matrix_n':sensor.data.force_matrix_w.reshape(-1,3).sum(0).cpu().tolist(),
-                            'cap_body_link_pose_m_wxyz':torch.cat((art.data.body_link_pos_w[0,cap],art.data.body_link_quat_w[0,cap])).cpu().tolist(),
+                            'native_cap_force_matrix_n':sensor.data.normal_force_matrix_w.torch.reshape(-1,3).sum(0).cpu().tolist(),
+                            'cap_body_link_pose_m_wxyz':torch.cat((art.data.body_link_pos_w.torch[0,cap],art.data.body_link_quat_w.torch[0,cap,[3,0,1,2]])).cpu().tolist(),
                             'upper_cap_contact_points':sum(c['upper_cap_region'] and abs(c['normal_force_n'])>1e-6 for c in details),
-                            'native_cap_net_force_n':sensor.data.net_forces_w.reshape(-1,3).sum(0).cpu().tolist(),
-                            'all_link_force_matrix_n':{name:sen.data.force_matrix_w.reshape(-1,3).sum(0).cpu().tolist() for name,sen in sensors.items()}};rows.append(row);sink.write(json.dumps(row)+'\n')
+                            'native_cap_net_force_n':sensor.data.net_normal_forces_w.torch.reshape(-1,3).sum(0).cpu().tolist(),
+                            'all_link_force_matrix_n':{name:sen.data.normal_force_matrix_w.torch.reshape(-1,3).sum(0).cpu().tolist() for name,sen in sensors.items()}};rows.append(row);sink.write(json.dumps(row)+'\n')
                     scored=[r for r in rows if r['time_s']>.2 and r['cap_contact_points'] and r['normal_vertical_contact_n']<6.66]
                     maximum=max((max(r['travel'],r['raw_fraction']) for r in scored),default=None);tilt=max(r['shaft_angle_deg'] for r in rows)
                     result.update(normal_force_n=a.normal_force,scored_contact_steps=len(scored),max_signal_or_fraction_below_limit=maximum,
@@ -418,9 +420,10 @@ def main():
             try:scored=run_case(e,suite,suite.case(a.case_id),sink)
             finally:sink.close()
             result.update(case=a.case_id,score=scored,passed=scored['physics_passed'])
-        result['status']='passed' if result['passed'] else 'failed_physics'
-        save(a.output/'result.json',result)
-        print('CLICK_RESULT '+json.dumps({k:v for k,v in result.items() if k not in ['usd','native']}),flush=True)
+        default_status = 'passed' if result['passed'] else 'failed_physics'
+        result['status'] = result.get('score', {}).get('status', default_status)
+        saved = save(a.output/'result.json',result)
+        print('CLICK_RESULT '+json.dumps({k:v for k,v in saved.items() if k not in ['usd','native']}),flush=True)
         return int(not result['passed'])
     except BaseException as error:
         import traceback

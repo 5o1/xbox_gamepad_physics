@@ -82,6 +82,9 @@ class AutomaticMeshbaseTest(unittest.TestCase):
             validate_component("pinched", pinched)
 
     def test_sat_matches_frozen_semantics_for_crossing_and_coplanar_touch(self):
+        from tests.infrastructure.checkout import require_checkout
+
+        require_checkout("assets/xbox_one_s/resource_versions.json")
         import numpy as np
         from xbox_gamepad_physics.builders.collision_meshbase_auto.validity import self_crossings
         from tests.infrastructure.test_collision_meshbase_asset import _self_crossings

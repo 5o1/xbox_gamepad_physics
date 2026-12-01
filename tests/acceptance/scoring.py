@@ -5,6 +5,8 @@ import json
 from functools import cache
 from pathlib import Path
 
+from .records import nonfinite_fields
+
 
 @cache
 def historical_dpad_suppression():
@@ -44,7 +46,20 @@ def misfires(spec,signals,criteria):
     return {n:v for n,v in signals.items() if n not in allowed and abs(v)>=threshold(n,criteria)}
 
 
+def score_divergence(case, rows):
+    for index, row in enumerate(rows):
+        field = next(nonfinite_fields(row), None)
+        if field is not None:
+            return {"case": case.case_id, "status": "numerical_divergence", "physics_passed": False,
+                    "first_nonfinite": {"step": row.get("step", index), "field": field},
+                    "presentation_passed": None, "e2e_passed": None}
+    return None
+
+
 def score_case(suite,case,rows):
+    divergence = score_divergence(case, rows)
+    if divergence is not None:
+        return divergence
     spec=case.plan;criteria=suite.criteria
     hold=[r for r in rows if r["probe"]["phase"]=="hold" and r["probe"].get("phase_age_s",0)>=0]
     dt=suite.fixture["dt_s"]
