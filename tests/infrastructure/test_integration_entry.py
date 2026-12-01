@@ -178,7 +178,7 @@ class EntryPointTest(unittest.TestCase):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             self.assertEqual(cli.main(["guide", "--backend", "mujoco"]), 0)
-        for token in ("3.16.0", "parent.compile()", "binding.bind(model, data)", "contact acceptance", "fixed_root", "channel name"):
+        for token in ("3.17.0", "parent.compile()", "binding.bind(model, data)", "contact acceptance", "fixed_root", "channel name"):
             self.assertIn(token, output.getvalue())
         self.assertNotIn("SDF requires", output.getvalue())
 

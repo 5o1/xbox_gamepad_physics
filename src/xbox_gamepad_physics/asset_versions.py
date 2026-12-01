@@ -19,7 +19,7 @@ DEPENDENCIES = {
     'shell_textures': ('corrected_source', 'shell_correction_data'),
     'static_visual': ('corrected_source',),
     'visual_meshbase': ('static_visual',),
-    'collision_meshbase': ('visual_meshbase',),
+    'collision_meshbase': ('static_visual',),
     'collision_coacd': ('collision_meshbase',),
 }
 REGENERATE = 'python3 scripts/regenerate_assets.py'

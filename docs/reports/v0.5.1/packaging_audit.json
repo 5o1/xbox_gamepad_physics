@@ -1,0 +1,24 @@
+{
+  "commit": "018b6b9f31aab39f0a6eb4786dc68a4c65e53545",
+  "wheel_sha256": "d20a1c2096dca3e97a3e9d7fd114a81fd8790d40185a9df2a53d38f2e8138b61",
+  "archive_sha256": "0f6e1efc75cbae39533e828e49ff8d3b2af1aed82c76067f1edeec05386bf5ca",
+  "archive_url": "https://github.com/5o1/xbox_gamepad_physics/releases/download/v0.5.1/xbox_gamepad_physics-resources-0.5.1.zip",
+  "archive_members": 100,
+  "构建流程": "Git 归档、package_release_resources.py、python -m build --wheel --no-isolation",
+  "构建与资源锁核对": "通过",
+  "review_release_wheel.py": {
+    "v0.5.0 输入": "历史脚本要求旧 wheel 包含自 v0.4.3 起已删除的 v0.4.2 残留文件",
+    "v0.4.2 输入": "仅 v0.4.3 时代的 Isaac 与 v0.4.2 源码完全一致条件未通过",
+    "与 v0.5.0 直接比对": "新增 2 个包文件，修改 7 个，无删除；Isaac 包文件逐字节一致"
+  },
+  "安装文件核对": {
+    "RoboTwin": "212/212",
+    "MuJoCo": "212/212",
+    "Isaac": "212/212"
+  },
+  "离线资源构建": {
+    "RoboTwin": "通过",
+    "MuJoCo": "通过",
+    "Isaac 公共资源": "通过"
+  }
+}

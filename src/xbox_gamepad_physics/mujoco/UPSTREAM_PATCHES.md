@@ -1,6 +1,11 @@
 # MuJoCo SDF dependency patch
 
-The active local dependency is `mujoco==3.16.0+concon.sdf3689.2`, built in
+The project adopted `mujoco==3.16.0+concon.sdf3689.2` on October 19, 2026. The upstream
+fix merged on October 21 and shipped in official MuJoCo 3.17.0 on October 22, 2026.
+On December 2, 2026, the owner selected official 3.17.0 for the next release after
+v0.5.1, which retires the fork. [PyPI release files](https://pypi.org/project/mujoco/3.17.0/#files).
+
+The historical fork wheel was built in
 [GitHub Actions run 39195476197](https://github.com/5o1/mujoco/actions/runs/39195476197).
 The engine, plugins, generated binding sources and Python extensions were built
 from the same source checkout. No binary replacement is used in this package.
@@ -25,7 +30,7 @@ confirmed exterior-to-interior sign errors. It does not change our meshes,
 physical parameters, numerical/contact policies or acceptance fixtures. Recompile
 models from source; existing `.mjb` files retain their old SDF coefficients.
 
-## Installation and identity
+## Historical installation and identity
 
 Install the patched wheel from the fork Release
 [`v3.16.0-concon.sdf3689.2`](https://github.com/5o1/mujoco/releases/tag/v3.16.0-concon.sdf3689.2)

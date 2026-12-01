@@ -2,6 +2,7 @@
 from .common import package_versions
 
 GENERATOR = 'scripts/build_visual_meshbase.py'
+SOURCES = ('src/xbox_gamepad_physics/builders/texture_coverage.py',)
 
 
 def parameters():

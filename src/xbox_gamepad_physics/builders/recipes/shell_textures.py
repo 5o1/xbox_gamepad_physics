@@ -10,6 +10,15 @@ from .static_visual import tools as blender_tools
 
 GENERATOR = 'scripts/build_shell_textures.py'
 CORRECTED_GLB = 'xbox_one_s_controllergamepad_animated.corrected.glb'
+BUILDER_ROOT = Path('src/xbox_gamepad_physics/builders')
+SOURCES = (
+    BUILDER_ROOT / 'shell_correction/glb.py',
+    BUILDER_ROOT / 'texture_coverage.py',
+    *(BUILDER_ROOT / 'shell_textures' / name for name in (
+        '__init__.py', 'bake.py', 'blender_stage.py', 'build.py', 'compose.py',
+        'glb.py', 'normal.py', 'normal_blender.py', 'layout/__init__.py',
+        'layout/blender.py', 'layout/geometry.py', 'layout/packing.py')),
+)
 
 
 def parameters():
@@ -76,8 +85,7 @@ def parameters():
 
 def builders():
     from xbox_gamepad_physics.builders.shell_textures.build import build
-    from xbox_gamepad_physics.builders.shell_textures.coverage import chain_footprint
-    return (build, chain_footprint())
+    return (build,)
 
 
 def tools(blender):

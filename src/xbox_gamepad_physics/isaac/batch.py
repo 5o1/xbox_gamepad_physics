@@ -35,7 +35,7 @@ class IsaacBatchedGamepadHandle:
         self.physical=physical
         self.num_envs=articulation.num_instances
         self.device=torch.device(articulation.device)
-        self.dtype=articulation.data.joint_pos.dtype
+        self.dtype=articulation.data.joint_pos.torch.dtype
         self.joint_names=tuple(articulation.joint_names)
         if len(set(self.joint_names))!=len(self.joint_names) or set(self.joint_names)!=set(motion.joint_by_name):
             raise ValueError('native and common motion joint names differ')
@@ -78,10 +78,10 @@ class IsaacBatchedGamepadHandle:
         return selected.clone() if copy else selected
 
     def joint_positions(self,env_ids=None,*,copy=True):
-        return self._read(self.articulation.data.joint_pos,env_ids,copy)
+        return self._read(self.articulation.data.joint_pos.torch,env_ids,copy)
 
     def joint_velocities(self,env_ids=None,*,copy=True):
-        return self._read(self.articulation.data.joint_vel,env_ids,copy)
+        return self._read(self.articulation.data.joint_vel.torch,env_ids,copy)
 
     def gamepad_state(self,env_ids=None,*,task_mask=None,copy=True):
         result=self.mapper.encode(self.joint_positions(env_ids,copy=False),task_mask=task_mask)
@@ -108,16 +108,16 @@ class IsaacBatchedGamepadHandle:
     def set_joint_positions(self,positions,env_ids=None):
         ids=self._ids(env_ids);columns,values=self._named(positions,ids)
         if not len(ids):return
-        q=self.articulation.data.joint_pos[ids].clone()
-        v=self.articulation.data.joint_vel[ids].clone()
+        q=self.articulation.data.joint_pos.torch[ids].clone()
+        v=self.articulation.data.joint_vel.torch[ids].clone()
         q[:,columns]=values
         q=self._shaft_limits.checked_state(q,v)
-        self.articulation.write_joint_state_to_sim(q,v,env_ids=ids)
+        self.articulation.write_joint_state_to_sim_index(position=q,velocity=v,env_ids=ids)
 
     def set_joint_targets(self,targets,env_ids=None):
         ids=self._ids(env_ids);columns,values=self._named(targets,ids,targets=True)
         if not len(ids):return
-        self.articulation.set_joint_position_target(values,joint_ids=columns,env_ids=ids)
+        self.articulation.actuators.target_command.set_position_index(value=values,joint_ids=columns,env_ids=ids)
 
     def set_gamepad_state(self,state,env_ids=None):
         ids=self._ids(env_ids)
@@ -135,17 +135,20 @@ class IsaacBatchedGamepadHandle:
         self.set_joint_positions(self.mapper.decode_event_targets(events),ids)
 
     def root_poses(self,env_ids=None,*,copy=True):
-        result=self._read(self.articulation.data.root_state_w[:,:7],env_ids,True)
-        result[:,:3]-=self._read(self.env_origins,env_ids,False)
+        # Converting XYZW to WXYZ creates the output buffer even with copy=False.
+        result = self._read(self.articulation.data.root_state_w.torch[:, :7], env_ids, False)
+        result = result[:, [0, 1, 2, 6, 3, 4, 5]]
+        result[:, :3] -= self._read(self.env_origins, env_ids, False)
         return result
 
     def root_twists(self,env_ids=None,*,copy=True):
-        return self._read(self.articulation.data.root_state_w[:,7:13],env_ids,copy)
+        return self._read(self.articulation.data.root_state_w.torch[:,7:13],env_ids,copy)
 
     def restore_passive_targets(self,env_ids=None):
         ids=self._ids(env_ids)
         if len(ids):
-            self.articulation.set_joint_position_target(self._passive.expand(len(ids),-1),env_ids=ids)
+            values = self._passive.expand(len(ids), -1)
+            self.articulation.actuators.target_command.set_position_index(value=values, env_ids=ids)
             initialize_click_preload(self.articulation, click_efforts(self.physical), env_ids=ids)
 
     def reset(self,request=ResetRequest(),env_ids=None):
@@ -164,13 +167,16 @@ class IsaacBatchedGamepadHandle:
             self._check(root_pose,k,7)
             if not bool(torch.isclose(torch.linalg.vector_norm(root_pose[:,3:],dim=1),torch.ones(k,device=self.device),atol=1e-6,rtol=1e-6).all()):
                 raise ValueError('root quaternions must be normalized')
-            root_pose=root_pose.clone();root_pose[:,:3]+=self.env_origins[ids]
+            root_pose = root_pose[:, [0, 1, 2, 4, 5, 6, 3]]
+            root_pose[:, :3] += self.env_origins[ids]
         if request.root_twist is not None:self._check(request.root_twist,k,6)
         if not k:return
         q=self._shaft_limits.checked_state(q,v)
-        if root_pose is not None:self.articulation.write_root_pose_to_sim(root_pose,env_ids=ids)
-        if request.root_twist is not None:self.articulation.write_root_velocity_to_sim(request.root_twist,env_ids=ids)
-        self.articulation.write_joint_state_to_sim(q,v,env_ids=ids)
+        if root_pose is not None:
+            self.articulation.write_root_pose_to_sim_index(root_pose=root_pose, env_ids=ids)
+        if request.root_twist is not None:
+            self.articulation.write_root_velocity_to_sim_index(root_velocity=request.root_twist, env_ids=ids)
+        self.articulation.write_joint_state_to_sim_index(position=q,velocity=v,env_ids=ids)
         self.articulation.reset(env_ids=ids)
         if request.targets=='passive':self.restore_passive_targets(ids)
 

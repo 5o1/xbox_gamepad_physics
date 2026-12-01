@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
+from ...texture_coverage import covered_texels
 from .geometry import overlap_pairs, raster
 
 
@@ -224,8 +225,8 @@ def _signed_uv_area(uv, triangles):
     return np.cross(points[:, 1]-points[:, 0], points[:, 2]-points[:, 0])
 
 
-def _closed_xy(uv, triangles, resolution, footprint):
-    points = [footprint(np.asarray(uv[triangle], float), resolution, resolution)
+def _closed_xy(uv, triangles, resolution):
+    points = [covered_texels(np.asarray(uv[triangle], float), resolution, resolution)
               for triangle in triangles]
     if not points:
         return np.empty((0, 2), int)
@@ -243,7 +244,6 @@ def _place_residual_charts(data, metadata, pairs, settings):
     if not pairs:
         return data, metadata
     from scipy.ndimage import maximum_filter
-    from ..coverage import chain_footprint
 
     chart = data['chart']
     if any(chart[a] == chart[b] for a, b in pairs):
@@ -254,7 +254,6 @@ def _place_residual_charts(data, metadata, pairs, settings):
     if not isinstance(resolution, int) or resolution <= 0 or numerator % output_size:
         raise ValueError('Residual placement requires an integral bake-pixel gutter')
     gutter = numerator//output_size
-    footprint = chain_footprint()
     original = data['uv_new']
     uv = original.copy()
     triangles = data['tri']
@@ -267,8 +266,8 @@ def _place_residual_charts(data, metadata, pairs, settings):
                                  key=keys.__getitem__), int)
     blocked = np.zeros((resolution, resolution), bool)
     for row in fixed_rows:
-        x, y = footprint(np.asarray(uv[triangles[row]], np.float32).astype(float),
-                         resolution, resolution)
+        x, y = covered_texels(np.asarray(uv[triangles[row]], np.float32).astype(float),
+                             resolution, resolution)
         inside = (x >= 0) & (x < resolution) & (y >= 0) & (y < resolution)
         blocked[y[inside], x[inside]] = True
     blocked = maximum_filter(blocked, size=2*gutter+1, mode='constant')
@@ -279,7 +278,7 @@ def _place_residual_charts(data, metadata, pairs, settings):
         loops = _loop_order(data, rows, uv)
         source = np.asarray(original[loops], np.float32).astype(float)
         source_uv = np.asarray(original, np.float32).astype(float)
-        xy = _closed_xy(source_uv, triangles[rows], resolution, footprint)
+        xy = _closed_xy(source_uv, triangles[rows], resolution)
         if not len(xy):
             raise ResidualPlacementError('Residual chart has no closed footprint',
                                          {'chart': ci, 'triangles': rows.tolist()})
@@ -319,7 +318,7 @@ def _place_residual_charts(data, metadata, pairs, settings):
                 if (np.any(after_gltf_area == 0)
                         or np.any(np.sign(after_gltf_area) != np.sign(before_gltf_area))):
                     continue
-                actual_xy = _closed_xy(proposed, triangles[rows], resolution, footprint)
+                actual_xy = _closed_xy(proposed, triangles[rows], resolution)
                 actual_low, actual_high = actual_xy.min(0), actual_xy.max(0)
                 if (np.any(actual_low < [x+gutter, y+gutter])
                         or np.any(actual_high >= [x+width-gutter, y+height-gutter])):

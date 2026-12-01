@@ -13,7 +13,7 @@ created; the frozen cases, criteria and thresholds stay the same.
 - `production` (default, registered 2026-11-30, owner: "按生产配置建场景"): the settings
   `robotwin.recommended_scene_config(dt)` gives callers, TGS and
   `enable_external_forces_every_iteration=True`. The option is set for the scene's creation
-  only and needs SAPIEN `3.0.3+concon.physx5.6.1.a4` or later; on older builds the readback is
+  only and needs a4, a5, or a6; on builds without the binding the readback is
   recorded as null. No pass counts are registered in advance: `timestep_suite` accepts a
   production run when the native readbacks match, every suite runs completely and no frozen
   T4 baseline case regresses.
@@ -34,3 +34,10 @@ python -m tests.acceptance.robotwin.run_suite --suite tests/acceptance/data/ruli
 Every case receipt records `scene_readback` (configuration name, TGS and the native option).
 The Isaac preview harness has the same switch (`tests/acceptance/isaac/stick_click.py
 --scene-config`), which sets `PhysxCfg.enable_external_forces_every_iteration`.
+
+## Frozen T4 probe inertia
+
+The frozen T4 sphere requests inertia of 3.2e-7 kg·m² on each axis. SAPIEN
+3.1.0 dev clamps each rigid-body inertia component to at least 1e-6 kg·m².
+The fixture and scoring thresholds retain their frozen values. The T4 and v2
+press receipts record the effective inertia in `sphere_inertia`.

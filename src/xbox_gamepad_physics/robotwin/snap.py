@@ -465,8 +465,8 @@ def attach(scene, articulation, laws, joints, offsets, production, *, sapien_ver
     relay.add(pad, articulation)
     if not relay.automatic and len(relay.pads) == 1:
         warnings.warn(
-            f"SAPIEN {sapien_version or '(unknown)'} has no PhysxSystem.{HOOK_REGISTER} (added in "
-            "3.0.3+concon.physx5.6.1.a5), so the snap law is disabled: the buttons keep the production "
+            f"SAPIEN {sapien_version or '(unknown)'} has no PhysxSystem.{HOOK_REGISTER}; "
+            "the snap law is disabled and the buttons keep the production "
             "linear drive (no snap) while signals still follow travel. To use the snap law, call "
             "pad.enable_snap(manual=True) and then xbox_gamepad_physics.robotwin.update_snap(scene) "
             "before every scene.step(). Loading continues.",

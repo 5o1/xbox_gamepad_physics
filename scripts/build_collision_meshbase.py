@@ -9,21 +9,22 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
-from xbox_gamepad_physics.builders.collision_meshbase_auto import build, load_part as _load_part
+from xbox_gamepad_physics.asset_versions import AssetVersions
+from xbox_gamepad_physics.builders.recipes.collision_meshbase import generate
 
 DEFAULT_OUTPUT = ROOT / 'build/review/collision_meshbase'
-VISUAL_REL = 'build/resources/common/xbox_one_s/visual'
-MOTION_REL = 'build/resources/common/xbox_one_s/motion/full_controls.json'
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, default=DEFAULT_OUTPUT)
-    parser.add_argument('--visual', type=Path, default=ROOT / VISUAL_REL)
-    parser.add_argument('--motion', type=Path, default=ROOT / MOTION_REL,
-                        help='motion contract whose Guide joint defines the carved swept range')
+    parser.add_argument('--inputs', type=Path, default=ROOT,
+                        help='checkout or input snapshot containing assets/xbox_one_s')
+    parser.add_argument('--motion', type=Path,
+                        help='override the generated motion contract for the Guide swept carve')
     args = parser.parse_args()
-    build(args.output, args.visual, motion=args.motion)
+    versions = AssetVersions(args.inputs / 'assets/xbox_one_s')
+    generate(args.output, inputs=args.inputs, versions=versions, motion=args.motion)
 
 
 if __name__ == '__main__':

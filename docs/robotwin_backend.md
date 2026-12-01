@@ -2,14 +2,20 @@
 
 ## 安装与构建
 
-当前 full_controls 默认面向 Linux x86_64、Python 3.10 和 SAPIEN `3.0.3+concon.physx5.6.1.a5`；已实测同物理语义的 a2、a3、a4 也受支持（a3 没有每迭代外力场景选项，加载时会警告；a3/a4 没有步前回调，弹片按键保持生产线性驱动，除非显式调用 `pad.enable_snap(manual=True)` 并每步调用 `update_snap(scene)`）。stock/a1 不满足原生角锥能力，旧 left_stick profile 不自动套用 full_controls 策略。CPU物理可与GPU渲染组合。
+当前 full_controls 使用 Linux x86_64、Python 3.11、glibc ≥ 2.35 和 SAPIEN
+`3.1.0.dev0+concon.physx5.11.a6`（上游 dev `ac81a91`，PhysX 5.11）。
+`robotwin` extra 固定使用 [5o1/SAPIEN 引擎 Release](https://github.com/5o1/SAPIEN/releases/tag/3.1.0.dev0-concon.physx5.11.a6) 的 wheel。
+手动安装的 a2 至 a5 仍可加载原生角锥。a5 和 a6 的 CPU 场景自动运行弹片继电器；
+不提供步前回调的引擎需要显式调用 `pad.enable_snap(manual=True)`，并在每步前调用 `update_snap(scene)`。
+CPU 物理可与 GPU 渲染组合。
+
 从 Release 取得 wheel、输入 zip 和 `SHA256SUMS`，安装 wheel 的 `[build,robotwin]`
 依赖；不通过 PyPI 分发。
 
 ```sh
-python -m pip install "./xbox_gamepad_physics-0.4.2-py3-none-any.whl[build,robotwin]"
-python -m xbox_gamepad_physics build-resources \
-  --archive ./xbox_gamepad_physics-resources-0.4.2.zip \
+python3.11 -m pip install "./xbox_gamepad_physics-0.5.1-py3-none-any.whl[build,robotwin]"
+python3.11 -m xbox_gamepad_physics build-resources \
+  --archive ./xbox_gamepad_physics-resources-0.5.1.zip \
   --resources ./gamepad_resources --offline
 export XBOX_GAMEPAD_PHYSICS_RESOURCES="$PWD/gamepad_resources"
 ```
@@ -20,7 +26,17 @@ v0.2.0 CoACD 和批准的 Cycles 场景及其必要归属。首次使用在用�
 第二次检查缓存，缺失或过期时只重建相关下游。环境变量目录同样执行 prepare。
 完整导入和维护者说明见 [`importing.md`](importing.md)。
 
-0.4.2 同时包含当前 MuJoCo 后端和 Isaac 预览；本文只说明 RoboTwin/SAPIEN。其他入口见 [MuJoCo](mujoco_backend.md) 与 [Isaac 预览](isaac_backend.md)。三个后端的加载、外观、接触验收与硬件标定分别表述。
+### 上游刚体惯量下限
+
+SAPIEN 3.1.0 dev 从 PR #308 起将刚体惯量张量的每个主轴分量限制在至少
+`1e-6 kg·m²`。冻结 T4 和 v2 探针球请求各轴 `3.2e-7 kg·m²`，a6 中实际使用
+各轴 `1e-6 kg·m²`，a2 至 a5 则读回请求值。v2 构造测试对独立刚体设置跨越下限
+的三个惯量分量，先检测引擎是否实施该下限，再按引擎语义校验探针球读回。
+冻结夹具与评分阈值保持原值，运行回执通过 `sphere_inertia` 记录实际值。
+[上游 PR #308](https://github.com/haosulab/SAPIEN/pull/308) ·
+[上游惯量设置源码](https://github.com/haosulab/SAPIEN/blob/ac81a9188b94ad99a3d6b599dce09e5e3374bfbb/src/physx/rigid_component.cpp#L131)
+
+本包同时包含 MuJoCo 后端和 Isaac 预览；本文只说明 RoboTwin/SAPIEN。其他入口见 [MuJoCo](mujoco_backend.md) 与 [Isaac 预览](isaac_backend.md)。三个后端的加载、外观、接触验收与硬件标定分别表述。
 
 SAPIEN a5 GPU 物理的批量接口、弹片继电器与验收方案见 [RoboTwin GPU 物理设计](robotwin_gpu.md)。
 
@@ -253,7 +269,7 @@ SAPIEN3.0.3没有gpu_init后的原生钩子；加载器不替调用方初始化�
 
 显式选择 `joint_friction_viscous_mapping=drive_damping` 时，总原生 drive 阻尼为 D原+b，friction getter 的 viscous 实际为0。它与弹簧共用原 drive force_limit，未饱和区间才对应无界的线性粘性项；不在两个通道重复施加 b。实际小惯量的 native-friction viscous 通道存在已复现的数值响应差异，候选报告保留了对照。
 
-`native_d6_cone` 从公共 motion 读取角度和 pivot，只限两 swing，平移与 twist 为 FREE；默认依赖随引擎 Release 提供的 `sapien==3.0.3+concon.physx5.6.1.a5`（已验证 a2、a3、a4 兼容）。旧 stock/a1 虽有同名 setter，但未启用 swing motion。历史 distance 资源继续可加载。
+`native_d6_cone` 从公共 motion 读取角度和 pivot，只限两 swing，平移与 twist 为 FREE；默认依赖随引擎 Release 提供的 `sapien==3.1.0.dev0+concon.physx5.11.a6`（a2 至 a5 仍可用于加载）。旧 stock/a1 虽有同名 setter，但未启用 swing motion。历史 distance 资源继续可加载。
 
 候选在手柄 articulation 上显式设置64/16迭代，全局配置和球体属性未修改；PhysX关联求解组的迭代仍可能受组内最大值影响。默认10/1对照的 View/Menu/Guide 退化结果保留。64/16候选按原书面判据通过T1/T2、圆锥和T3，T4保持原23个通过项；Pair/L3/R3仍为历史失败。参数是仿真兼容拟合，未作实物识别，保留工况差异和额外过界驱动压力诊断在报告中单列。
 
@@ -332,9 +348,9 @@ python3 -m tests.acceptance.robotwin.timestep_suite \
 **原因。** PhysX TGS 默认把外力和关节力（`set_qf`、`add_force` 等）在每一步开头作为一次冲量施加，不分摊到各个位置迭代，弹簧力平衡因此偏离。弹片按键研究中，在项目迭代策略下静平衡误差最高达行程的 76.7%；A 键在 1 ms 下从 12.8% 行程降到开启后的 6e-6 %。开启该选项后，协议 v3 的单点力 184/184、关节体指尖 32/32 全部通过；整手柄冻结套件 1 ms 与 4 ms 都是 59/60，没有新失败，唯一失败是历史已知的 Pair。证据见[弹片原型报告](reports/2026-11-19-snap-prototype/README.md)的"根因与阶梯表"RC1、"协议 v3"和"负责人对 v3 的决定"。
 
 **要求。**
-- 需要 SAPIEN `3.0.3+concon.physx5.6.1.a4`。a4 等于 a3 加上这个场景选项的绑定和读回：默认值为 False，与上游一致；PhysX 补丁与 a3 逐字节相同；不包含 CFM 绑定。构建配方见 `experiments/robotwin/sapien_a4/README.md`。a4 已作为[引擎 Release](https://github.com/5o1/xbox_gamepad_physics/releases/tag/sapien-3.0.3-concon.physx5.6.1.a4)发布；`robotwin` extra 现在安装包含该选项的 a5（[5o1/SAPIEN fork 的引擎 Release](https://github.com/5o1/SAPIEN/releases/tag/3.0.3-concon.physx5.6.1.a5)）。
+- 需要 SAPIEN `3.0.3+concon.physx5.6.1.a4`。a4 等于 a3 加上这个场景选项的绑定和读回：默认值为 False，与上游一致；PhysX 补丁与 a3 逐字节相同；不包含 CFM 绑定。构建配方见 `experiments/robotwin/sapien_a4/README.md`。a4 已作为[引擎 Release](https://github.com/5o1/xbox_gamepad_physics/releases/tag/sapien-3.0.3-concon.physx5.6.1.a4)发布；`robotwin` extra 当时安装包含该选项的 a5（[5o1/SAPIEN fork 的引擎 Release](https://github.com/5o1/SAPIEN/releases/tag/3.0.3-concon.physx5.6.1.a5)）。
 - PhysX 只在创建场景时读取这个选项，场景创建后不能再改。它要求 TGS：`enable_tgs=False` 时同时打开该选项，会在创建 PhysX 系统之前抛出 `ValueError`。
-- 由创建场景的一方打开（RoboTwin fork、采集台各自在场景配置中打开，属于其他仓库）。本包的 `robotwin.create_scene` 也是创建场景的一方：在 a4 或 a5 且全局配置为 TGS 时，只在这一次创建期间打开该选项，创建后（包括出错时）恢复原来的全局 PhysX 场景配置；其他版本和 PGS 配置不变。`load_into_scene` 不修改全局配置和场景。
+- 由创建场景的一方打开（RoboTwin fork、采集台各自在场景配置中打开，属于其他仓库）。本包的 `robotwin.create_scene` 也是创建场景的一方：在 a4、a5 或 a6 且全局配置为 TGS 时，只在这一次创建期间打开该选项，创建后（包括出错时）恢复原来的全局 PhysX 场景配置；其他版本和 PGS 配置不变。`load_into_scene` 不修改全局配置和场景。
 
 ```python
 import sapien
@@ -362,7 +378,7 @@ print(pad.scene_flags)
 - 读回为 False：发出 `SceneFlagWarning`（`RuntimeWarning` 的子类），写明后果和打开方法。
 - 安装的 SAPIEN 没有读回接口（a3 或上游 3.0.3）：同样发出 `SceneFlagWarning`，说明无法确认；`scene_flags.enable_external_forces_every_iteration` 为 None，`source="unavailable"`。
 
-三种情况都继续加载，不修改场景。调用方可以按类别过滤这条警告。手柄的原生圆锥版本检查接受 a2、a3、a4 和 a5。
+三种情况都继续加载，不修改场景。调用方可以按类别过滤这条警告。手柄的原生圆锥版本检查接受 a2 至 a6。
 
 **其他后端。**
 - Isaac Lab：设置 `PhysxCfg.enable_external_forces_every_iteration=True`。Isaac Lab 2.3.2 中它默认为 False，3.0 起默认为 True。本包的 Isaac preview 目前不检查这个设置。
@@ -390,11 +406,11 @@ print(pad.scene_flags)
 只在驱动改变时写驱动：按下一次 1 次，松开一次为平台数加 1 次（6 或 7 次）。弹片键的驱动力上限取 max(生产值, 1.05 × max(f_H(u_release), f_L(1)) × Fp)，保证两条分支在全行程内不被截断。
 
 **运行方式。**
-- SAPIEN `3.0.3+concon.physx5.6.1.a5`，CPU PhysX：每个手柄注册一个 C++ 区间门（`PhysxSystem.register_pre_step_band_callback`）。C++ 每步读一次关节位置，与当前区间比较；只有某个键离开区间时才调用 Python，由 Python 换状态、写驱动、更新区间。无需调用方做任何事。
+- SAPIEN a5 和 a6，CPU PhysX：每个手柄注册一个 C++ 区间门（`PhysxSystem.register_pre_step_band_callback`）。C++ 每步读一次关节位置，与当前区间比较；只有某个键离开区间时才调用 Python，由 Python 换状态、写驱动、更新区间。无需调用方做任何事。
 - a3、a4 和上游 SAPIEN：没有步前回调，翻转模型默认关闭：弹片按键保持生产线性驱动（与加入继电器之前逐位相同），`pad.snap_modes()` 报告 `"production"`，加载时发出 `SnapUpdateWarning`（`RuntimeWarning` 的子类）。要在这些版本上使用翻转模型，调用 `pad.enable_snap(manual=True)`；此后必须在每次 `scene.step()` 之前调用 `xbox_gamepad_physics.robotwin.update_snap(scene)`，否则按键停在最后的翻转分支上。
 - GPU PhysX：不支持，翻转模型关闭，按键保持生产线性驱动，发出 `SnapUpdateWarning`；不能开启。加载继续。
 
-a5 的构建配方、接口和验证见 `experiments/robotwin/sapien_a5/README.md`。a5 发布在 5o1/SAPIEN fork（分支 `concon/3.0.3-physx5.6.1`，[Release 3.0.3-concon.physx5.6.1.a5](https://github.com/5o1/SAPIEN/releases/tag/3.0.3-concon.physx5.6.1.a5)），`robotwin` extra 安装它。
+a5 的构建配方、接口和验证见 `experiments/robotwin/sapien_a5/README.md`。a5 发布在 5o1/SAPIEN fork（分支 `concon/3.0.3-physx5.6.1`，[Release 3.0.3-concon.physx5.6.1.a5](https://github.com/5o1/SAPIEN/releases/tag/3.0.3-concon.physx5.6.1.a5)）。
 
 **脚本模式。**
 - `set_joint_target(name, target)`（`set_gamepad_targets` 也经过它）把该弹片键切到脚本模式：恢复生产线性驱动，继电器不再改它。脚本按压不检验翻转模型。

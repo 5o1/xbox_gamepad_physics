@@ -66,7 +66,12 @@ ROBOTWIN = BackendSpec(
               "preload automatically; the loader never initializes or steps a scene."),
     frozenset({"named_joints", "signals", "birth_fixed_free", "runtime_root_switch_cpu"}),
 )
-MUJOCO_RELEASE_GUIDANCE = 'The [mujoco] extra downloads Python 3.10/3.11 Linux x86_64 wheels from the owner-maintained https://github.com/5o1/mujoco/releases/tag/v3.16.0-concon.sdf3689.2 fork Release. It uses upstream PR #3689 to correct MuJoCo 3.16.0 mesh SDF sign errors (merged 2026-10-21); this release retains the tested fork. The selected distribution is 3.16.0+concon.sdf3689.2; official 3.16.0 is not the adopted build.'
+MUJOCO_VERSION = "3.17.0"
+MUJOCO_RELEASE_GUIDANCE = (
+    f"The [mujoco] extra selects the official MuJoCo {MUJOCO_VERSION} wheel from PyPI "
+    "for Python 3.10 or 3.11 on Linux x86_64 and pins its SHA-256. "
+    "This release includes the mesh SDF sign fix from upstream PR #3689."
+)
 
 MUJOCO = BackendSpec("mujoco", ("full_controls",), ("mujoco_full_controls",),
                      "xbox_gamepad_physics.mujoco.bind", "xbox_gamepad_physics.mujoco.builder.build",
