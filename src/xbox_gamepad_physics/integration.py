@@ -1,5 +1,7 @@
 """Backend integration documentation; no environment self-test harness."""
 
+from .backends.registry import MUJOCO_RELEASE_GUIDANCE, MUJOCO_VERSION
+
 GUIDE = """Xbox One S integration guide
 
 1. Environment and installation
@@ -59,15 +61,11 @@ GUIDE = """Xbox One S integration guide
 """
 
 
-MUJOCO_GUIDE = """MuJoCo Xbox One S integration guide
+MUJOCO_GUIDE = f"""MuJoCo Xbox One S integration guide
 
-1. Install with [build,mujoco] in Python 3.10 or 3.11 (MuJoCo 3.16.0+concon.sdf3689.2):
+1. Install with [build,mujoco]:
      python -m pip install './xbox_gamepad_physics-VERSION-py3-none-any.whl[build,mujoco]'
-   The extra selects the owner-maintained fork Release wheel for Python 3.10/3.11
-   on Linux x86_64, including its SHA256. This corrects MuJoCo 3.16.0 mesh SDF
-   sign errors with upstream PR #3689 (merged 2026-10-21); this release retains
-   the tested fork:
-     https://github.com/5o1/mujoco/releases/tag/v3.16.0-concon.sdf3689.2
+   {MUJOCO_RELEASE_GUIDANCE}
      xbox-gamepad-physics build-resources --backend mujoco --archive INPUT.zip --resources ./gamepad_resources --offline
    Set XBOX_GAMEPAD_PHYSICS_RESOURCES to the prepared directory.
    Inspect generated paths with status --backend mujoco.
@@ -156,8 +154,8 @@ def diagnose_environment(*, backends=("robotwin",)):
         installed = versions[dependency]
         if installed is None:
             issues.append(f'{dependency} is not installed')
-        elif backend == 'mujoco' and installed != '3.16.0+concon.sdf3689.2':
-            issues.append('MuJoCo requires the fork Release wheel selected by [mujoco]')
+        elif backend == 'mujoco' and installed != MUJOCO_VERSION:
+            issues.append(f'MuJoCo requires official {MUJOCO_VERSION} via [mujoco]; installed {installed}')
         elif backend == 'robotwin':
             import re
             parts = re.match(r'(\d+)\.(\d+)\.(\d+)', installed)

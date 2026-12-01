@@ -16,13 +16,13 @@ from ..backends.common.collision import (
 )
 from ..backends.common.physical import load_physical
 from ..backends.common.transforms import compose
+from ..backends.registry import MUJOCO_VERSION
 from ..motion import motion_from_dict
 from .numerics import (numerical_policy, contact_policy, sdf_policy, limit_policy,
                        click_limit_policy,
                        standalone_option_attributes, standalone_flag_attributes, POLICY_RESOURCE)
 from .limits import append_native_tilt_limits
 
-SUPPORTED_VERSION = "3.16.0"
 CONTACT_NUMERICS = {
     "friction": [1, 0.005, 0.0001], "condim": 3,
     "solref": [0.02, 1], "solimp": [0.9, 0.95, 0.001, 0.5, 2],
@@ -115,7 +115,7 @@ def resource_node():
     return Node("mujoco_full_controls", (),
                 ("kinematics", "common_motion", "common_physical", "sim_visual", "collision"),
                 "mujoco/full_controls", lambda out, root: build(out, resource_root=root),
-                sources, json.dumps({"mujoco": SUPPORTED_VERSION, "contact_numerics": CONTACT_NUMERICS}, sort_keys=True))
+                sources, json.dumps({"mujoco": MUJOCO_VERSION, "contact_numerics": CONTACT_NUMERICS}, sort_keys=True))
 
 
 def build(output: Path, *, resource_root: Path, kinematics: Path | None = None):
@@ -337,7 +337,7 @@ def build(output: Path, *, resource_root: Path, kinematics: Path | None = None):
             ET.SubElement(scene.find("worldbody/body"), "freejoint", name="root_free")
         _write_xml(output / f"scene_{mode}.xml", scene)
     mapping = {
-        "schema_version": 1, "backend": "mujoco", "version": SUPPORTED_VERSION,
+        "schema_version": 1, "backend": "mujoco", "version": MUJOCO_VERSION,
         "source": XML_REFERENCE, "configuration_id": physical.configuration_id,
         "backend_options": {'mujoco': {'numerical_stability': numerics, 'contact_response': response, 'sdf': sdf, 'limit_response': limit_response, 'click_limit_response': click_response}},
         "return_laws": return_mapping, "contact_materials": [asdict(m) for m in physical.contact_materials],
@@ -426,7 +426,7 @@ def build(output: Path, *, resource_root: Path, kinematics: Path | None = None):
             "coacd": {"entrypoint": "xbox_one_s_coacd.xml", "mesh_names": [r['geom'] for r in coacd_records],
                       "geoms": [r['geom'] for r in coacd_records], "hull_count": len(coacd_records), "comparison_only": True}},
         "scenes": {"fixed": "scene_fixed.xml", "free": "scene_free.xml"},
-        "required_files": required, "mujoco_version": SUPPORTED_VERSION,
+        "required_files": required, "mujoco_version": MUJOCO_VERSION,
         "motion_contract": "common/xbox_one_s/motion/full_controls.json", "root_body": "controller_body",
         "bindings": {"joints": {j.name: j.name for j in motion.joints}, "sensors": {},
                      "actuators": actuator_bindings,
