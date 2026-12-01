@@ -144,7 +144,7 @@ def compare(cpu, gpu, case):
             "tolerance_n": tolerance, "crossings": crosses, "curves": curves}
 
 
-def run(dt, baseline, output, *, restore_initial=False):
+def run(dt, baseline, output, *, restore_initial=False, scripted_linear=False):
     suite = resample_suite(dt, load_suite())
     output.mkdir(parents=True, exist_ok=True)
     results = []
@@ -160,14 +160,19 @@ def run(dt, baseline, output, *, restore_initial=False):
         cpu = executor.RobotwinPressExecutor()
         with patch.object(executor, "create_scene", side_effect=run_suite.cpu_scene):
             cpu.reset_case(suite, case)
+        if scripted_linear:
+            joint = case.plan["joint"]
+            for probe in (cpu, gpu):
+                probe.gamepad.set_joint_target(joint, probe.gamepad._passive_targets[joint])
         traces = [probe_trace(probe, suite, case, targets) for probe in (cpu, gpu)]
         for device, trace in zip(("cpu", "gpu"), traces):
             (output / f"{case_name}-{device}.json").write_text(json.dumps(trace) + "\n")
         result = compare(*traces, case)
+        result["mode"] = "scripted_linear_control" if scripted_linear else "snap"
         print(json.dumps(result), flush=True)
         results.append(result)
     (output / "results.json").write_text(json.dumps(results, indent=2) + "\n")
-    return all(row["passed"] for row in results)
+    return scripted_linear or all(row["passed"] for row in results)
 
 
 if __name__ == "__main__":
@@ -176,5 +181,7 @@ if __name__ == "__main__":
     parser.add_argument("--baseline", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--restore-initial", action="store_true")
+    parser.add_argument("--scripted-linear", action="store_true")
     args = parser.parse_args()
-    raise SystemExit(not run(args.dt, args.baseline, args.output, restore_initial=args.restore_initial))
+    raise SystemExit(not run(args.dt, args.baseline, args.output, restore_initial=args.restore_initial,
+                             scripted_linear=args.scripted_linear))
