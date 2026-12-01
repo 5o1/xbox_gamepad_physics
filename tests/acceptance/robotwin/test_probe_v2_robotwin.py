@@ -37,7 +37,18 @@ class ProbeDriveConstruction(unittest.TestCase):
         links = e.probe_art.get_links()
         self.assertEqual(links[-1].entity.name, 'test_ball')
         self.assertAlmostEqual(links[-1].mass, .05, places=7)
-        np.testing.assert_allclose(links[-1].inertia, [2*.05*.004**2/5]*3, rtol=1e-6)
+        requested = np.full(3, 2*.05*.004**2/5)
+        # SAPIEN PR #308 adds a per-axis floor to the rigid-body inertia setter.
+        # https://github.com/haosulab/SAPIEN/pull/308
+        # Read back an independent body with components on both sides of the floor.
+        floor = 1e-6
+        probe = self.sapien.physx.PhysxRigidDynamicComponent()
+        probe_inertia = np.array([5e-7, 8e-7, 1.2e-6], dtype=np.float32)
+        probe.inertia = probe_inertia
+        clamped_probe = np.maximum(probe_inertia, np.float32(floor))
+        has_floor = np.array_equal(probe.inertia, clamped_probe)
+        expected = np.maximum(requested, floor) if has_floor else requested
+        np.testing.assert_allclose(links[-1].inertia, expected, rtol=1e-6)
         for link in links[1:-1]:
             self.assertAlmostEqual(link.mass, spec['carrier_links']['mass_kg'], places=10)
             self.assertEqual(len(link.get_collision_shapes()), 0)

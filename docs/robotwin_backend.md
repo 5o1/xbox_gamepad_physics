@@ -28,10 +28,12 @@ v0.2.0 CoACD 和批准的 Cycles 场景及其必要归属。首次使用在用�
 
 ### 上游刚体惯量下限
 
-SAPIEN 3.1.0 dev 将刚体惯量张量的每个主轴分量限制在至少 `1e-6 kg·m²`。
-冻结 T4 探针球请求各轴 `3.2e-7 kg·m²`，因此 a6 中求解器实际使用各轴
-`1e-6 kg·m²`。冻结夹具与评分阈值保持原值；T4 和 v2 的运行回执通过
-`sphere_inertia` 记录实际值。该下限来自上游引擎。
+SAPIEN 3.1.0 dev 从 PR #308 起将刚体惯量张量的每个主轴分量限制在至少
+`1e-6 kg·m²`。冻结 T4 和 v2 探针球请求各轴 `3.2e-7 kg·m²`，a6 中实际使用
+各轴 `1e-6 kg·m²`，a2 至 a5 则读回请求值。v2 构造测试对独立刚体设置跨越下限
+的三个惯量分量，先检测引擎是否实施该下限，再按引擎语义校验探针球读回。
+冻结夹具与评分阈值保持原值，运行回执通过 `sphere_inertia` 记录实际值。
+[上游 PR #308](https://github.com/haosulab/SAPIEN/pull/308) ·
 [上游惯量设置源码](https://github.com/haosulab/SAPIEN/blob/ac81a9188b94ad99a3d6b599dce09e5e3374bfbb/src/physx/rigid_component.cpp#L131)
 
 本包同时包含 MuJoCo 后端和 Isaac 预览；本文只说明 RoboTwin/SAPIEN。其他入口见 [MuJoCo](mujoco_backend.md) 与 [Isaac 预览](isaac_backend.md)。三个后端的加载、外观、接触验收与硬件标定分别表述。
