@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "source_id": "owner_abxy_letter_thickness_20261202",
+  "category": "owner_reported_render_selection",
+  "date": "2026-12-02",
+  "source": "The owner reported that the real letters are about 2–3 mm thick and selected 2.0 mm from the R-11a comparison on 2026-12-02.",
+  "unit": "mm",
+  "value": 2.0,
+  "applicability": "ABXY letter thickness under the clear Xbox One S cap. Rendering only; not a physics or collision parameter.",
+  "derivation": "The owner chose by eye among the 2.0, 2.5, and 3.0 mm R-11a renders, within the stated 2–3 mm range.",
+  "uncertainty": {
+    "range": [2.0, 3.0],
+    "unit": "mm",
+    "type": "Owner-reported range, rather than an instrument measurement or confidence interval."
+  },
+  "asset_note": "For this rendering parameter, the authored 4.2–7.5 mm ABXY glyph extrusion measured in R-9 is treated as an asset error. The authored top faces still define the relief surface."
+}
