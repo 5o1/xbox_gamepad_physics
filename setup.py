@@ -28,6 +28,7 @@ setup(
     include_package_data=False,
     package_data={"xbox_gamepad_physics": ["_resource_lock.json", "build_data/*", "build_data/**/*", "build_data/**/**/*"],
                   "xbox_gamepad_physics.examples": ["templates/*"],
+                  "xbox_gamepad_physics.robotwin": ["cap_letter_templates/*/*", "cap_letter_templates/*/*/*"],
                   "xbox_gamepad_physics.web": ['static/ui/index.html', 'static/ui/*.mjs', 'static/ui/gamepad_overlay/*', 'static/ui/gamepad_overlay/demo/*', 'static/vendor/three/*', 'static/vendor/three/build/*', 'static/vendor/three/examples/jsm/controls/*', 'static/vendor/three/examples/jsm/loaders/*', 'static/vendor/three/examples/jsm/utils/*', 'static/*.json'],
                   "xbox_gamepad_physics.teleop": ["web/*", "templates/*", "windows_relay.ps1"]},
     extras_require={

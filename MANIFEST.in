@@ -6,6 +6,7 @@ prune src/xbox_gamepad_physics/resource_data
 prune build
 
 recursive-include src/xbox_gamepad_physics/examples/templates *
+recursive-include src/xbox_gamepad_physics/robotwin/cap_letter_templates *
 recursive-include src/xbox_gamepad_physics/web/static *
 
 recursive-include src/xbox_gamepad_physics/teleop/web *

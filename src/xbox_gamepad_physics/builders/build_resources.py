@@ -33,6 +33,7 @@ RESOURCE_OUTPUTS = {
     "common_physical": "common/xbox_one_s/physical",
     "robotwin_left_stick": "robotwin/left_stick",
     "robotwin_full_controls": "robotwin/full_controls",
+    "robotwin_cap_letters": "robotwin/xbox_one_s/cap_letters",
     "mujoco_full_controls": "mujoco/full_controls",
 }
 
@@ -88,7 +89,9 @@ def nodes(inputs: Path, *, evidence: Path = DATA_ROOT, calibration=None, asset_t
     visual_base = assets.resolve("visual_meshbase")
     source = selected_source(inputs / "assets/xbox_one_s")
     # The maintainer's appearance stage runs before replacement collisions exist.
-    appearance_only = asset_targets is not None and set(asset_targets) <= {"kinematics", "sim_visual", "common_motion"}
+    appearance_only = asset_targets is not None and set(asset_targets) <= {
+        "kinematics", "sim_visual", "common_motion", "robotwin_cap_letters",
+    }
     meshbase = (inputs / "assets/xbox_one_s/collision_meshbase" if appearance_only
                 else assets.resolve("collision_meshbase"))
     frozen = (inputs / "assets/xbox_one_s/collision_coacd" if appearance_only
@@ -129,6 +132,14 @@ def nodes(inputs: Path, *, evidence: Path = DATA_ROOT, calibration=None, asset_t
         ), ("kinematics",), RESOURCE_OUTPUTS["sim_visual"],
              lambda out, root: _generator("export_sim_visual_assets", out, kinematics=kin(root), inputs=inputs),
              (*code("export_sim_visual_assets"), *(str(BUILDER_ROOT.parent / "backends/common" / name) for name in ("appearance.py", "model.py")))),
+        Node("robotwin_cap_letters", (str(visual_base),),
+             ("sim_visual", "common_motion"), RESOURCE_OUTPUTS["robotwin_cap_letters"],
+             lambda out, root: _generator("build_robotwin_cap_letters", out,
+                                          visual_base=visual_base, visual=visual(root),
+                                          motion=root / RESOURCE_OUTPUTS["common_motion"] / "full_controls.json"),
+             (*code("build_robotwin_cap_letters", "export_sim_visual_assets"),
+              str(BUILDER_ROOT.parent / "robotwin/cap_letters.py"),
+              str(BUILDER_ROOT.parent / "robotwin/cap_letter_templates"))),
         Node("collision", (str(meshbase), str(frozen), str(policy)),
              (), RESOURCE_OUTPUTS["collision"],
              lambda out, root: _generator("common_collision", out, meshbase=meshbase,

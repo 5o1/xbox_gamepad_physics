@@ -1,0 +1,65 @@
+#version 460
+// Modified for Xbox Gamepad Physics recessed ABXY letters.
+//
+// Copyright 2025 Hillbot Inc.
+// Copyright 2020-2024 UCSD SU Lab
+// 
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at:
+// 
+//     http://www.apache.org/licenses/LICENSE-2.0
+// 
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+#extension GL_EXT_ray_tracing : require
+#extension GL_EXT_scalar_block_layout : enable
+#extension GL_EXT_nonuniform_qualifier : enable
+
+#include "random.glsl"
+#include "ray.glsl"
+#include "geometry.glsl"
+#include "push_constant.glsl"
+
+layout(location = 0) rayPayloadInEXT Ray ray;
+
+#define SET_NUM 1
+#include "./light.glsl"
+#include "./scene_set.glsl"
+#undef SET_NUM
+#include "./xgp_ids.glsl"
+
+void main() {
+  Object obj = objects.o[gl_InstanceID];
+  int key = xgpOpaqueKey(obj.segmentation.x);
+  if (key >= 0) {
+    int instance = gl_InstanceCustomIndexEXT + gl_GeometryIndexEXT;
+    uint geometry = geometryInstances.i[instance].geometryIndex;
+    uint index = indices[nonuniformEXT(geometry)].i[3 * gl_PrimitiveID];
+    Vertex v = vertices[nonuniformEXT(geometry)].v[index];
+    if (xgpGlyphVertex(key, vec2(v.u, v.v))) {
+      ignoreIntersectionEXT;
+      return;
+    }
+  }
+  // Stock shadow rays accept all candidate intersections, including backfaces.
+  if ((gl_IncomingRayFlagsEXT & gl_RayFlagsSkipClosestHitShaderEXT) != 0u) {
+    return;
+  }
+  if (obj.transparency > 0.99) {
+    ignoreIntersectionEXT;
+  }
+
+  // HACK: manual backface culling for bad models
+  int instanceId = gl_InstanceCustomIndexEXT + gl_GeometryIndexEXT;
+  uint materialIndex = geometryInstances.i[instanceId].materialIndex;
+  Material mat = materials[nonuniformEXT(materialIndex)].m;
+  bool isInside = gl_HitKindEXT == gl_HitKindBackFacingTriangleEXT;
+  if (isInside && mat.transmission < 1e-4) {
+    ignoreIntersectionEXT;
+  }
+}

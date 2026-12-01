@@ -12,7 +12,15 @@ if TYPE_CHECKING:
 
 
 def run(cfg: dict, ctx: RunContext) -> dict:
-    camera = create_camera(ctx.scene, cfg["params"]["camera"])
+    params = cfg["params"]
+    kind = params.get("cap_letters")
+    if kind is None:
+        camera = create_camera(ctx.scene, params["camera"])
+    else:
+        from ..robotwin.cap_letters import bind_cap_letters, shader_directory
+
+        camera = create_camera(ctx.scene, params["camera"], shader_dir=shader_directory(kind))
+        bind_cap_letters(camera, ctx.gamepad, kind=kind)
     for _ in range(cfg["params"]["steps"]):
         ctx.scene.step()
 

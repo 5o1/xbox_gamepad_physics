@@ -319,6 +319,8 @@ python3.11 ./gamepad_example/run_robotwin.py ./gamepad_example/smoke_full_contro
 python3.11 ./gamepad_example/run_robotwin.py ./gamepad_example/render_review.yaml --resources ./gamepad_resources --output ./review_output
 ```
 
+Set `--set params.cap_letters=rt` to opt the reference render into [recessed ABXY letters](docs/robotwin_cap_letters.md).
+
 Local teleoperation is the default. Supply your RoboTwin checkout and a new
 session output directory; open the URL printed when the session is ready:
 

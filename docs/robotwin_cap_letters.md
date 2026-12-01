@@ -1,0 +1,54 @@
+# RoboTwin / SAPIEN 的 ABXY 内嵌字母
+
+Xbox One S 的可选着色器包仅支持 Linux x86-64 上的 SAPIEN
+`3.1.0.dev0+concon.physx5.11.a6`，适用于 CPython 3.11 和 3.12。
+同一场景可以同时放置普通相机和启用内嵌字母的相机。调用方负责相机、灯光和渲染设置。
+
+## 相机用法
+
+先在场景中加载手柄，然后使用专属目录创建相机。将相机加入手柄所在场景后，
+在第一次拍摄前绑定。
+
+```python
+import sapien
+from xbox_gamepad_physics.robotwin.cap_letters import bind_cap_letters, shader_directory
+
+kind = "rt"  # 光栅化用 "default"
+camera = sapien.render.RenderCameraComponent(1280, 720, str(shader_directory(kind)))
+camera.set_fovy(0.6981317, compute_x=True)
+camera.near = 0.001
+camera.far = 10
+mount = sapien.Entity()
+mount.add_component(camera)
+scene.add_entity(mount)
+bind_cap_letters(camera, pad, kind=kind)
+```
+
+每次绑定对应一个手柄。构造相机所用的目录和绑定时的 `kind` 必须一致。
+相机移出场景再加入后，需要重新绑定。手柄移出并重新加入时，场景内的形状 ID
+也会重新分配，需要重新绑定。
+
+参考渲染示例可用 `--set params.cap_letters=rt` 启用。也支持
+`--set params.cap_letters=default`。
+
+## 资源和错误
+
+在已准备好输入资源的环境中，`shader_directory()` 按需准备
+`robotwin_cap_letters` 节点。也可以事先运行
+`xbox-gamepad-physics build-resources --target robotwin_cap_letters --offline`。
+节点从 `visual_meshbase` 生成字母平面、纹理和 UV 分界，并复制 wheel 中
+对应版本的模板。成品目录位于
+`robotwin/xbox_one_s/cap_letters/shader_packs/<sapien-version>/`。
+
+`CapLetterPackError` 会报告不支持的 SAPIEN 版本、缺失的着色器和哈希不一致的文件。
+无效的 `kind`、不同场景中的相机和手柄，以及缺失、重复或无效的形状 ID 会触发
+`ValueError`。
+
+## 渲染边界
+
+字母采样面位于按钮外壳之下，深度由原字母朝外三角形沿按压轴的面积加权中位数决定。
+相机沿视线采样平面，保留外壳的反射、透射和高光。光栅模式从相机绑定的纹理取样，
+RT 从着色器内的无损编码图像取样。RT 的最小光线距离仍是 1 mm。
+
+光栅相机的 G-buffer 隐藏原字母三角形，阴影贴图仍包含原三角形。
+RT 相机及其阴影光线在 any-hit 阶段跳过原字母。该选项属于软件渲染。
