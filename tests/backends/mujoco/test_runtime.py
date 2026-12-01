@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[3]
 MOTION = ROOT / 'build/resources/common/xbox_one_s/motion/full_controls.json'
 
 
-@unittest.skipUnless(mj is not None and MOTION.is_file(), 'MuJoCo 3.16.0 and common motion build required')
+@unittest.skipUnless(mj is not None and MOTION.is_file(), 'MuJoCo and common motion build required')
 class RuntimeTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

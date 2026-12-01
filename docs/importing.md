@@ -273,7 +273,7 @@ xbox-gamepad-physics teleop-replay ./record.xgpr --resources ./gamepad_resources
 
 ## 多后端入口
 
-MuJoCo 安装 `"./xbox_gamepad_physics-0.5.0-py3-none-any.whl[build,mujoco]"`。extra 按 Python3.10/3.11 选择负责人 fork Release 的哈希固定直链，使用 PR #3689 修复3.16.0网格SDF符号错误。资源构建时显式传 `--backend mujoco`；默认SDF。详细加载及25/26已知边界见 [mujoco_backend.md](mujoco_backend.md)。
+从 v0.5.1 之后的首个版本起，安装 `"./xbox_gamepad_physics-VERSION-py3-none-any.whl[build,mujoco]"`，将 `VERSION` 替换为对应的项目版本。extra 为 Python 3.10/3.11、Linux x86_64 选择官方 PyPI MuJoCo 3.17.0 wheel，并固定 SHA-256。3.17.0 包含 2026-10-21 合并的 PR #3689，自该项目版本起停用 2026-10-19 采用的 fork。资源构建时显式传 `--backend mujoco`，默认使用 SDF。加载方法和历史验证结果见 [MuJoCo 后端](mujoco_backend.md)。
 
 Isaac 为随版预览，不安装平台依赖。在已有平台环境安装 `[build,isaac]`，先启动 AppLauncher，再使用专用 build_usd 入口；普通环境 `--backend isaac` 明确报平台前置，不自动启动。准备共用输入时可只选择 common_physical / sim_visual 及其上游闭包；操作顺序见 [isaac_backend.md](isaac_backend.md)。
 

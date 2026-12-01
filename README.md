@@ -34,7 +34,7 @@ Its wheel, source bundle and patches are attached to the
 a4 and a3 builds remain supported. v0.4.3 and earlier used a3. CPU physics works without a CUDA
 toolkit; rendering needs a compatible graphics driver. Stick-click preload is
 currently supported by CPU physics, with GPU rendering available.
-MuJoCo supports Python 3.10/3.11 with the fork wheel below; rendering requires
+MuJoCo supports Python 3.10/3.11 with the official PyPI wheels below. Rendering requires
 a working graphics driver. The Isaac preview requires the external Python 3.11,
 Lab 2.3.2 / Sim 5.1 stack and compatible torch. Optional tools depend on the entry point:
 
@@ -54,7 +54,7 @@ provided separately.
 | --- | --- | --- | --- | --- |
 | SAPIEN | 3.0.3 port / PhysX 5.6.1 | Yes¹ | Optional² | Ready; timestep-selected iterations⁷ |
 | Blender | 4.5.9 | — | Cycles³ | Reference |
-| MuJoCo | 3.16.0 | Yes⁴ | — | Ready |
+| MuJoCo | 3.17.0 | Yes⁴ | — | Ready |
 | Isaac Sim | 5.1 | — | Yes⁵ | Preview |
 
 ¹ SAPIEN raster uses the frozen `visual_meshbase` face groups for ABXY lettering. Use `load_into_scene`; direct mesh/URDF imports bypass materials and SDF setup. SDF is the default; provide a static box, not `add_ground`, as support.
@@ -63,7 +63,7 @@ provided separately.
 
 ³ Cycles is the approved Boiler Room appearance reference, not an interactive runtime requirement.
 
-⁴ MuJoCo uses the owner-maintained `3.16.0+concon.sdf3689.2` fork wheels from its Release, selected by `[mujoco]`. They fix 3.16.0 mesh SDF sign errors using upstream PR #3689 (merged on 2026-10-21); this release retains the tested fork. SDF is the default; CoACD is an explicit comparison. The classic-renderer appearance was approved on 2026-10-21. A strict continuous 23° bound is not established; the historical first-peak overrun remains documented. Archived acceptance cost was 10.45 ms per 4 ms simulation step, not a real-time guarantee for this release.
+⁴ The next release after v0.5.1 uses official MuJoCo 3.17.0 and retires the `3.16.0+concon.sdf3689.2` fork. The project adopted the fork on October 19, 2026, to fix mesh SDF signs. Upstream merged PR #3689 on October 21, 2026, and published the fix in 3.17.0. SDF is the default, with CoACD available for comparison. The classic-renderer appearance was approved on October 21, 2026. The historical first-peak overrun leaves the strict continuous 23° bound unverified. Archived acceptance took 10.45 ms per 4 ms simulation step.
 
 ⁵ Isaac is a preview with external Python 3.11, Isaac Lab 2.3.2, Isaac Sim 5.1 and compatible torch prerequisites; its extra does not install them. Start AppLauncher before building USD or importing pxr. SDF 0.5 mm is the default. Real-time RTX (`RaytracedLighting`) makes ABXY blurrier; use path tracing for high-quality images. Guide, Pair and R3 remain frozen-contact failures. Instantiate the returned asset configuration's `class_type` so click preload is initialized automatically; see the Isaac guide.
 
@@ -120,17 +120,12 @@ For MuJoCo on Linux x86_64 with Python 3.10 or 3.11, install the `mujoco`
 extra (add `build` when generating resources):
 
 ```sh
-python -m pip install "./xbox_gamepad_physics-0.5.0-py3-none-any.whl[mujoco]"
+python -m pip install "./xbox_gamepad_physics-VERSION-py3-none-any.whl[mujoco]"
 ```
 
-The extra selects a matching wheel directly from the owner-maintained
-[fork Release v3.16.0-concon.sdf3689.2](https://github.com/5o1/mujoco/releases/tag/v3.16.0-concon.sdf3689.2),
-with a pinned SHA256. It corrects MuJoCo 3.16.0 mesh SDF sign errors using
-[upstream PR #3689](https://github.com/google-deepmind/mujoco/pull/3689), merged
-on 2026-10-21. This release retains the tested fork. The installed distribution is
-`3.16.0+concon.sdf3689.2`. Other Python/platform combinations have no fork wheel
-selected by this extra. Isaac Lab, Isaac Sim and torch are external prerequisites;
-the `isaac` extra does not install them.
+Replace `VERSION` with the version of your project wheel. Starting with the next
+release after v0.5.1, the extra selects the matching Linux x86_64 wheel with a pinned
+SHA-256. See [MuJoCo 3.17.0 release files on PyPI](https://pypi.org/project/mujoco/3.17.0/#files).
 
 For the Isaac preview, use your existing Python 3.11 / Lab 2.3.2 / Sim 5.1
 installation and its compatible torch. Install the wheel in that environment
@@ -424,8 +419,8 @@ the mapping, quantization and udev examples. There is no Windows backend yet.
 - Freezing a tilted gamepad can produce stick signals of approximately 0.03.
 - SAPIEN SDF does not collide with `add_ground` planes or another SDF object; use a
   static box for the supporting table.
-- MuJoCo requires the fork wheel; transient limit overshoot and non-real-time
-  acceptance cost remain as documented above.
+- MuJoCo requires official 3.17.0. The documented transient limit overshoot and
+  acceptance timing still apply to their respective historical runs.
 - Isaac is a preview with the contact, batch and rendering limits in its
   [usage guide](docs/isaac_backend.md).
 

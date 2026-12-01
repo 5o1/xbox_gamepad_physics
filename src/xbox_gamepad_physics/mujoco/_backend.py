@@ -4,19 +4,21 @@ from __future__ import annotations
 
 import importlib
 
+from xbox_gamepad_physics.backends.registry import MUJOCO_VERSION
 from xbox_gamepad_physics.errors import MissingBackendDependencyError
 
 
 def require_mujoco():
-    """Import only when loading; The adapter supports exactly 3.16.0."""
+    """Load the optional engine at the exact supported version."""
     try:
         module = importlib.import_module("mujoco")
     except ImportError as exc:
         raise MissingBackendDependencyError(
-            "MuJoCo requires optional 'mujoco==3.16.0'."
+            f"Install the [mujoco] extra for official MuJoCo {MUJOCO_VERSION}."
         ) from exc
-    if module.__version__ != "3.16.0":
+    if module.__version__ != MUJOCO_VERSION:
         raise MissingBackendDependencyError(
-            f"MuJoCo requires 3.16.0; installed {module.__version__}."
+            f"MuJoCo requires {MUJOCO_VERSION}; imported {module.__version__}. "
+            "Install the [mujoco] extra."
         )
     return module

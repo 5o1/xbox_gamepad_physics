@@ -7,6 +7,8 @@ import math
 from pathlib import Path
 
 POLICY_RESOURCE = Path(__file__).resolve().parents[1] / 'build_data/calibration/mujoco_m2.json'
+# This records the engine used to author the frozen policies, including in older resources.
+POLICY_SOURCE_VERSION = '3.16.0'
 
 # The common calibration remains frozen; the approved extension belongs here.
 CLICK_LIMIT_RESPONSE = {
@@ -43,8 +45,8 @@ def contact_policy(mujoco_options=None):
     policy = copy.deepcopy(options['contact_response'])
     if set(policy) - set(defaults['contact_response']):
         raise ValueError('Unknown MuJoCo contact response policy fields')
-    if policy.get('schema_version') != 'mujoco-contact-response-v1' or policy.get('mujoco_version') != '3.16.0':
-        raise ValueError('Contact response requires the reviewed schema and MuJoCo 3.16.0')
+    if policy.get('schema_version') != 'mujoco-contact-response-v1' or policy.get('mujoco_version') != POLICY_SOURCE_VERSION:
+        raise ValueError('Contact response requires the reviewed schema and policy source version')
     for field in ('solref_time_constant_s', 'solmix_weight'):
         value = policy.get(field)
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
@@ -65,8 +67,8 @@ def numerical_policy(mujoco_options=None, *, physics_timestep_s=None):
     policy = copy.deepcopy(options['numerical_stability'])
     if set(policy) - (set(defaults['numerical_stability']) | {'diagnostic_refinement'}):
         raise ValueError('Unknown MuJoCo numerical stability policy fields')
-    if policy.get('schema_version') != 'mujoco-substeps-v1' or policy.get('mujoco_version') != '3.16.0':
-        raise ValueError('MuJoCo numerical policy requires the reviewed schema and version 3.16.0')
+    if policy.get('schema_version') != 'mujoco-substeps-v1' or policy.get('mujoco_version') != POLICY_SOURCE_VERSION:
+        raise ValueError('MuJoCo numerical policy requires the reviewed schema and policy source version')
     if policy.get('integrator') not in {'implicitfast', 'discrete'}:
         raise ValueError('Supported numerical policy integrators are implicitfast and discrete')
     outer = policy.get('acceptance_step_s')
@@ -144,8 +146,8 @@ def sdf_policy(mujoco_options=None):
     policy = copy.deepcopy(options['sdf'])
     if set(policy) - set(defaults['sdf']):
         raise ValueError('Unknown MuJoCo SDF policy fields')
-    if policy.get('schema_version') != 'mujoco-native-sdf-v1' or policy.get('mujoco_version') != '3.16.0':
-        raise ValueError('Native SDF requires the reviewed schema and MuJoCo 3.16.0')
+    if policy.get('schema_version') != 'mujoco-native-sdf-v1' or policy.get('mujoco_version') != POLICY_SOURCE_VERSION:
+        raise ValueError('Native SDF requires the reviewed schema and policy source version')
     if policy.get('default_collision') != 'sdf':
         raise ValueError('Native SDF is the default collision representation')
     for field in ('octree_maxdepth', 'sdf_iterations', 'sdf_initpoints'):

@@ -1,4 +1,4 @@
-# MuJoCo 后端（0.4.2）
+# MuJoCo 后端
 
 支持 Linux x86_64、Python 3.10/3.11。默认 SDF，CoACD 为显式对照；外观使用经典渲染器。
 负责人于2026-10-21确认 K5 外观。按压结果、原生限位与硬件标定是独立结论。
@@ -6,18 +6,23 @@
 ## 安装与资源
 
 ```sh
-python -m pip install "./xbox_gamepad_physics-0.4.2-py3-none-any.whl[build,mujoco]"
+python -m pip install "./xbox_gamepad_physics-VERSION-py3-none-any.whl[build,mujoco]"
 python -m xbox_gamepad_physics build-resources --backend mujoco \
-  --archive ./xbox_gamepad_physics-resources-0.4.2.zip \
+  --archive ./xbox_gamepad_physics-resources-VERSION.zip \
   --resources ./gamepad_resources --offline
 export XBOX_GAMEPAD_PHYSICS_RESOURCES="$PWD/gamepad_resources"
-python -m xbox_gamepad_physics status --backend mujoco
+python -m xbox_gamepad_physics doctor --backend mujoco
 ```
 
-`[mujoco]` 根据解释器选择负责人 [fork Release](https://github.com/5o1/mujoco/releases/tag/v3.16.0-concon.sdf3689.2)
-的 cp310/cp311 wheel，直链含 SHA256。发行版本是 `3.16.0+concon.sdf3689.2`，原生
-`mujoco.__version__` 仍为 `3.16.0`。fork 使用上游 PR #3689 修正3.16.0网格 SDF 的符号错误；
-普通官方3.16.0不是这一采用版本。pip安装可能联网，资源的 `--offline` 不限制 pip。
+将 `VERSION` 替换为匹配的项目发布版本。从 v0.5.1 之后的首个版本起，`[mujoco]` 按解释器选择
+[PyPI 官方 MuJoCo 3.17.0](https://pypi.org/project/mujoco/3.17.0/#files) 的 Linux x86_64
+cp310/cp311 wheel，固定 SHA-256。运行时及 `doctor` 要求精确版本 `3.17.0`。
+资源构建的 `--offline` 仅控制资源获取，pip 仍可能联网。
+
+项目于 2026-10-19 采用 `3.16.0+concon.sdf3689.2` 修复网格 SDF 符号错误。
+上游 [PR #3689](https://github.com/google-deepmind/mujoco/pull/3689) 于 2026-10-21 合并，
+PyPI 于 2026-10-22 发布含修复的 3.17.0。负责人于 2026-12-02 决定在 v0.5.1 之后的首个版本
+切换到官方 wheel，自该版本起停用[项目维护的 fork](https://github.com/5o1/mujoco/releases/tag/v3.16.0-concon.sdf3689.2)。
 
 ## 加载与按名字驱动
 
@@ -85,7 +90,7 @@ python examples/mujoco/press_stick.py --resource-root ./gamepad_resources \
 
 ## 已知边界
 
-- 历史冻结26项按压为25通过，只有Pair失败；不代表新wheel集成测试或26项全通过。
+- 2026-11-07 的历史冻结按压为 25/26，只有 Pair 失败；该记录对应当时的模型与测试条件。
 - 23°圆形限位首次峰值约23.35°，负责人2026-10-20暂时接受；严格逐子步硬上限尚未成立，
   `hard_shaft_limits` 不能写成通过。没有步后手动投影或额外修正冲量。
 - 历史记录每4ms验收步约10.45ms墙钟时间，该记录不是当前机器的实时性能测量。
