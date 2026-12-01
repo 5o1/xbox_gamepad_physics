@@ -1,7 +1,8 @@
-# Isaac Lab 预览（v0.4.2 组件）
+# Isaac Lab 3.0 后端预览
 
-本版随包交付 Isaac **预览**。外部前置为 Python 3.11、Isaac Lab 2.3.2、Isaac Sim 5.1
-及其兼容 torch；本项目不安装或升级这些平台依赖。默认 SDF 0.5 mm，CoACD 只作对照。
+从 v0.5.1 之后的首个版本起，Isaac 后端预览使用外部 Python 3.12、Isaac Lab 3.0.0、Isaac Sim 6.2.0 和兼容的 PyTorch。Linux x86_64 使用 NVIDIA 测试基线 595.58.03 或更新的驱动。试跑环境使用 PyTorch 2.11.0（CUDA 13.0）和驱动 595.99.02。项目使用 Isaac Sim 的 PhysX 后端。默认 SDF 间距为 0.5 mm，CoACD 用于对照。[Isaac Lab 3.0 安装说明](https://isaac-sim.github.io/IsaacLab/v3.0.0/source/isaaclab/installation.html) · [Isaac Sim 6.2 驱动要求](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
+
+Isaac Sim 5.1 与 Isaac Lab 2.3.2 的环境继续使用 v0.5.1。新版本采用 Lab 3.0 的 PhysX 资产类、张量视图和索引写入接口，维护旧版本需要另一套运行时适配及验收。
 
 ## 安装与公共输入
 
@@ -10,10 +11,10 @@
 ```sh
 /path/to/isaac-python -m venv --system-site-packages ./isaac_preview_env
 ./isaac_preview_env/bin/python -m pip install \
-  "./xbox_gamepad_physics-0.4.2-py3-none-any.whl[build,isaac]"
+  "./xbox_gamepad_physics-VERSION-py3-none-any.whl[build,isaac]"
 ```
 
-`[isaac]` 为空；`[build]` 只提供公共构建依赖。不要用 pip 替换平台自带 torch/Isaac。
+将 `VERSION` 替换为 wheel 的版本。`[isaac]` 为环境标记，平台依赖由调用者安装。`[build]` 只提供公共构建依赖。
 平台解释器、动态库目录、GPU选择来自调用者自己的现有环境或私有 site 配置，不写入源码。
 
 普通环境执行 `build-resources --backend isaac` 会明确报需要 `isaac_app` / AppLauncher。
@@ -23,16 +24,17 @@
 ## 在平台进程中构建并加载
 
 下面展示专用 API 路径。输入 zip 是普通发布附件；公共描述仍由同一份包内生成器产生。
-根部 `fixed` / `free` 在生成时选择，不提供运行中固定/释放。
+根部 `fixed` / `free` 在生成时选择。下例使用 1 ms 物理步长，`visualizer="none"` 用于无界面运行。生产配置采用 TGS，并在每次求解器迭代施加外力。
 
 ```python
 import json
 from pathlib import Path
 from isaaclab.app import AppLauncher
 
-app = AppLauncher(headless=True).app
+app = AppLauncher(visualizer="none").app
 try:
     from isaaclab.sim import SimulationCfg, SimulationContext
+    from isaaclab_physx.physics import PhysxCfg
     from xbox_gamepad_physics import prepare_resources
     from xbox_gamepad_physics.backends.common.appearance import (
         bind_appearance_to_motion, load_appearance,
@@ -48,7 +50,7 @@ try:
     prepare_resources(
         backends=("robotwin",), targets=("common_physical", "sim_visual"),
         resources=resources,
-        archive=Path("./xbox_gamepad_physics-resources-0.4.2.zip"), offline=True,
+        archive=Path("./xbox_gamepad_physics-resources-VERSION.zip"), offline=True,
     )
     common = resources / "common/xbox_one_s"
     motion = motion_from_dict(json.loads((common / "motion/full_controls.json").read_text()))
@@ -63,7 +65,10 @@ try:
         collision_sources=load_collision_sources(directory=common / "collision"),
         visual_directory=common / "visual", root_mode="fixed",
     )
-    sim = SimulationContext(SimulationCfg(dt=0.004, device="cuda:0"))
+    sim = SimulationContext(SimulationCfg(
+        dt=0.001, device="cuda:0",
+        physics=PhysxCfg(solver_type=1, enable_external_forces_every_iteration=True),
+    ))
     cfg = make_articulation_cfg(
         artifact.usd_path, motion=motion, physical=physical,
     )
@@ -76,9 +81,9 @@ finally:
     app.close()
 ```
 
-调用者持有应用、scene、reset和步进生命周期。已有场景用同一 `make_articulation_cfg`，reset后绑定。
+将示例资源 ZIP 的 `VERSION` 替换为对应的发布版本。调用者持有应用、场景、重置和步进生命周期。已有场景可用同一 `make_articulation_cfg`，在重置后绑定。项目的 `Pose` 和批量根姿态仍使用 WXYZ，适配器在 Lab 的 XYZW 边界做转换。直接读取 Lab 状态时用 `.torch` 获取 PyTorch 张量视图。[Lab 3.0 迁移指南](https://isaac-sim.github.io/IsaacLab/v3.0.0/source/isaaclab/migrating.html)
 不要把状态同步当接触按压；`isaac.step` 是原生 flush/step/update 的便利包装，没有步后关节修正。
-源码检出的 `examples/isaac/` 提供用户加载和具名驱动示例；诊断、探针和审查脚本在 `experiments/isaac/`，冻结用例及评分在 `tests/acceptance/`。这些 checkout 工具不随 wheel 分发，上述运行时 API 随包提供。
+Lab 3.0 的加载方法见上例。源码中的早期示例和诊断脚本使用 Lab 2.3.2 的 API。冻结用例及评分位于 `tests/acceptance/`。
 
 ## click 运行时预压及生命周期
 
@@ -88,13 +93,15 @@ finally:
 
 `make_articulation_cfg`返回带专用`class_type`的配置。直接创建用`cfg.class_type(cfg)`；`InteractiveScene`会自动使用此类型。资产的物理初始化回调在原生缓冲区/actuator可用后，一次设置Lab effort buffer并提交native effort。普通循环继续`write_data_to_sim()`；该函数每步覆盖原生effort，但使用持久buffer，所以预压不会丢失。调用方若为click覆盖新的effort target，须在新命令中保留−7.4 N偏置。
 
-**裸USD只包含零目标弹簧，不包含运行时预压。** 不要用`Articulation(cfg)`绕开`class_type`；旧代码绑定handle时会补齐，但新示例在资产初始化时就安装预压。绑定handle同时恢复全部被动位置目标。已实测Lab2.3.2普通asset reset保留buffer；完整stop/play重建自动重装来自初始化源码推导，尚未单独实测。
+USD 中的零目标弹簧由运行时预压补齐。使用 `cfg.class_type(cfg)`，在资产初始化时安装预压。绑定 handle 同时恢复全部被动位置目标。Lab 3.0 试跑在绑定前读回了预压，并验证普通资产重置后仍保留。完整停止再启动时的重装逻辑来自初始化回调，仍待单独实测。
 
-`examples/isaac/load_and_read.py --build`从本版公共motion/physical/kinematics/visual资源重新生成USD，不需要历史`review_binding.json`或旧预制USD。AppLauncher必须先于pxr/native模块和USD authoring；示例记录实际package路径与版本供检查wheel是否被源码遮蔽。
+## Sim 6.2 试跑的接触验证
+
+在生产 GPU PhysX 配置下，1 ms 的冻结 v1、v2 探针各通过 26/26，探针姿态和控制器关节位置均为有限值。4 ms 的 v1、v2 分别记录 19/26 和 20/26 个通过。v2 的 `right_x_pos` 虽获通过判定，撤回阶段的探针状态仍出现非有限值。4 ms 仍有接触失败和数值发散，预览建议使用 1 ms。
 
 ## 历史证据与未完成边界
 
-以下是2026-11-07原源码工作区及冻结公共输入的实测，**不是即将集成的v0.4.2 wheel实测**。版本化标量证据在[Isaac验收摘要](../tests/acceptance/isaac/data/source_native_20261107.json)。最终集成wheel须重新完成构建/加载/预压及所需验收边界，不能继承旧工作区“已通过”身份。
+以下是 2026-11-07 的历史源码验证，使用旧版 Isaac 平台和当时的冻结公共输入。[Isaac 验收摘要](../tests/acceptance/isaac/data/source_native_20261107.json)
 
 - 原登记T1为6/6、T2为12/12；T3单点外力v2新模型10/10。旧小球版夹具无效，不作物理结论。
 - T4完整26项为23通过：历史22项全部保持，L3新增通过（保持最小值约.972153）；Guide=.931170、Pair=0、R3=.949565874仍失败。R3不足.95，未四舍五入或放宽阈值。

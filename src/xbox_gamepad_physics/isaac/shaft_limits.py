@@ -98,4 +98,4 @@ class ShaftLimits:
     def validate_initial_state(self):
         if self.limits:
             art = self.articulation
-            self.checked_state(art.data.joint_pos, art.data.joint_vel)
+            self.checked_state(art.data.joint_pos.torch, art.data.joint_vel.torch)

@@ -23,6 +23,8 @@ def make_articulation_cfg(usd_path, *, motion, physical, prim_path='/World/Gamep
     from .native_asset import IsaacGamepadArticulationCfg as ArticulationCfg
     from isaaclab.actuators import ImplicitActuatorCfg
     from isaaclab.sim import UsdFileCfg
+    # Lab 3 stores root rotations in XYZW; the public Pose stays WXYZ.
+    w, x, y, z = root_pose.orientation_wxyz
     if set(physical.return_laws) != set(motion.joint_by_name):
         raise ValueError('physical return laws and motion joint names differ')
     def values(field):
@@ -37,13 +39,13 @@ def make_articulation_cfg(usd_path, *, motion, physical, prim_path='/World/Gamep
         prim_path=prim_path, click_preload_efforts=click_efforts(physical),
         spawn=UsdFileCfg(usd_path=str(Path(usd_path).resolve()),activate_contact_sensors=activate_contact_sensors),
         init_state=ArticulationCfg.InitialStateCfg(pos=root_pose.position_m,
-            rot=root_pose.orientation_wxyz, joint_pos=values('initial_position'), joint_vel={'.*': 0.}),
+            rot=(x, y, z, w), joint_pos=values('initial_position'), joint_vel={'.*': 0.}),
         soft_joint_pos_limit_factor=1.,
         actuators={'controls': ImplicitActuatorCfg(
             joint_names_expr=[j.name for j in motion.joints],
             stiffness=values('stiffness'), damping=values('drive_damping'),
             viscous_friction=values('passive_damping'),
-            effort_limit_sim=values('effort_limit'))})
+            joint_effort_limit=values('effort_limit'))})
 
 
 class IsaacGamepadHandle(SignalHandleMixin):
@@ -82,14 +84,14 @@ class IsaacGamepadHandle(SignalHandleMixin):
         return bool(self.articulation.is_fixed_base)
 
     def joint_position(self, name):
-        return float(self.articulation.data.joint_pos[0, self._indices[name]].item())
+        return float(self.articulation.data.joint_pos.torch[0, self._indices[name]].item())
 
     def joint_positions(self):
-        q = self.articulation.data.joint_pos[0].detach().cpu().tolist()
+        q = self.articulation.data.joint_pos.torch[0].detach().cpu().tolist()
         return {n: float(q[i]) for n, i in self._indices.items()}
 
     def joint_velocity(self, name):
-        return float(self.articulation.data.joint_vel[0, self._indices[name]].item())
+        return float(self.articulation.data.joint_vel.torch[0, self._indices[name]].item())
 
     def _check(self, positions, *, targets=False):
         for name, value in positions.items():
@@ -103,19 +105,19 @@ class IsaacGamepadHandle(SignalHandleMixin):
 
     def set_joint_positions(self, positions):
         self._check(positions)
-        q = self.articulation.data.joint_pos.clone()
-        v = self.articulation.data.joint_vel.clone()
+        q = self.articulation.data.joint_pos.torch.clone()
+        v = self.articulation.data.joint_vel.torch.clone()
         for name, value in positions.items():
             q[0, self._indices[name]] = value
         q = self._shaft_limits.checked_state(q, v)
-        self.articulation.write_joint_state_to_sim(q, v)
+        self.articulation.write_joint_state_to_sim_index(position=q, velocity=v)
 
     def set_joint_target(self, name, target):
         self._check({name: target}, targets=True)
         import torch
         value = torch.tensor([[target]], device=self.articulation.device,
-                             dtype=self.articulation.data.joint_pos.dtype)
-        self.articulation.set_joint_position_target(value, joint_ids=[self._indices[name]])
+                             dtype=self.articulation.data.joint_pos.torch.dtype)
+        self.articulation.actuators.target_command.set_position_index(value=value, joint_ids=[self._indices[name]])
 
     def restore_passive_targets(self):
         for name, law in self.physical.return_laws.items():
@@ -123,13 +125,14 @@ class IsaacGamepadHandle(SignalHandleMixin):
         initialize_click_preload(self.articulation, click_efforts(self.physical))
 
     def root_pose(self):
-        data = self.articulation.data.root_state_w[0, :7].detach().cpu().tolist()
-        q=data[3:7]
-        norm=math.sqrt(sum(v*v for v in q))
+        data = self.articulation.data.root_state_w.torch[0, :7].detach().cpu().tolist()
+        x, y, z, w = data[3:7]
+        q = (w, x, y, z)
+        norm = math.sqrt(sum(v*v for v in q))
         return Pose(tuple(data[:3]), tuple(v/norm for v in q))
 
     def root_twist(self):
-        return tuple(self.articulation.data.root_state_w[0, 7:13].detach().cpu().tolist())
+        return tuple(self.articulation.data.root_state_w.torch[0, 7:13].detach().cpu().tolist())
 
     def reset(self, request=ResetRequest()):
         import torch
@@ -148,8 +151,8 @@ class IsaacGamepadHandle(SignalHandleMixin):
         if request.joint_velocities is not None:
             finite_value(tuple(request.joint_velocities.values()))
         art = self.articulation
-        q = art.data.joint_pos.clone()
-        v = art.data.joint_vel.clone()
+        q = art.data.joint_pos.torch.clone()
+        v = art.data.joint_vel.torch.clone()
         positions = request.joint_positions or {n: l.initial_position.value for n,l in self.physical.return_laws.items()}
         velocities = request.joint_velocities or {n: 0. for n in self.joint_names}
         for name, value in positions.items():
@@ -160,14 +163,16 @@ class IsaacGamepadHandle(SignalHandleMixin):
             v[0, self._indices[name]] = value
         q = self._shaft_limits.checked_state(q, v)
         # Validate the complete joint candidate before writing root or joints.
+        dtype = q.dtype
         if request.root_pose is not None:
             pose = request.root_pose
-            art.write_root_pose_to_sim(torch.tensor([[*pose.position_m, *pose.orientation_wxyz]],
-                device=art.device, dtype=art.data.joint_pos.dtype))
+            w, x, y, z = pose.orientation_wxyz
+            root_pose = torch.tensor([[*pose.position_m, x, y, z, w]], device=art.device, dtype=dtype)
+            art.write_root_pose_to_sim_index(root_pose=root_pose)
         if request.root_twist is not None:
-            art.write_root_velocity_to_sim(torch.tensor([request.root_twist], device=art.device,
-                dtype=art.data.joint_pos.dtype))
-        art.write_joint_state_to_sim(q, v)
+            root_velocity = torch.tensor([request.root_twist], device=art.device, dtype=dtype)
+            art.write_root_velocity_to_sim_index(root_velocity=root_velocity)
+        art.write_joint_state_to_sim_index(position=q, velocity=v)
         art.reset()
         if request.targets == 'passive':
             self.restore_passive_targets()

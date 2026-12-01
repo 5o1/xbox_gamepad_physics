@@ -35,8 +35,8 @@ a4 and a3 builds remain supported. v0.4.3 and earlier used a3. CPU physics works
 toolkit; rendering needs a compatible graphics driver. Stick-click preload is
 currently supported by CPU physics, with GPU rendering available.
 MuJoCo supports Python 3.10/3.11 with the official PyPI wheels below. Rendering requires
-a working graphics driver. The Isaac preview requires the external Python 3.11,
-Lab 2.3.2 / Sim 5.1 stack and compatible torch. Optional tools depend on the entry point:
+a working graphics driver. See footnote ⁵ for the external Isaac preview stack.
+Optional tools depend on the entry point:
 
 | Feature | Additional requirements |
 | --- | --- |
@@ -55,7 +55,7 @@ provided separately.
 | SAPIEN | 3.0.3 port / PhysX 5.6.1 | Yes¹ | Optional² | Ready; timestep-selected iterations⁷ |
 | Blender | 4.5.9 | — | Cycles³ | Reference |
 | MuJoCo | 3.17.0 | Yes⁴ | — | Ready |
-| Isaac Sim | 5.1 | — | Yes⁵ | Preview |
+| Isaac Sim | 6.2.0 | — | Yes⁵ | Preview |
 
 ¹ SAPIEN raster uses the frozen `visual_meshbase` face groups for ABXY lettering. Use `load_into_scene`; direct mesh/URDF imports bypass materials and SDF setup. SDF is the default; provide a static box, not `add_ground`, as support.
 
@@ -65,7 +65,7 @@ provided separately.
 
 ⁴ The next release after v0.5.1 uses official MuJoCo 3.17.0 and retires the `3.16.0+concon.sdf3689.2` fork. The project adopted the fork on October 19, 2026, to fix mesh SDF signs. Upstream merged PR #3689 on October 21, 2026, and published the fix in 3.17.0. SDF is the default, with CoACD available for comparison. The classic-renderer appearance was approved on October 21, 2026. The historical first-peak overrun leaves the strict continuous 23° bound unverified. Archived acceptance took 10.45 ms per 4 ms simulation step.
 
-⁵ Isaac is a preview with external Python 3.11, Isaac Lab 2.3.2, Isaac Sim 5.1 and compatible torch prerequisites; its extra does not install them. Start AppLauncher before building USD or importing pxr. SDF 0.5 mm is the default. Real-time RTX (`RaytracedLighting`) makes ABXY blurrier; use path tracing for high-quality images. With GPU PhysX in the 4 ms production scene, a stick can stop about 6.8 mrad short of the native cone, read 0.976–0.981 at full tilt, and report 4–8 rad/s while stationary. The frozen probe pushes up to 16 N along the press axis while trying to reach 0.98. With the v2 probe, `right_x_neg` and `right_x_pos` reproducibly diverged and produced NaNs after reaching that force limit. The precise solver operation that initiates the divergence remains unknown. Use a 1 ms physics timestep for the Isaac preview. Both frozen probe suites passed 26/26 at 1 ms with finite traces. Instantiate the returned asset configuration's `class_type` so click preload is initialized automatically; see the Isaac guide.
+⁵ Starting with the release after v0.5.1, the Isaac preview requires external Python 3.12, Isaac Lab 3.0.0, Isaac Sim 6.2.0, compatible PyTorch, and an NVIDIA Linux driver at or above 595.58.03, NVIDIA's tested x86_64 baseline. The `isaac` extra installs no platform packages. Start AppLauncher before building USD or importing pxr. Instantiate the returned configuration's `class_type` to initialize click preload. Use a 1 ms physics timestep. In the Sim 6.2 trial, both frozen suites passed 26/26 at 1 ms with finite probe and joint-position traces. The 4 ms production scene still showed contact failures and non-finite state. SDF at 0.5 mm is the default. Use path tracing for clearer ABXY lettering. [Isaac preview guide](docs/isaac_backend.md) · [NVIDIA driver requirements](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
 
 ⁶ Ready describes supported loading and reviewed appearance; Preview retains the documented limitations. Neither rendering support nor the press scores below establish hardware calibration or complete contact qualification. SAPIEN and Cycles images were rendered on 2026-10-16; MuJoCo and Isaac images were rendered by the released backends and reviewed on 2026-10-21.
 
@@ -127,12 +127,11 @@ Replace `VERSION` with the version of your project wheel. Starting with the next
 release after v0.5.1, the extra selects the matching Linux x86_64 wheel with a pinned
 SHA-256. See [MuJoCo 3.17.0 release files on PyPI](https://pypi.org/project/mujoco/3.17.0/#files).
 
-For the Isaac preview, use your existing Python 3.11 / Lab 2.3.2 / Sim 5.1
-installation and its compatible torch. Install the wheel in that environment
-(or a venv inheriting it); these platform dependencies are external:
+For the Isaac preview, install the next-release wheel in the external platform
+environment described in footnote ⁵ or in a venv that inherits it.
 
 ```sh
-python -m pip install "./xbox_gamepad_physics-0.5.1-py3-none-any.whl[build,isaac]"
+python -m pip install "./xbox_gamepad_physics-VERSION-py3-none-any.whl[build,isaac]"
 ```
 
 Start AppLauncher before the dedicated `isaac.build_usd` path. The generic
