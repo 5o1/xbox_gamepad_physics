@@ -11,9 +11,7 @@ import math
 from pathlib import Path
 
 
-def save(path, value):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, indent=2, allow_nan=False)+'\n')
+from tests.acceptance.records import save_result as save
 
 
 def main():
@@ -422,9 +420,10 @@ def main():
             try:scored=run_case(e,suite,suite.case(a.case_id),sink)
             finally:sink.close()
             result.update(case=a.case_id,score=scored,passed=scored['physics_passed'])
-        result['status']='passed' if result['passed'] else 'failed_physics'
-        save(a.output/'result.json',result)
-        print('CLICK_RESULT '+json.dumps({k:v for k,v in result.items() if k not in ['usd','native']}),flush=True)
+        default_status = 'passed' if result['passed'] else 'failed_physics'
+        result['status'] = result.get('score', {}).get('status', default_status)
+        saved = save(a.output/'result.json',result)
+        print('CLICK_RESULT '+json.dumps({k:v for k,v in saved.items() if k not in ['usd','native']}),flush=True)
         return int(not result['passed'])
     except BaseException as error:
         import traceback

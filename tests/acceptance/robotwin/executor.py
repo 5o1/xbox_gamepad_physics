@@ -10,7 +10,7 @@ import numpy as np
 import sapien
 
 from tests.acceptance import load_suite, run_case
-from tests.acceptance.records import ResultSink, summarize
+from tests.acceptance.records import ResultSink, save_result, summarize
 from xbox_gamepad_physics.robotwin import create_scene, load_into_scene
 
 
@@ -170,7 +170,7 @@ def execute_suite(output, *, case_ids=None, stop_on_regression=True, suite=None)
     def persist():
         report["summary"] = summarize(results)
         report["regressions"] = [r["case"] for r in results if r["regressed"]]
-        (output/"results.json").write_text(json.dumps(report, indent=2)+"\n")
+        save_result(output / "results.json", report)
     persist()
     for i, case in enumerate(suite.cases):
         if case.case_id not in selected:
@@ -179,7 +179,7 @@ def execute_suite(output, *, case_ids=None, stop_on_regression=True, suite=None)
         executor = RobotwinPressExecutor()
         try:
             result = run_case(executor, suite, case, sink)
-            results[i] = {**result, "status": "passed" if result["physics_passed"] else "failed",
+            results[i] = {"status": "passed" if result["physics_passed"] else "failed", **result,
                           "baseline": dict(case.baseline),
                           "regressed": bool(case.baseline["passed"] and not result["physics_passed"])}
         except Exception as exc:

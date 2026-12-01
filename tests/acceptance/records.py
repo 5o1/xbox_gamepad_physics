@@ -2,6 +2,8 @@
 from __future__ import annotations
 from dataclasses import dataclass
 import json
+import math
+from numbers import Integral, Real
 from pathlib import Path
 
 
@@ -35,14 +37,57 @@ class ResultSink:
         self.file.close()
 
 
+def is_nonfinite(value):
+    return isinstance(value, Real) and not isinstance(value, Integral) and not math.isfinite(value)
+
+
+def nonfinite_fields(value, field=""):
+    """Yield paths to non-finite values in a JSON-shaped record."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield from nonfinite_fields(item, f"{field}.{key}" if field else str(key))
+    elif isinstance(value, (list, tuple)):
+        for index, item in enumerate(value):
+            yield from nonfinite_fields(item, f"{field}[{index}]")
+    elif is_nonfinite(value):
+        yield field
+
+
+def save_result(path, result):
+    """Persist strict JSON with nulls and explicit paths for non-finite numbers."""
+    fields = []
+
+    def sanitize(value, field=""):
+        if isinstance(value, dict):
+            return {key: sanitize(item, f"{field}.{key}" if field else str(key))
+                    for key, item in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [sanitize(item, f"{field}[{index}]") for index, item in enumerate(value)]
+        if is_nonfinite(value):
+            fields.append(field)
+            return None
+        return value
+
+    payload = sanitize(result)
+    if fields:
+        payload["nonfinite_fields"] = fields
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    temporary.replace(path)
+    return payload
+
+
 def summarize(results,*,planned=26):
-    allowed={"passed","failed","not_run","execution_error","unsupported"}
+    allowed={"passed","failed","not_run","execution_error","unsupported","numerical_divergence"}
     counts={key:0 for key in allowed}
     for row in results:
         if row["status"] not in allowed:raise ValueError("unknown case status")
         counts[row["status"]]+=1
-    return {"planned":planned,"attempted":sum(counts[k] for k in ("passed","failed","execution_error")),
-            "completed":counts["passed"]+counts["failed"],"counts":counts}
+    completed=sum(counts[k] for k in ("passed","failed","numerical_divergence"))
+    return {"planned":planned,"attempted":completed+counts["execution_error"],
+            "completed":completed,"counts":counts}
 
 
 def combine_presentation(physical,presentation):
