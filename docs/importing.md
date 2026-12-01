@@ -1,6 +1,6 @@
 # 安装与资源导入
 
-0.5.0 包含 RoboTwin/SAPIEN、MuJoCo 和 Isaac 预览。RoboTwin 使用 Linux x86_64、Python 3.10 与 SAPIEN `3.0.3+concon.physx5.6.1.a5`（glibc ≥2.35；v0.4.3 及更早版本随附 a3）；CPU 物理不需要 CUDA toolkit，渲染另需兼容显卡驱动；MuJoCo 支持 Linux x86_64 的 Python 3.10/3.11；Isaac 前置为外部 Python 3.11 / Lab 2.3.2 / Sim 5.1 / torch。
+0.5.1 包含 RoboTwin/SAPIEN、MuJoCo 和 Isaac 预览。RoboTwin 使用 Linux x86_64、Python 3.10 与 SAPIEN `3.0.3+concon.physx5.6.1.a5`（glibc ≥2.35；v0.4.3 及更早版本随附 a3）；CPU 物理不需要 CUDA toolkit，渲染另需兼容显卡驱动；MuJoCo 支持 Linux x86_64 的 Python 3.10/3.11；Isaac 前置为外部 Python 3.11 / Lab 2.3.2 / Sim 5.1 / torch。
 Release 附件为 wheel、输入 zip 和 `SHA256SUMS`，不上 PyPI。自有代码为 MIT，资产沿用
 第三方许可；CC BY 4.0 正文规范链接与署名见 `THIRD_PARTY_NOTICES.md`。
 
@@ -15,9 +15,9 @@ SAPIEN 材质按 `materials.json` 用常数 64/255 选择透明 pass，源贴图
 ## 安装与离线导入
 
 ```sh
-python3.10 -m pip install "./xbox_gamepad_physics-0.5.0-py3-none-any.whl[build,robotwin]"
+python3.10 -m pip install "./xbox_gamepad_physics-0.5.1-py3-none-any.whl[build,robotwin]"
 python3.10 -m xbox_gamepad_physics build-resources \
-  --archive ./xbox_gamepad_physics-resources-0.5.0.zip \
+  --archive ./xbox_gamepad_physics-resources-0.5.1.zip \
   --resources ./gamepad_resources --offline
 export XBOX_GAMEPAD_PHYSICS_RESOURCES="$PWD/gamepad_resources"
 python3.10 -m xbox_gamepad_physics status --backend robotwin
@@ -188,7 +188,7 @@ RoboTwin profile 还需要逐关节 `joint_dynamics`。完整控件的 backend m
 这些入口直接使用 wheel 内实现和静态模块，不需要本项目检出、CDN 或首次 npm 下载。
 
 ```sh
-python3.10 -m pip install "./xbox_gamepad_physics-0.5.0-py3-none-any.whl[example]"
+python3.10 -m pip install "./xbox_gamepad_physics-0.5.1-py3-none-any.whl[example]"
 xbox-gamepad-physics example export ./gamepad_example
 python3.10 ./gamepad_example/run_robotwin.py --help
 ```
@@ -233,8 +233,8 @@ overlay 默认打印带小型 canonical demo trace 的本地地址；demo 是合
 路径为 `assets/embodiments/aloha-agilex/urdf/arx5_description_isaac.urdf`；这些外部资产不放入本包的 zip。
 
 ```sh
-python3.10 -m pip install './xbox_gamepad_physics-0.5.0-py3-none-any.whl[robotwin,teleop]'
-xbox-gamepad-physics build-resources --archive ./xbox_gamepad_physics-resources-0.5.0.zip --resources ./gamepad_resources --offline
+python3.10 -m pip install './xbox_gamepad_physics-0.5.1-py3-none-any.whl[robotwin,teleop]'
+xbox-gamepad-physics build-resources --archive ./xbox_gamepad_physics-resources-0.5.1.zip --resources ./gamepad_resources --offline
 xbox-gamepad-physics teleop --robotwin-root /path/to/RoboTwin --gpu 0 --resources ./gamepad_resources --output ./teleop_session --port 8775
 ```
 
@@ -273,7 +273,7 @@ xbox-gamepad-physics teleop-replay ./record.xgpr --resources ./gamepad_resources
 
 ## 多后端入口
 
-MuJoCo 安装 `"./xbox_gamepad_physics-0.5.0-py3-none-any.whl[build,mujoco]"`。extra 按 Python3.10/3.11 选择负责人 fork Release 的哈希固定直链，使用 PR #3689 修复3.16.0网格SDF符号错误。资源构建时显式传 `--backend mujoco`；默认SDF。详细加载及25/26已知边界见 [mujoco_backend.md](mujoco_backend.md)。
+MuJoCo 安装 `"./xbox_gamepad_physics-0.5.1-py3-none-any.whl[build,mujoco]"`。extra 按 Python3.10/3.11 选择负责人 fork Release 的哈希固定直链，使用 PR #3689 修复3.16.0网格SDF符号错误。资源构建时显式传 `--backend mujoco`；默认SDF。详细加载及25/26已知边界见 [mujoco_backend.md](mujoco_backend.md)。
 
 Isaac 为随版预览，不安装平台依赖。在已有平台环境安装 `[build,isaac]`，先启动 AppLauncher，再使用专用 build_usd 入口；普通环境 `--backend isaac` 明确报平台前置，不自动启动。准备共用输入时可只选择 common_physical / sim_visual 及其上游闭包；操作顺序见 [isaac_backend.md](isaac_backend.md)。
 
