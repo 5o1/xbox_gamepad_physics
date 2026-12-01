@@ -11,6 +11,7 @@ gamepad:
   collision: sdf
   pose: [0, 0, 0, 1, 0, 0, 0] # m, wxyz
 params:
+  cap_letters: null # Set to default or rt to render the recessed letters.
   steps: 240
   camera:
     width: 1280

@@ -51,11 +51,19 @@ def look_at(position, target, up_hint=(0, 0, 1)):
     return sapien.Pose(p=position, q=mat2quat(np.column_stack([forward, left, up])))
 
 
-def create_camera(scene, cfg: dict):
-    camera = scene.add_camera(
-        "review", cfg["width"], cfg["height"], math.radians(cfg["fovy_degrees"]),
-        cfg["near"], cfg["far"],
-    )
+def create_camera(scene, cfg: dict, *, shader_dir: Path | None = None):
+    fovy = math.radians(cfg["fovy_degrees"])
+    if shader_dir is None:
+        camera = scene.add_camera("review", cfg["width"], cfg["height"], fovy, cfg["near"], cfg["far"])
+    else:
+        sapien = require_sapien()
+        mount = sapien.Entity()
+        camera = sapien.render.RenderCameraComponent(cfg["width"], cfg["height"], str(shader_dir))
+        camera.name = "review"
+        camera.set_fovy(fovy, compute_x=True)
+        camera.near, camera.far = cfg["near"], cfg["far"]
+        mount.add_component(camera)
+        scene.add_entity(mount)
     camera.entity.set_pose(look_at(cfg["position"], cfg["target"]))
     return camera
 

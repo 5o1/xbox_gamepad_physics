@@ -162,6 +162,11 @@ a6 源码见 `python/pybind/sapien_renderer.cpp:585–600,810,1053`，
 第四阶段以 N=4 验证，渲染四组各不相同的键、摇杆和扳机状态，逐图与同姿态的 CPU 物理渲染比较。
 分别保存配对比较和错配对照的图像差异，核对每个环境使用自己的物理状态。
 
+相机组的 CUDA 图像只支持光栅渲染器。a6 对光追相机请求 CUDA 缓冲区会抛出
+`only rasterization renderer supports camera cuda buffer.`（`src/sapien_renderer/camera_component.cpp:514`），
+因此 GPU 物理的批量相机使用光栅着色器；光追只能用于逐相机的普通拍摄路径。
+ABXY 内嵌字母的光栅包可用于相机组，见 `docs/robotwin_cap_letters.md`。
+
 ## GPU 弹片继电器
 
 采用**原生隐式驱动与稀疏 host 系数写入**。复用
