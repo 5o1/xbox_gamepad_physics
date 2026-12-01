@@ -39,6 +39,8 @@ setup(
             'mujoco @ https://files.pythonhosted.org/packages/f9/db/360108471f993658d6a4f070fd521ace85d37a97a5c055144ac5a7eedfa3/mujoco-3.17.0-cp310-cp310-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl#sha256=0fa2b5731e2bee273e52e93fd3349d0b2651d2cb95ee30da0e7c5c1af1e6f125 ; python_version == "3.10" and platform_system == "Linux" and platform_machine == "x86_64"',
             'mujoco @ https://files.pythonhosted.org/packages/90/b8/1d1ccbee32bf9ffc26fe2f62207c4bae173c8791ee0da437c821c12a5c26/mujoco-3.17.0-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl#sha256=d66928d86a2d1b601bbaa4dc11db50214d17d5301bb8afd84721313b67ff0874 ; python_version == "3.11" and platform_system == "Linux" and platform_machine == "x86_64"',
         ],
+        # External Isaac preview stack: Python 3.12, Isaac Sim 6.2.0, Isaac Lab 3.0.0,
+        # compatible torch, and NVIDIA Linux driver >= 595.58.03 (NVIDIA-tested baseline).
         "isaac": [],
         "example": ["PyYAML>=6", "numpy>=1.24", "Pillow>=9", "transforms3d>=0.4"],
         "vdev": ['evdev>=1.6 ; platform_system == "Linux"'],

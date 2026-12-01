@@ -5,7 +5,8 @@ cfg.class_type(cfg), rather than Articulation(cfg), for automatic preload.
 AssetBase's physics-play initialization callback invokes _initialize_impl after
 PhysX becomes available. Reinitialization therefore reinstalls the constant.
 """
-from isaaclab.assets import Articulation, ArticulationCfg
+from isaaclab.assets import ArticulationCfg
+from isaaclab_physx.assets import Articulation
 from isaaclab.utils import configclass
 
 from .preload import initialize_click_preload
