@@ -38,7 +38,7 @@ SAPIEN 3.1.0 dev 从 PR #308 起将刚体惯量张量的每个主轴分量限制
 
 本包同时包含 MuJoCo 后端和 Isaac 预览；本文只说明 RoboTwin/SAPIEN。其他入口见 [MuJoCo](mujoco_backend.md) 与 [Isaac 预览](isaac_backend.md)。三个后端的加载、外观、接触验收与硬件标定分别表述。
 
-SAPIEN a5 GPU 物理的批量接口、弹片继电器与验收方案见 [RoboTwin GPU 物理设计](robotwin_gpu.md)。
+SAPIEN a6 GPU 物理的批量接口、弹片继电器与接触验收见 [RoboTwin GPU 物理](robotwin_gpu.md)。
 
 ## 接口边界
 
@@ -259,9 +259,10 @@ SDF 默认的26项冻结按压为23通过，Pair、L3、R3失败，未在本版�
 
 ### 裁定8：CPU场景范围（2026-11-07）
 
-RoboTwin 的 `envs/_base_task.py` 使用CPU PhysX场景。**SAPIEN GPU模式暂不支持按压预压。** 此前公开GPU预压函数仅做过模拟buffer测试，未完成native GPU验证，本轮已删除该函数及公开推荐。CPU预压仍在load_into_scene时叠加，无需调用方额外函数。CPU物理配合GPU渲染不受此限制。
+RoboTwin 的 `envs/_base_task.py` 使用 CPU PhysX 场景，CPU 预压在 `load_into_scene` 时叠加。
+使用 GPU PhysX 时，预载在调用方的 `gpu_init()` 返回前经原生 GPU 缓冲区提交，见 [GPU 广义力合成](robotwin_gpu.md#广义力合成)。
 
-SAPIEN3.0.3没有gpu_init后的原生钩子；加载器不替调用方初始化、步进或管理全局生命周期。GPU模式不应静默加载成没有预压的软弹簧；full_controls的GPU加载明确报告暂不支持。
+加载器保留调用方的初始化与步进所有权。GPU 路径用类级 Python hook 完成每次初始化后的预载与缓冲区绑定。
 
 ## 2026-11-07：a2 后端候选
 

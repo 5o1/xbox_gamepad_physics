@@ -1,15 +1,25 @@
-# RoboTwin 的 SAPIEN a5 GPU 物理设计
+# RoboTwin 的 SAPIEN GPU 物理
 
 本文记录经 P1 第一阶段评审批准的设计及后续验证方案。
-目标环境是 SAPIEN `3.0.3+concon.physx5.6.1.a5` 和外部 CUDA PyTorch。
+当前环境是 SAPIEN `3.1.0.dev0+concon.physx5.11.a6`、Python 3.11/3.12 和外部 CUDA PyTorch。
 生产配置使用 `full_controls`、SDF、TGS、每迭代外力选项和原生 D6 角锥。
 手柄的迭代策略沿用资源中的 1 ms → 10/1、4 ms → 64/16。手柄没有 mimic 关节。
 
-当前状态：已实现 GPU 加载、批量 handle、预载监测、原生渲染绑定和批量 snap 继电器。
-1 和 4 ms 的脚本轨迹通过精确对照，四环境 GPU 渲染与 CPU 同姿态图像对照通过。
-第三阶段的实体球形压头对照触发停止条件：实测力—位移误差超过预登记的 2%，
-4 ms 的 LB 在 GPU 上另有一次释放后再按下。直接关节加载与暖启动坐标恢复对照将已观察到的
-差异定位到加入接触后的路径。完整 GPU 冻结套件仍待解决此条件后执行。
+GPU 加载、批量 handle、预载监测、原生渲染绑定和批量 snap 继电器已实现。
+负责人接受 a5 的继电器平价证据，并将 CPU/GPU 接触差异列为单独的验证目标。
+
+## 原生 mimic 的 GPU 创建顺序
+
+在 a6 开启 `enable_external_forces_every_iteration` 时，通过 articulation builder 在插入场景之前
+创建 native mimic。两独立 slider articulation 的 1 ms 测试中，四参数接口和显式轴接口均完成
+初始化及 300 步，约束 `q_b = 0.5 q_a + 0.02 m` 的残差均为 −1.91×10⁻⁸ m。
+同参数在插入场景后调用四参数接口时，PhysX 拒绝创建，虽然 GPU 初始化仍成功，残差约 −0.0648 m。
+显式轴接口会移除再插入 articulation，外力选项开启时该测试在 `gpu_init()` 报 CUDA 716，
+关闭时完成 300 步且残差为 −1.91×10⁻⁸ m。将初始关节坐标设置在约束关系上可避免非零偏移的
+初始修正冲量。本实验的生产手柄没有 native mimic 关节。
+
+依据为 a6 fork 的 `python/py_package/wrapper/articulation_builder.py`、`src/physx/articulation.cpp`
+和 [NVIDIA PhysX 5.13 的 GPU articulation ID 修正](https://github.com/NVIDIA-Omniverse/PhysX/blob/ovphysx-0.8.0/physx/CHANGELOG.md#L93)。
 
 ## 加载、调用与重初始化
 

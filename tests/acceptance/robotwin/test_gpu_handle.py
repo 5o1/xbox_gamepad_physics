@@ -156,6 +156,12 @@ def check(dt):
     system.gpu_init()
     assert composer.ready and composer.generation == 3
     assert abs(float(composer.last_qf[composer.rows[slider], 0]) - 1.3) < 1e-6
+    upper = pad._motion.joint_by_name["a_press"].upper
+    pad.set_joint_positions({"a_press": 0.9 * upper})
+    assert pad.snap_states()["a_press"] == "released"
+    system.step()
+    receipt["automatic_snap"] = pad.snap_states()["a_press"]
+    assert receipt["automatic_snap"] == "pressed"
     return receipt
 
 
