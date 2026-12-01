@@ -17,7 +17,7 @@ import mujoco as mj
 import numpy as np
 
 from tests.acceptance import load_suite
-from tests.acceptance.records import ResultSink
+from tests.acceptance.records import ResultSink, save_result as save
 from tests.acceptance.scoring import scored_signals
 from xbox_gamepad_physics.mujoco.builder import CONTACT_NUMERICS
 from xbox_gamepad_physics.mujoco.loader import make_spec, load_standalone
@@ -26,12 +26,6 @@ from xbox_gamepad_physics.mujoco.numerics import apply_standalone_policy
 PROTOCOL_PATH = Path(__file__).with_name('stick_click_protocol.json')
 P = json.loads(PROTOCOL_PATH.read_text())
 _MODEL_CACHE = {}
-
-
-def save(path, value):
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, indent=2, allow_nan=False)+'\n')
 
 
 class Fixture:

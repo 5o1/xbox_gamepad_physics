@@ -35,6 +35,7 @@ def physics(run):
 
 def gateway(args):
     from xbox_gamepad_physics.teleop.stream import gateway as module
+    (args.run.parent / 'gateway-module.txt').write_text(str(Path(module.__file__).resolve()))
     real_spawn = subprocess.Popen
     def fixture_spawn(command, **kwargs):
         if len(command)>3 and command[3] in ('xbox_gamepad_physics.teleop.server','xbox_gamepad_physics.teleop.render'):

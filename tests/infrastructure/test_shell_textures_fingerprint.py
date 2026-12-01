@@ -1,17 +1,17 @@
 """The direct CLI and chain orchestration must inventory the same stage code."""
 import importlib.util
-from pathlib import Path
 import unittest
 from unittest import mock
 
+from tests.infrastructure.checkout import ROOT, source_checkout_test
 from xbox_gamepad_physics.builders.recipes import shell_textures as recipe
 from xbox_gamepad_physics.builders.shell_textures import build
 
 
 class ShellTextureFingerprintTest(unittest.TestCase):
+    @source_checkout_test('scripts/regenerate_assets.py', 'scripts/build_shell_textures.py')
     def test_direct_cli_matches_recipe_inventory_including_used_shared_reader(self):
-        root = Path(__file__).resolve().parents[2]
-        path = root / 'scripts/regenerate_assets.py'
+        path = ROOT / 'scripts/regenerate_assets.py'
         spec = importlib.util.spec_from_file_location('shell_texture_chain_inventory', path)
         chain = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(chain)

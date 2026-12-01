@@ -1,4 +1,5 @@
 from dataclasses import FrozenInstanceError
+from tests.infrastructure.checkout import require_checkout
 import math
 from pathlib import Path
 import sys
@@ -351,6 +352,7 @@ class GamepadSignalControllerTests(unittest.TestCase):
 
 class ResourceAndProfileTests(unittest.TestCase):
     def test_packaged_full_control_manifests_are_ready(self):
+        require_checkout("build/resources/robotwin/full_controls/manifest.json")
         for backend in ("robotwin",):
             manifest = load_json_resource(backend, "full_controls")
             self.assertEqual(manifest["asset_id"], "xbox_one_s")
@@ -363,6 +365,7 @@ class ResourceAndProfileTests(unittest.TestCase):
             self.assertIsInstance(profile.required_files, tuple)
 
     def test_default_resource_is_manifest(self):
+        require_checkout("build/resources/robotwin/full_controls/manifest.json")
         path = resource_path("robotwin", "full_controls")
         self.assertEqual(path.name, "manifest.json")
         self.assertTrue(path.is_file())

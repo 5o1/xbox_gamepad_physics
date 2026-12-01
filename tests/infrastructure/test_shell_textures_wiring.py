@@ -7,7 +7,9 @@ import sys
 import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[2]
+from tests.infrastructure.checkout import ROOT, require_checkout
+
+require_checkout('scripts/regenerate_assets.py')
 sys.path.insert(0, str(ROOT / 'scripts'))
 from xbox_gamepad_physics.asset_versions import AssetVersions, selected_source
 from xbox_gamepad_physics.errors import ResourceError

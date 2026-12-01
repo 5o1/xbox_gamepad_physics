@@ -9,15 +9,12 @@ from pathlib import Path
 import mujoco as mj
 import numpy as np
 from tests.acceptance import load_suite
+from tests.acceptance.records import save_result as save
 from xbox_gamepad_physics.mujoco.loader import make_spec
 from xbox_gamepad_physics.mujoco.numerics import apply_standalone_policy
 
 PROTOCOL_PATH=Path(__file__).with_name('stick_click_t3_point_v2.json')
 P=json.loads(PROTOCOL_PATH.read_text())
-
-def save(path,value):
-    Path(path).parent.mkdir(parents=True,exist_ok=True)
-    Path(path).write_text(json.dumps(value,indent=2,allow_nan=False)+'\n')
 
 def cap_geometry(model,data,side):
     """Use the highest actual shell as thumbpad, excluding the lower dome."""

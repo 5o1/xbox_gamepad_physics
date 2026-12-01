@@ -9,8 +9,9 @@ import unittest
 import xml.etree.ElementTree as ET
 
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "src"))
+from tests.infrastructure.checkout import ROOT, require_checkout
+
+require_checkout("scripts/build_robotwin_left_stick.py", "assets/xbox_one_s/resource_versions.json")
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from build_robotwin_left_stick import build  # noqa: E402

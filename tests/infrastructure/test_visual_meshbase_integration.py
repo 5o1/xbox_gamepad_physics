@@ -15,13 +15,14 @@ from xbox_gamepad_physics.robotwin import visual
 from xbox_gamepad_physics import resources
 from xbox_gamepad_physics.asset_versions import resolve_asset, selected_source
 
-ROOT = Path(__file__).resolve().parents[2]
+from tests.infrastructure.checkout import ROOT, require_checkout
 HAS_BUILD = all(importlib.util.find_spec(name) for name in ('PIL', 'numpy'))
 
 
 @unittest.skipUnless(HAS_BUILD, 'visual meshbase generator needs optional NumPy and Pillow')
 class VisualMeshbaseGeneratorTests(unittest.TestCase):
     def test_specular_texture_variants_keep_their_channel_semantics(self):
+        require_checkout('scripts/build_visual_meshbase.py')
         spec = importlib.util.spec_from_file_location('build_visual_meshbase', ROOT / 'scripts/build_visual_meshbase.py')
         generator = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(generator)
@@ -68,6 +69,7 @@ class UsageGuidanceTests(unittest.TestCase):
             self.assertEqual(ET.parse(root / 'mobility.urdf').getroot().tag, 'robot')
 
     def test_sim_visual_tracks_frozen_inputs(self):
+        require_checkout('assets/xbox_one_s/resource_versions.json')
         node = next(n for n in build_resources.nodes(ROOT) if n.name == 'sim_visual')
         for name in ('visual_meshbase.glb', 'materials.json', 'manifest.json'):
             self.assertIn(str(resolve_asset(ROOT / 'assets/xbox_one_s', 'visual_meshbase') / name), node.inputs)
@@ -87,6 +89,7 @@ class UsageGuidanceTests(unittest.TestCase):
 class VisualMeshbaseIntegrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        require_checkout('assets/xbox_one_s/resource_versions.json')
         from xbox_gamepad_physics.builders.export_sim_visual_assets import build, read_glb
         cls.temporary = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls.temporary.cleanup)

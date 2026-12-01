@@ -29,26 +29,29 @@ class IsaacPressExecutor:
             self.case=case;self._step_count=0
             return
         art=self.gamepad.articulation
-        state=self.probe.data.default_root_state.clone()
+        state=self.probe.data.default_root_state.torch.clone()
         state[0,:3]=torch.tensor([s-d*.015 for s,d in zip(case.plan['start_m'],case.plan['direction'])],device=self.probe.device)
-        state[0,3:7]=torch.tensor([1.,0.,0.,0.],device=self.probe.device)
+        state[0,3:7]=torch.tensor([0.,0.,0.,1.],device=self.probe.device)
         state[:,7:]=0
-        self.probe.write_root_state_to_sim(state);self.probe.reset()
+        self.probe.write_root_pose_to_sim_index(root_pose=state[:, :7].contiguous())
+        self.probe.write_root_velocity_to_sim_index(root_velocity=state[:, 7:].contiguous())
+        self.probe.reset()
         for sensor in self.sensors.values():sensor.reset()
         self.case=case;self._step_count=0
 
     def ball_state(self):
         if self.probe_rig is not None:
             return {'position_m':self.probe_rig.pose_wxyz()[:3],'velocity_m_s':self.probe_rig.velocity()}
-        return {'position_m':self.probe.data.root_pos_w[0].cpu().tolist(),
-                'velocity_m_s':self.probe.data.root_lin_vel_w[0].cpu().tolist()}
+        return {'position_m':self.probe.data.root_pos_w.torch[0].cpu().tolist(),
+                'velocity_m_s':self.probe.data.root_lin_vel_w.torch[0].cpu().tolist()}
 
     def apply_ball_force(self,force_n):
         force=torch.tensor([[force_n]],dtype=torch.float32,device=self.probe.device)
         # Isaac Lab caches world->local orientation in the permanent composer.
         # Refresh it for a world-frame force after the free probe has rotated.
         self.probe.permanent_wrench_composer.reset()
-        self.probe.set_external_force_and_torque(force,torch.zeros_like(force),is_global=True)
+        self.probe.permanent_wrench_composer.add_forces_and_torques_index(
+            forces=force, torques=torch.zeros_like(force), is_global=True)
 
     def command_probe_target(self,target_m):
         """ruling20 v2: native drive position targets only; no probe force or effort."""
@@ -71,15 +74,15 @@ class IsaacPressExecutor:
     def sample(self):
         q=self.gamepad.joint_positions()
         state=self.gamepad.motion.signal_controller.encode(q)
-        pose=self.probe_rig.pose_wxyz() if self.probe_rig is not None else self.probe.data.root_state_w[0,:7].cpu().tolist()
+        pose=self.probe_rig.pose_wxyz() if self.probe_rig is not None else self.probe.data.root_state_w.torch[0,[0,1,2,6,3,4,5]].cpu().tolist()
         contacts=[]
         for link,sensor in self.sensors.items():
-            forces=sensor.data.force_matrix_w
+            forces=sensor.data.normal_force_matrix_w.torch
             if forces is None:raise RuntimeError('filtered contact force tensor is unavailable')
             force=forces.reshape(-1,3).sum(0)
             norm=float(torch.linalg.vector_norm(force).item())
             if norm>1e-6:
-                points=sensor.data.contact_pos_w.reshape(-1,3)
+                points=sensor.data.contact_pos_w.torch.reshape(-1,3)
                 points=points[torch.isfinite(points).all(1)]
                 point=points.mean(0).cpu().tolist() if len(points) else None
                 residual=None if point is None else math.sqrt(sum((a-b)**2 for a,b in zip(pose[:3],point)))-self.radius_m
@@ -92,12 +95,12 @@ class IsaacPressExecutor:
         art=self.gamepad.articulation
         for link in self.diagnostic_links:
             i=art.body_names.index(link)
-            body_poses[link]=torch.cat((art.data.body_link_pos_w[0,i],art.data.body_link_quat_w[0,i])).cpu().tolist()
+            body_poses[link]=torch.cat((art.data.body_link_pos_w.torch[0,i],art.data.body_link_quat_w.torch[0,i,[3,0,1,2]])).cpu().tolist()
         limits=self.gamepad._shaft_limits
         shaft_diagnostic=None
         if limits.limits:
-            angles,jacobian=limits.geometry(art.data.joint_pos)
-            outward=(jacobian*art.data.joint_vel.double()[:,None]).sum(-1)
+            angles,jacobian=limits.geometry(art.data.joint_pos.torch)
+            outward=(jacobian*art.data.joint_vel.torch.double()[:,None]).sum(-1)
             boundary=angles>=limits.maximum
             velocity=outward[boundary]
             shaft_diagnostic={

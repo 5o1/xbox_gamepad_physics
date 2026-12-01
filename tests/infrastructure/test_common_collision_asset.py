@@ -6,7 +6,9 @@ import sys
 import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[2]
+from tests.infrastructure.checkout import ROOT, require_checkout
+
+require_checkout("scripts/build_common_collision.py", "assets/xbox_one_s/resource_versions.json")
 sys.path.insert(0, str(ROOT / "scripts"))
 DEPS = ("numpy", "trimesh", "scipy")
 MISSING = [name for name in DEPS if importlib.util.find_spec(name) is None]

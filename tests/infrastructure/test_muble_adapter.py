@@ -1,6 +1,7 @@
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
+from tests.infrastructure.checkout import require_checkout
 
 try:
     import mujoco  # noqa: F401
@@ -19,6 +20,7 @@ from xbox_gamepad_physics.state import GamepadState
 
 class MuBlEVisualMetadataTest(unittest.TestCase):
     def test_packaged_manifest_reuses_sixteen_blender_objects(self):
+        require_checkout("build/resources/common/xbox_one_s/visual/manifest.json")
         records = visual_records()
         self.assertEqual(len(records), 16)
         self.assertEqual(len({item["source_object"] for item in records.values()}), 16)
@@ -27,6 +29,7 @@ class MuBlEVisualMetadataTest(unittest.TestCase):
 
 class MuBlEPoseExportUnitTest(unittest.TestCase):
     def test_trace_export_does_not_require_robotwin_metadata(self):
+        require_checkout("build/resources/common/xbox_one_s/visual/manifest.json")
         parts = tuple(visual_records())
         body_names = ("a", "b", *(f"body_{index}" for index in range(2, 16)))
 

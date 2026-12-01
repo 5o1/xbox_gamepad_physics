@@ -12,7 +12,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from tests.acceptance import load_suite, run_case
-from tests.acceptance.records import ResultSink, summarize
+from tests.acceptance.records import ResultSink, save_result, summarize
 from xbox_gamepad_physics.mujoco.builder import CONTACT_NUMERICS, XML_REFERENCE
 from xbox_gamepad_physics.mujoco.numerics import numerical_policy, contact_policy, apply_standalone_policy
 
@@ -312,10 +312,7 @@ def execute_suite(output, *, resource_root=None, suite=None, case_ids=None, phys
         report["summary"] = summarize(rows, planned=len(suite.cases))
         report["regressions"] = [r["case"] for r in rows if r["regressed"]]
         report["historical_regressions"] = [r["case"] for r in rows if r.get("historical_regressed")]
-        path = output / "results.json"
-        temporary = path.with_suffix(".tmp")
-        temporary.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-        temporary.replace(path)
+        save_result(output / "results.json", report)
 
     persist()
     executor = MujocoPressExecutor(resource_root=resource_root, physics_timestep_s=physics_timestep_s, collision=collision)
@@ -326,7 +323,7 @@ def execute_suite(output, *, resource_root=None, suite=None, case_ids=None, phys
         try:
             result = run_case(executor, suite, case, sink)
             report['fixture_mapping'] = executor.mapping
-            rows[index] = {**result, "status": "passed" if result["physics_passed"] else "failed",
+            rows[index] = {"status": "passed" if result["physics_passed"] else "failed", **result,
                            'acceptance_step_timing': executor.step_performance(),
                            "baseline_passed": case.baseline["passed"],
                            "baseline": dict(case.baseline),
@@ -340,7 +337,7 @@ def execute_suite(output, *, resource_root=None, suite=None, case_ids=None, phys
         if case.case_id in historical:
             old = historical[case.case_id]
             rows[index]['historical_mujoco_passed'] = old['physics_passed']
-            rows[index]['historical_mujoco_target_min'] = old['target_min']
+            rows[index]['historical_mujoco_target_min'] = old.get('target_min')
             rows[index]['historical_regressed'] = bool(old['physics_passed'] and not result['physics_passed'])
         persist()
         if stop_on_regression and (rows[index]['regressed'] or rows[index].get('historical_regressed')):
