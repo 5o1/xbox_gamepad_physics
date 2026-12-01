@@ -43,10 +43,11 @@ GUIDE = """Xbox One S integration guide
 
 4. Rendering
    Default raster rendering supports the frozen materials and ABXY lettering.
-   Opt-in recessed ABXY shaders apply per camera, with one pad per binding.
-   Raster shadow maps retain the original glyphs. In an opted-in RT camera,
-   other objects can change by up to 5/255 per channel. CUDA camera groups
-   on SAPIEN a6 support raster only.
+   SAPIEN a6 cameras can opt into ABXY relief at the owner's 2.0 mm
+   render-only thickness. Bind one pad per camera binding and rebind after
+   re-adding the camera or pad. Raster shadow maps retain the original glyphs.
+   OIDN can shift other pixels in an opted-in RT image, and cap glare can
+   hide strokes at steep angles. CUDA camera groups support raster only.
    load_into_scene does not select shaders or change global render settings.
    Optional: robotwin.apply_review_rendering() reproduces the review RT settings.
    It changes SAPIEN GLOBAL camera shaders and other rendering settings, affecting

@@ -58,7 +58,7 @@ provided separately.
 
 ¹ SAPIEN raster uses the frozen `visual_meshbase` face groups for ABXY lettering. Use `load_into_scene`; direct mesh/URDF imports bypass materials and SDF setup. SDF is the default; provide a static box, not `add_ground`, as support.
 
-² SAPIEN ray tracing is optional. Firefly noise and faint ABXY lettering are known issues; OIDN helps noise but does not resolve the lettering limitation. The optional recessed-letter shaders apply per camera. The R-8 baseline used one pad per binding, kept the original glyphs in raster shadow maps, and shifted other objects by up to 5/255 per channel in opted-in RT. Final release render validation is pending an oblique raster depth correction. SAPIEN a6 CUDA camera groups support raster only. [Cap-letter guide](docs/robotwin_cap_letters.md)
+² SAPIEN a6 cameras can opt into ABXY relief under the caps. The render-only thickness is 2.0 mm, selected by the owner. Raster shadow maps retain the original glyphs. OIDN can shift other pixels in an opted-in ray-traced image, and cap glare can hide strokes at steep angles. CUDA camera groups are raster-only. Bind one pad per camera binding and rebind after re-adding the pad or camera. [Cap-letter guide](docs/robotwin_cap_letters.md)
 
 ³ Cycles is the approved Boiler Room appearance reference, not an interactive runtime requirement.
 
