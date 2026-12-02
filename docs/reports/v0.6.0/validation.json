@@ -1,0 +1,433 @@
+{
+  "制品提交": "c5d58f9",
+  "说明": "v0.6.0 最终 wheel 与输入 ZIP 的验证汇总；逐例证据保存在维护者构建目录，未入库。",
+  "套件": {
+    "RoboTwin CPU 生产配置 1 ms": {
+      "T1": {
+        "executed": 6,
+        "passed": 6,
+        "statuses": {
+          "passed": 6
+        }
+      },
+      "T2": {
+        "executed": 12,
+        "passed": 12,
+        "statuses": {
+          "passed": 12
+        }
+      },
+      "cone": {
+        "executed": 6,
+        "passed": 6,
+        "statuses": {
+          "passed": 6
+        }
+      },
+      "T3v2": {
+        "executed": 10,
+        "passed": 10,
+        "statuses": {
+          "passed": 10
+        }
+      },
+      "T4v1": {
+        "executed": 26,
+        "passed": 25,
+        "statuses": {
+          "passed": 25,
+          "failed": 1
+        }
+      },
+      "T4v2": {
+        "executed": 26,
+        "passed": 25,
+        "statuses": {
+          "passed": 25,
+          "failed": 1
+        }
+      }
+    },
+    "RoboTwin CPU 生产配置 4 ms": {
+      "T1": {
+        "executed": 6,
+        "passed": 6,
+        "statuses": {
+          "passed": 6
+        }
+      },
+      "T2": {
+        "executed": 12,
+        "passed": 12,
+        "statuses": {
+          "passed": 12
+        }
+      },
+      "cone": {
+        "executed": 6,
+        "passed": 6,
+        "statuses": {
+          "passed": 6
+        }
+      },
+      "T3v2": {
+        "executed": 10,
+        "passed": 10,
+        "statuses": {
+          "passed": 10
+        }
+      },
+      "T4v1": {
+        "executed": 26,
+        "passed": 25,
+        "statuses": {
+          "passed": 25,
+          "failed": 1
+        }
+      },
+      "T4v2": {
+        "executed": 26,
+        "passed": 25,
+        "statuses": {
+          "passed": 25,
+          "failed": 1
+        }
+      }
+    },
+    "RoboTwin CPU PhysX 默认 4 ms（历史对照）": {
+      "T1": {
+        "executed": 6,
+        "passed": 6,
+        "statuses": {
+          "passed": 6
+        }
+      },
+      "T2": {
+        "executed": 12,
+        "passed": 12,
+        "statuses": {
+          "passed": 12
+        }
+      },
+      "cone": {
+        "executed": 6,
+        "passed": 6,
+        "statuses": {
+          "passed": 6
+        }
+      },
+      "T3v2": {
+        "executed": 10,
+        "passed": 10,
+        "statuses": {
+          "passed": 10
+        }
+      },
+      "T4v1": {
+        "executed": 26,
+        "passed": 25,
+        "statuses": {
+          "passed": 25,
+          "failed": 1
+        }
+      },
+      "T4v2": {
+        "executed": 26,
+        "passed": 23,
+        "statuses": {
+          "passed": 23,
+          "failed": 3
+        }
+      }
+    },
+    "RoboTwin GPU 与 CPU 判定比较": {
+      ".001": {
+        "T1": {
+          "CPU": {
+            "passed": 6
+          },
+          "N1": {
+            "cases": 6,
+            "envs": 6,
+            "passed": 6
+          },
+          "N64": {
+            "cases": 6,
+            "envs": 384,
+            "passed": 384
+          }
+        },
+        "T2": {
+          "CPU": {
+            "passed": 12
+          },
+          "N1": {
+            "cases": 12,
+            "envs": 12,
+            "passed": 12
+          },
+          "N64": {
+            "cases": 12,
+            "envs": 768,
+            "passed": 768
+          }
+        },
+        "cone": {
+          "CPU": {
+            "passed": 6
+          },
+          "N1": {
+            "cases": 6,
+            "envs": 6,
+            "passed": 6
+          },
+          "N64": {
+            "cases": 6,
+            "envs": 384,
+            "passed": 384
+          }
+        },
+        "T3v2": {
+          "CPU": {
+            "passed": 10
+          },
+          "N1": {
+            "cases": 10,
+            "envs": 10,
+            "passed": 10
+          },
+          "N64": {
+            "cases": 10,
+            "envs": 640,
+            "passed": 640
+          }
+        },
+        "T4v1": {
+          "CPU": {
+            "failed": 1,
+            "passed": 25
+          },
+          "N1": {
+            "cases": 26,
+            "envs": 26,
+            "failed": 1,
+            "passed": 25
+          },
+          "N64": {
+            "cases": 26,
+            "envs": 1664,
+            "failed": 64,
+            "passed": 1600
+          }
+        },
+        "T4v2": {
+          "CPU": {
+            "failed": 1,
+            "passed": 25
+          },
+          "N1": {
+            "cases": 26,
+            "envs": 26,
+            "failed": 1,
+            "passed": 25
+          },
+          "N64": {
+            "cases": 26,
+            "envs": 1664,
+            "failed": 64,
+            "passed": 1600
+          }
+        }
+      },
+      ".004": {
+        "T1": {
+          "CPU": {
+            "passed": 6
+          },
+          "N1": {
+            "cases": 6,
+            "envs": 6,
+            "passed": 6
+          },
+          "N64": {
+            "cases": 6,
+            "envs": 384,
+            "passed": 384
+          }
+        },
+        "T2": {
+          "CPU": {
+            "passed": 12
+          },
+          "N1": {
+            "cases": 12,
+            "envs": 12,
+            "passed": 12
+          },
+          "N64": {
+            "cases": 12,
+            "envs": 768,
+            "passed": 768
+          }
+        },
+        "cone": {
+          "CPU": {
+            "passed": 6
+          },
+          "N1": {
+            "cases": 6,
+            "envs": 6,
+            "passed": 6
+          },
+          "N64": {
+            "cases": 6,
+            "envs": 384,
+            "passed": 384
+          }
+        },
+        "T3v2": {
+          "CPU": {
+            "passed": 10
+          },
+          "N1": {
+            "cases": 10,
+            "envs": 10,
+            "passed": 10
+          },
+          "N64": {
+            "cases": 10,
+            "envs": 640,
+            "passed": 640
+          }
+        },
+        "T4v1": {
+          "CPU": {
+            "failed": 1,
+            "passed": 25
+          },
+          "N1": {
+            "cases": 26,
+            "envs": 26,
+            "failed": 1,
+            "passed": 25
+          },
+          "N64": {
+            "cases": 26,
+            "envs": 1664,
+            "failed": 64,
+            "passed": 1600
+          }
+        },
+        "T4v2": {
+          "CPU": {
+            "failed": 1,
+            "passed": 25
+          },
+          "N1": {
+            "cases": 26,
+            "envs": 26,
+            "failed": 1,
+            "passed": 25
+          },
+          "N64": {
+            "cases": 26,
+            "envs": 1664,
+            "failed": 64,
+            "passed": 1600
+          }
+        }
+      }
+    },
+    "RoboTwin GPU 判定差异数": 0,
+    "MuJoCo 3.17.0 v1": {
+      "executed": 26,
+      "passed": 26,
+      "statuses": {
+        "passed": 26
+      }
+    },
+    "MuJoCo 3.17.0 v2": {
+      "executed": 26,
+      "passed": 26,
+      "statuses": {
+        "passed": 26
+      }
+    },
+    "Isaac Sim 6.2 GPU 生产配置": {
+      "v1_1ms": {
+        "scheduled": 26,
+        "attempted": 26,
+        "completed": 26,
+        "passed": 26,
+        "statuses": {
+          "passed": 26
+        },
+        "verdict_differences": 0
+      },
+      "v2_1ms": {
+        "scheduled": 26,
+        "attempted": 26,
+        "completed": 26,
+        "passed": 26,
+        "statuses": {
+          "passed": 26
+        },
+        "verdict_differences": 0
+      },
+      "v1_4ms": {
+        "scheduled": 26,
+        "attempted": 26,
+        "completed": 26,
+        "passed": 19,
+        "statuses": {
+          "passed": 19,
+          "failed_physics": 7
+        },
+        "verdict_differences": 0
+      },
+      "v2_4ms": {
+        "scheduled": 26,
+        "attempted": 26,
+        "completed": 26,
+        "passed": 20,
+        "statuses": {
+          "passed": 20,
+          "failed_physics": 2,
+          "execution_error": 1,
+          "numerical_divergence": 3
+        },
+        "verdict_differences": 0
+      }
+    }
+  },
+  "诊断（不属于冻结套件）": {
+    "Pair 2 mm 小球": {
+      "RoboTwin CPU 1 ms 与 4 ms": "通过",
+      "Isaac 4 ms": {
+        "scheduled": 1,
+        "attempted": 1,
+        "completed": 1,
+        "passed": 1,
+        "statuses": {
+          "passed": 1
+        },
+        "verdict_differences": 0
+      }
+    }
+  },
+  "字母包普通相机一致性": "光栅与 RT 普通相机零像素变化",
+  "快速回归": {
+    "checkout 模式": "639 个方法，2 个已记录的场景注入失败，64 个跳过",
+    "wheel 模式": "639 个方法，2 个已记录的场景注入失败，64 个跳过",
+    "MuJoCo pytest 与 Node": "两种模式均通过"
+  },
+  "隐私扫描": {
+    "真实命中": 0,
+    "偶然命中": 31,
+    "偶然命中构成": {
+      "binary": 7,
+      "encoded payload": 24
+    },
+    "提交说明": "41 条均无命中"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "commit": "c5d58f9",
+  "tag": "v0.6.0",
+  "wheel_sha256": "166d1afa8d781f56413b1fcd1c9246d12bfa766e8591c34a763c48ce5f98dc54",
+  "archive_sha256": "ec302e73f2e16837f32efffbeb8955fd4e8ad8b37d16c715e5d634f400ef1cfb",
+  "archive_url": "https://github.com/5o1/xbox_gamepad_physics/releases/download/v0.6.0/xbox_gamepad_physics-resources-0.6.0.zip",
+  "archive_members": 100,
+  "构建流程": "Git 归档、package_release_resources.py、python -m build --wheel --no-isolation",
+  "wheel 内字母模板": 47,
+  "wheel 内生成的着色器包": 0,
+  "资源锁指向": "v0.6.0 Release ZIP 与其 SHA-256",
+  "安装文件核对": "全新环境安装后 264 个包文件与 wheel 逐字节一致",
+  "离线资源构建": "通过",
+  "重建说明": "历史改写后重建；ZIP 与 wheel 仅时间戳与资源锁不同，100 个资源载荷字节一致，并在最终制品上完整重跑全部验证"
+}
