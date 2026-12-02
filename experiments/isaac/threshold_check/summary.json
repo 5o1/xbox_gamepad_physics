@@ -1,0 +1,478 @@
+[
+  {
+    "condition": "dt_0.001_pos16",
+    "cases": [
+      {
+        "mode": "offset",
+        "position_iterations": 16,
+        "velocity_iterations": 1,
+        "metrics": {
+          "valid": true,
+          "onset_N": 6.492000000000001,
+          "crossing_05_N": 4.559867524622324,
+          "crossing_95_N": 7.92057099589895,
+          "window_N": 3.3607034712766257,
+          "reset_end_ramp_signal": 0.0,
+          "reset_final_signal": 0.0,
+          "min_q_m": 0.0,
+          "max_q_m": 0.0003979182511102408,
+          "peak_signal": 0.994795627775602,
+          "signal_near_7_8N": 0.5507773676072247,
+          "onset_pass": false,
+          "window_pass": false,
+          "reset_pass": true,
+          "pass": false
+        }
+      },
+      {
+        "mode": "effort_once",
+        "position_iterations": 16,
+        "velocity_iterations": 1,
+        "metrics": {
+          "valid": true,
+          "onset_N": 7.404,
+          "crossing_05_N": 7.428739243186337,
+          "crossing_95_N": 7.795527950744918,
+          "window_N": 0.3667887075585812,
+          "reset_end_ramp_signal": 0.0,
+          "reset_final_signal": 0.0,
+          "min_q_m": 0.0,
+          "max_q_m": 0.00039991902303881943,
+          "peak_signal": 0.9997975575970486,
+          "signal_near_7_8N": 0.9609539847588167,
+          "onset_pass": true,
+          "window_pass": true,
+          "reset_pass": true,
+          "pass": true
+        }
+      },
+      {
+        "mode": "effort_every",
+        "position_iterations": 16,
+        "velocity_iterations": 1,
+        "metrics": {
+          "valid": true,
+          "onset_N": 7.404,
+          "crossing_05_N": 7.428739243186337,
+          "crossing_95_N": 7.795527950744918,
+          "window_N": 0.3667887075585812,
+          "reset_end_ramp_signal": 0.0,
+          "reset_final_signal": 0.0,
+          "min_q_m": 0.0,
+          "max_q_m": 0.00039991902303881943,
+          "peak_signal": 0.9997975575970486,
+          "signal_near_7_8N": 0.9609539847588167,
+          "onset_pass": true,
+          "window_pass": true,
+          "reset_pass": true,
+          "pass": true
+        }
+      },
+      {
+        "mode": "lab_buffer_once",
+        "position_iterations": 16,
+        "velocity_iterations": 1,
+        "metrics": {
+          "valid": true,
+          "onset_N": 7.404,
+          "crossing_05_N": 7.428739243186337,
+          "crossing_95_N": 7.795527950744918,
+          "window_N": 0.3667887075585812,
+          "reset_end_ramp_signal": 0.0,
+          "reset_final_signal": 0.0,
+          "min_q_m": 0.0,
+          "max_q_m": 0.00039991902303881943,
+          "peak_signal": 0.9997975575970486,
+          "signal_near_7_8N": 0.9609539847588167,
+          "onset_pass": true,
+          "window_pass": true,
+          "reset_pass": true,
+          "pass": true
+        }
+      },
+      {
+        "mode": "usd_force",
+        "position_iterations": 16,
+        "velocity_iterations": 1,
+        "metrics": {
+          "valid": true,
+          "onset_N": 0.004000000000000448,
+          "crossing_05_N": 0.028736904571337166,
+          "crossing_95_N": 0.395525570848817,
+          "window_N": 0.36678866627747986,
+          "reset_end_ramp_signal": 0.018820060176949482,
+          "reset_final_signal": -0.0,
+          "min_q_m": 0.0,
+          "max_q_m": 0.00039993159589357674,
+          "peak_signal": 0.9998289897339419,
+          "signal_near_7_8N": 0.9998149471357465,
+          "onset_pass": false,
+          "window_pass": true,
+          "reset_pass": true,
+          "pass": false
+        }
+      }
+    ],
+    "max_q_difference_once_vs_every_m": 0.0,
+    "max_q_difference_once_vs_lab_flush_m": 0.0,
+    "max_v_difference_once_vs_every_m_s": 0.0,
+    "max_v_difference_once_vs_lab_flush_m_s": 0.0
+  },
+  {
+    "condition": "dt_0.001_pos4",
+    "cases": [
+      {
+        "mode": "offset",
+        "position_iterations": 4,
+        "velocity_iterations": 1,
+        "metrics": {
+          "valid": true,
+          "onset_N": 6.300000000000001,
+          "crossing_05_N": 5.239940201058418,
+          "crossing_95_N": 7.909968417109303,
+          "window_N": 2.670028216050885,
+          "reset_end_ramp_signal": 0.0,
+          "reset_final_signal": 0.0,
+          "min_q_m": 0.0,
+          "max_q_m": 0.00039530493086203933,
+          "peak_signal": 0.9882623271550983,
+          "signal_near_7_8N": 0.5944301665294915,
+          "onset_pass": false,
+          "window_pass": false,
+          "reset_pass": true,
+          "pass": false
+        }
+      },
+      {
+        "mode": "effort_once",
+        "position_iterations": 4,
+        "velocity_iterations": 1,
+        "metrics": {
+          "valid": true,
+          "onset_N": 7.404,
+          "crossing_05_N": 7.429386201851187,
+          "crossing_95_N": 7.795322376538011,
+          "window_N": 0.3659361746868237,
+          "reset_end_ramp_signal": 0.0,
+          "reset_final_signal": 0.0,
+          "min_q_m": 0.0,
+          "max_q_m": 0.00039995828410610557,
+          "peak_signal": 0.9998957102652639,
+          "signal_near_7_8N": 0.961485129664652,
+          "onset_pass": true,
+          "window_pass": true,
+          "reset_pass": true,
+          "pass": true
+        }
+      },
+      {
+        "mode": "effort_every",
+        "position_iterations": 4,
+        "velocity_iterations": 1,
+        "metrics": {
+          "valid": true,
+          "onset_N": 7.404,
+          "crossing_05_N": 7.429386201851187,
+          "crossing_95_N": 7.795322376538011,
+          "window_N": 0.3659361746868237,
+          "reset_end_ramp_signal": 0.0,
+          "reset_final_signal": 0.0,
+          "min_q_m": 0.0,
+          "max_q_m": 0.00039995828410610557,
+          "peak_signal": 0.9998957102652639,
+          "signal_near_7_8N": 0.961485129664652,
+          "onset_pass": true,
+          "window_pass": true,
+          "reset_pass": true,
+          "pass": true
+        }
+      },
+      {
+        "mode": "lab_buffer_once",
+        "position_iterations": 4,
+        "velocity_iterations": 1,
+        "metrics": {
+          "valid": true,
+          "onset_N": 7.404,
+          "crossing_05_N": 7.429386201851187,
+          "crossing_95_N": 7.795322376538011,
+          "window_N": 0.3659361746868237,
+          "reset_end_ramp_signal": 0.0,
+          "reset_final_signal": 0.0,
+          "min_q_m": 0.0,
+          "max_q_m": 0.00039995828410610557,
+          "peak_signal": 0.9998957102652639,
+          "signal_near_7_8N": 0.961485129664652,
+          "onset_pass": true,
+          "window_pass": true,
+          "reset_pass": true,
+          "pass": true
+        }
+      },
+      {
+        "mode": "usd_force",
+        "position_iterations": 4,
+        "velocity_iterations": 1,
+        "metrics": {
+          "valid": true,
+          "onset_N": 0.004000000000000448,
+          "crossing_05_N": 0.029384022278373934,
+          "crossing_95_N": 0.3953200456289448,
+          "window_N": 0.36593602335057085,
+          "reset_end_ramp_signal": 0.020671718630183022,
+          "reset_final_signal": 0.0,
+          "min_q_m": -0.0,
+          "max_q_m": 0.00039999998989515007,
+          "peak_signal": 0.9999999747378752,
+          "signal_near_7_8N": 0.9999999747378752,
+          "onset_pass": false,
+          "window_pass": true,
+          "reset_pass": true,
+          "pass": false
+        }
+      }
+    ],
+    "max_q_difference_once_vs_every_m": 0.0,
+    "max_q_difference_once_vs_lab_flush_m": 0.0,
+    "max_v_difference_once_vs_every_m_s": 0.0,
+    "max_v_difference_once_vs_lab_flush_m_s": 0.0
+  },
+  {
+    "condition": "dt_0.004_pos16",
+    "cases": [
+      {
+        "mode": "offset",
+        "position_iterations": 16,
+        "velocity_iterations": 1,
+        "metrics": {
+          "valid": true,
+          "onset_N": 7.3759999999999994,
+          "crossing_05_N": 6.985218998925624,
+          "crossing_95_N": null,
+          "window_N": null,
+          "reset_end_ramp_signal": 0.0,
+          "reset_final_signal": 0.0,
+          "min_q_m": 0.0,
+          "max_q_m": 0.00037093795253895223,
+          "peak_signal": 0.9273448813473806,
+          "signal_near_7_8N": 0.4226038799970411,
+          "onset_pass": true,
+          "window_pass": false,
+          "reset_pass": true,
+          "pass": false
+        }
+      },
+      {
+        "mode": "effort_once",
+        "position_iterations": 16,
+        "velocity_iterations": 1,
+        "metrics": {
+          "valid": true,
+          "onset_N": 7.4079999999999995,
+          "crossing_05_N": 7.428367120614324,
+          "crossing_95_N": 7.8398573058304555,
+          "window_N": 0.4114901852161319,
+          "reset_end_ramp_signal": 0.0,
+          "reset_final_signal": 0.0,
+          "min_q_m": 0.0,
+          "max_q_m": 0.0003988693351857364,
+          "peak_signal": 0.997173337964341,
+          "signal_near_7_8N": 0.7461896893801168,
+          "onset_pass": true,
+          "window_pass": true,
+          "reset_pass": true,
+          "pass": true
+        }
+      },
+      {
+        "mode": "effort_every",
+        "position_iterations": 16,
+        "velocity_iterations": 1,
+        "metrics": {
+          "valid": true,
+          "onset_N": 7.4079999999999995,
+          "crossing_05_N": 7.428367120614324,
+          "crossing_95_N": 7.8398573058304555,
+          "window_N": 0.4114901852161319,
+          "reset_end_ramp_signal": 0.0,
+          "reset_final_signal": 0.0,
+          "min_q_m": 0.0,
+          "max_q_m": 0.0003988693351857364,
+          "peak_signal": 0.997173337964341,
+          "signal_near_7_8N": 0.7461896893801168,
+          "onset_pass": true,
+          "window_pass": true,
+          "reset_pass": true,
+          "pass": true
+        }
+      },
+      {
+        "mode": "lab_buffer_once",
+        "position_iterations": 16,
+        "velocity_iterations": 1,
+        "metrics": {
+          "valid": true,
+          "onset_N": 7.4079999999999995,
+          "crossing_05_N": 7.428367120614324,
+          "crossing_95_N": 7.8398573058304555,
+          "window_N": 0.4114901852161319,
+          "reset_end_ramp_signal": 0.0,
+          "reset_final_signal": 0.0,
+          "min_q_m": 0.0,
+          "max_q_m": 0.0003988693351857364,
+          "peak_signal": 0.997173337964341,
+          "signal_near_7_8N": 0.7461896893801168,
+          "onset_pass": true,
+          "window_pass": true,
+          "reset_pass": true,
+          "pass": true
+        }
+      },
+      {
+        "mode": "usd_force",
+        "position_iterations": 16,
+        "velocity_iterations": 1,
+        "metrics": {
+          "valid": true,
+          "onset_N": 0.016000000000000014,
+          "crossing_05_N": 0.02827960942847148,
+          "crossing_95_N": 0.4405462734758493,
+          "window_N": 0.41226666404737783,
+          "reset_end_ramp_signal": 0.00014929835145949255,
+          "reset_final_signal": -0.0,
+          "min_q_m": -0.0,
+          "max_q_m": 0.00039904864388518035,
+          "peak_signal": 0.9976216097129509,
+          "signal_near_7_8N": 0.9974252316169441,
+          "onset_pass": false,
+          "window_pass": true,
+          "reset_pass": true,
+          "pass": false
+        }
+      }
+    ],
+    "max_q_difference_once_vs_every_m": 0.0,
+    "max_q_difference_once_vs_lab_flush_m": 0.0,
+    "max_v_difference_once_vs_every_m_s": 0.0,
+    "max_v_difference_once_vs_lab_flush_m_s": 0.0
+  },
+  {
+    "condition": "dt_0.004_pos4",
+    "cases": [
+      {
+        "mode": "offset",
+        "position_iterations": 4,
+        "velocity_iterations": 1,
+        "metrics": {
+          "valid": true,
+          "onset_N": null,
+          "crossing_05_N": null,
+          "crossing_95_N": null,
+          "window_N": null,
+          "reset_end_ramp_signal": 0.0,
+          "reset_final_signal": 0.0,
+          "min_q_m": 0.0,
+          "max_q_m": 0.0,
+          "peak_signal": 0.0,
+          "signal_near_7_8N": 0.0,
+          "onset_pass": false,
+          "window_pass": false,
+          "reset_pass": true,
+          "pass": false
+        }
+      },
+      {
+        "mode": "effort_once",
+        "position_iterations": 4,
+        "velocity_iterations": 1,
+        "metrics": {
+          "valid": true,
+          "onset_N": 7.4079999999999995,
+          "crossing_05_N": 7.428286680610002,
+          "crossing_95_N": 7.835232733638553,
+          "window_N": 0.4069460530285509,
+          "reset_end_ramp_signal": 0.0,
+          "reset_final_signal": 0.0,
+          "min_q_m": 0.0,
+          "max_q_m": 0.00039972178637981415,
+          "peak_signal": 0.9993044659495354,
+          "signal_near_7_8N": 0.7880337216192856,
+          "onset_pass": true,
+          "window_pass": true,
+          "reset_pass": true,
+          "pass": true
+        }
+      },
+      {
+        "mode": "effort_every",
+        "position_iterations": 4,
+        "velocity_iterations": 1,
+        "metrics": {
+          "valid": true,
+          "onset_N": 7.4079999999999995,
+          "crossing_05_N": 7.428286680610002,
+          "crossing_95_N": 7.835232733638553,
+          "window_N": 0.4069460530285509,
+          "reset_end_ramp_signal": 0.0,
+          "reset_final_signal": 0.0,
+          "min_q_m": 0.0,
+          "max_q_m": 0.00039972178637981415,
+          "peak_signal": 0.9993044659495354,
+          "signal_near_7_8N": 0.7880337216192856,
+          "onset_pass": true,
+          "window_pass": true,
+          "reset_pass": true,
+          "pass": true
+        }
+      },
+      {
+        "mode": "lab_buffer_once",
+        "position_iterations": 4,
+        "velocity_iterations": 1,
+        "metrics": {
+          "valid": true,
+          "onset_N": 7.4079999999999995,
+          "crossing_05_N": 7.428286680610002,
+          "crossing_95_N": 7.835232733638553,
+          "window_N": 0.4069460530285509,
+          "reset_end_ramp_signal": 0.0,
+          "reset_final_signal": 0.0,
+          "min_q_m": 0.0,
+          "max_q_m": 0.00039972178637981415,
+          "peak_signal": 0.9993044659495354,
+          "signal_near_7_8N": 0.7880337216192856,
+          "onset_pass": true,
+          "window_pass": true,
+          "reset_pass": true,
+          "pass": true
+        }
+      },
+      {
+        "mode": "usd_force",
+        "position_iterations": 4,
+        "velocity_iterations": 1,
+        "metrics": {
+          "valid": true,
+          "onset_N": 0.016000000000000014,
+          "crossing_05_N": 0.02829000182008659,
+          "crossing_95_N": 0.4359332791947386,
+          "window_N": 0.407643277374652,
+          "reset_end_ramp_signal": 0.005159491252015869,
+          "reset_final_signal": -0.0,
+          "min_q_m": -0.0,
+          "max_q_m": 0.00039999998989515007,
+          "peak_signal": 0.9999999747378752,
+          "signal_near_7_8N": 0.9999999747378752,
+          "onset_pass": false,
+          "window_pass": true,
+          "reset_pass": true,
+          "pass": false
+        }
+      }
+    ],
+    "max_q_difference_once_vs_every_m": 0.0,
+    "max_q_difference_once_vs_lab_flush_m": 0.0,
+    "max_v_difference_once_vs_every_m_s": 0.0,
+    "max_v_difference_once_vs_lab_flush_m_s": 0.0
+  }
+]

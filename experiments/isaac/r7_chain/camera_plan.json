@@ -1,0 +1,68 @@
+{
+  "source": "Per-capture camera records of the earlier Isaac B1 PathTracing review (experiments/isaac/review_b1.py render branch), copied unchanged. The README gallery tiles f_isaac_pathtracing_*.webp are 960x720 (4:3); they are consistent with a centre 4:3 crop of these captures, but the crop step itself was not found.",
+  "units": "position_m/target_m in stage meters; fovy_degrees vertical; resolution [width,height] pixels",
+  "views": {
+    "full": {
+      "position_native": [
+        -0.037516698241233826,
+        -0.5597505569458008,
+        4.206621170043945
+      ],
+      "target_native": [
+        -0.037516698241233826,
+        0.24024944007396698,
+        -0.2933788597583771
+      ],
+      "fovy_degrees": 35,
+      "resolution": [
+        1600,
+        900
+      ],
+      "delivery": [
+        960,
+        540
+      ],
+      "position_m": [
+        -0.0021027065653686813,
+        -0.03137246149676105,
+        0.23576941380594663
+      ],
+      "target_m": [
+        -0.0021027065653686813,
+        0.0134653127447781,
+        -0.016443068912613063
+      ]
+    },
+    "abxy": {
+      "position_native": [
+        0.7131522595882416,
+        0.2343851263821125,
+        1.2971346780657769
+      ],
+      "target_native": [
+        0.7131522595882416,
+        0.4183851256966591,
+        0.2621346712112427
+      ],
+      "fovy_degrees": 35,
+      "resolution": [
+        1200,
+        900
+      ],
+      "delivery": [
+        800,
+        600
+      ],
+      "position_m": [
+        0.03997020016797698,
+        0.013136634276807505,
+        0.07270079009081264
+      ],
+      "target_m": [
+        0.03997020016797698,
+        0.02344932235236151,
+        0.014691919065543903
+      ]
+    }
+  }
+}

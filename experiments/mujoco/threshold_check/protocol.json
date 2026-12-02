@@ -1,0 +1,31 @@
+{
+  "registered_before_execution": "2026-11-06",
+  "scope": "Single axial DOF, no gravity, no collisions; synthetic feasibility, not calibrated hardware",
+  "mass_kg": 0.004,
+  "stiffness_N_m": 1000.0,
+  "preload_N": 7.4,
+  "rest_m": -0.0074,
+  "travel_m": 0.0004,
+  "damping_ratio": 0.7,
+  "drive_damping_N_s_m": 2.8,
+  "legacy_additional_passive_damping_N_s_m": 0.14,
+  "force_limit_N": 10.4,
+  "settle_s": 1.0,
+  "ramp_up_s": 3.0,
+  "ramp_down_s": 3.0,
+  "recovery_s": 1.0,
+  "force_peak_N": 12.0,
+  "sampling": "Every native physics step; post-step position paired with force applied in that step; no q or signal clipping",
+  "onset": {"q_gt_m": 1e-7, "consecutive_samples": 5, "report_force": "first of five samples", "force_range_N": [7.03, 7.77]},
+  "window": {"signal_low": 0.05, "signal_high": 0.95, "maximum_N": 1.0, "method": "first upward crossings during loading, linearly interpolated; missing crossing fails"},
+  "reset": {"maximum_signal": 0.05, "at": "end of ramp and end of 1s recovery, both reported; final recovery used for pass"},
+  "additional_reporting": "raw min/max q, peak signal, signal at 7.8N, penetration; any invalid/nonfinite state fails",
+  "mujoco_sensitivity": {"dt_s": [0.001, 0.00025], "solver": ["Newton", "PGS"], "iterations": 100, "integrator": "discrete", "refsafe": false, "limit_profiles": {"native_default": {"solref": [0.02, 1], "solimp": [0.9, 0.95, 0.001, 0.5, 2]}, "explicit_stiff": {"solref": [0.000001, 5], "solimp": [0.9999, 0.9999, 0.001, 0.5, 2]}}},
+  "isaac_sensitivity": {"dt_s": [0.004, 0.001], "solver": "TGS", "position_iterations": [4, 16], "velocity_iterations": 1},
+  "hypotheses": [
+    "MuJoCo passive spring and affine actuator give matching threshold response when stop compliance is controlled; vary only realization and stop settings to distinguish spring law from limit error",
+    "Isaac offset drive may lock at default TGS resolution; vary dt/position iterations, then compare target-zero plus constant joint effort with all other settings held fixed",
+    "An effort target written once may differ in lifetime between USD, raw tensor API and Lab; compare once-only and per-step writes and inspect installed source"
+  ],
+  "parameter_evidence": "Force law and travel: user instruction, design target; mass=.004kg and zeta=.7: existing common physical.py stick_click branch and full_controls.json; c=2*zeta*sqrt(k*m). Mass/damping are modeling assumptions, not measured hardware."
+}

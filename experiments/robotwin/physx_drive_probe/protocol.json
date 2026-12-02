@@ -1,0 +1,25 @@
+{
+  "registered_before_execution": "2026-11-06",
+  "model": "fixed root, one prismatic X axis, no shapes/contact/gravity, child mass 0.01 kg, inertia 1e-6 kg m2; synthetic numerical fixture, not hardware identification",
+  "offsets_mm": [0.2, 0.4, 0.8, 1.6, 3.2, 7.4],
+  "F0_N": 7.4, "travel_m": 0.0004, "damping_Ns_m": 2.8,
+  "force_limit_N": 10.4,
+  "variants": [
+    {"name":"base", "dt":0.004,"pos":4,"vel":1,"tgs":true},
+    {"name":"dt_half", "dt":0.002,"pos":4,"vel":1,"tgs":true},
+    {"name":"dt_quarter", "dt":0.001,"pos":4,"vel":1,"tgs":true},
+    {"name":"iter16", "dt":0.004,"pos":16,"vel":1,"tgs":true},
+    {"name":"vel4", "dt":0.004,"pos":4,"vel":4,"tgs":true},
+    {"name":"PGS", "dt":0.004,"pos":4,"vel":1,"tgs":false}
+  ],
+  "settle_s": 1, "scan_s": 6, "scan_max_N":12,
+  "onset": "first q>1e-7 m for 5 consecutive samples; record first of those samples",
+  "predictions": {
+    "ideal": "quasistatic onset 7.4 N; detection finite displacement adds k*1e-7 N; finite scan adds damping/inertia lag",
+    "numerical": "change only dt or iterations or solver; onset shift >0.1 N or null-to-finite supports solver dependence, not a change in static F0",
+    "bias_clip": "requires located executed code and quantitative transition matching; mere solver dependence insufficient",
+    "target_projection": "requires explicit source branch; input/readback target alone cannot establish internal behavior",
+    "null": "no onset by 12 N; do not report as infinite force"
+  },
+  "qf_lifetime": "unbounded zero-drive zero-gravity model; compare set once vs set every step vs explicit zero after first step, 5 steps; inspect qf and velocity increments; GPU also compare apply once vs apply every step"
+}

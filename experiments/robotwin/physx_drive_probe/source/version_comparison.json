@@ -1,0 +1,12 @@
+{
+  "upstream_tag": "105.1-physx-5.3.1",
+  "upstream_commit": "85befb639eb736bc8ec7d4a2e9726ec2ab1d0434",
+  "sapien_fork_ref": "105.1-physx-5.3.1.patch0",
+  "comparison": "contents API base64 decoded files byte-identical for each listed file",
+  "sha256": {
+    "DyFeatherstoneArticulation.cpp": "05cd6ea53112751c543fa78758d928a08524cdb0057111684147740b675902f9",
+    "DyFeatherstoneForwardDynamic.cpp": "f6eabe00ede3c567d162c06ca1a79d86978448249883ac654d583e5ad11fe251",
+    "DyArticulationCpuGpu.h": "0d57effccc443cd8f679e0a79bf59599656d88c24be2cb4104a411dc43078b5e",
+    "DyTGSDynamics.cpp": "29562e914b99023185fb4f28acb6c307d1f53e608bb02bf614fd6f540b90f3d8"
+  }
+}

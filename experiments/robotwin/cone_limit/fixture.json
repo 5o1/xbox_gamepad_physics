@@ -1,0 +1,32 @@
+{
+  "source_urdf": "build/resources/robotwin/full_controls/mobility.urdf",
+  "source_urdf_sha256": "fc083e55dfdff4645a09a03c9bda7246517f6c5f3fa885febdd37b713d86abbe",
+  "source_manifest_sha256": "ffb75b57618e6d674a65abcc8a71cd8582eedac79ffa0b27735b7271fea0367d",
+  "source_mesh": "collision/coacd/left_stick.obj",
+  "source_mesh_sha256": "32db82db8586adfe180395bd1dc3594e19c21cc6d8f381e1b679b2519e3511cb",
+  "tip_and_anchor_length_m": 0.017914746775954664,
+  "length_derivation": "URDF-referenced collision mesh maximum local z above the pivot; fixture lever arm, not measured shaft length",
+  "drives": [
+    {
+      "name": "left_stick_x",
+      "stiffness": 0.03487569187752837,
+      "damping": 0.00023384842283830882,
+      "force_limit": 0.024,
+      "friction": 0.1,
+      "target": 0.0
+    },
+    {
+      "name": "left_stick_y",
+      "stiffness": 0.03487569187752837,
+      "damping": 0.00023384842283830882,
+      "force_limit": 0.024,
+      "friction": 0.1,
+      "target": 0.0
+    }
+  ],
+  "limit_rad": 0.4014257279586958,
+  "distance_max_m": 0.007143252120658449,
+  "load_force_n": 2.910747149685873,
+  "force_derivation": "2 * existing drive effort cap / (L*cos(23 deg)); diagonal per-axis moment exceeds effort cap near the boundary",
+  "mass_status": "existing URDF simulation estimates, not identified hardware parameters"
+}

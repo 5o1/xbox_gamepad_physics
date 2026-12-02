@@ -1,0 +1,6 @@
+{
+ "registered_after":"36-condition main matrix; followups answer source-informed questions, not replacements for main preregistration",
+ "cases":["split preload -7.4 N + target0 k1000, dt .004/.002/.001 TGS and .004 PGS","slow 24s PGS scan all offsets (test scan lag)","TGS .004 distant target enlarged force limit 100000 N"],
+ "onset":"same >1e-7 m 5 samples; do not alter main criterion",
+ "support":"split near 7.4 supports eliminating off-limit implicit drive bias; slower PGS closer to 7.4 supports scan lag; unchanged lock with larger cap rejects cap-only explanation"
+}
