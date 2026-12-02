@@ -40,6 +40,9 @@ bind_cap_letters(camera, pad, kind=kind)
 对应版本的模板。光栅和 RT 共用紧凑的二维层次包围盒数据。着色器通过三角形恢复每个
 纹素的顶面，并从相机取得厚度。成品目录位于
 `robotwin/xbox_one_s/cap_letters/shader_packs/<sapien-version>/`。
+资源根可能是只读的（例如共享的已构建根）。需要在包的基础上追加或修改着色器时，
+请只复制文件内容到自己的目录（例如 `shutil.copytree(..., copy_function=shutil.copyfile)`），
+并为副本设置可写权限；不要原地修改成品目录。
 
 `CapLetterPackError` 会报告不支持的 SAPIEN 版本、缺失的着色器和哈希不一致的文件。
 无效的 `kind`、不同场景中的相机和手柄，以及缺失、重复或无效的形状 ID 会触发
