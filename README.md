@@ -19,21 +19,20 @@ https://github.com/user-attachments/assets/437b2daa-8db3-4d99-9adf-82efef8c7dae
 - Textured Xbox One S model with 2K PBR textures and articulated controls.
 - Load into an existing RoboTwin task or SAPIEN scene with a caller-selected pose.
 - Read signals and set joint positions or drive targets by name.
-- Fix or release the root at runtime with CPU PhysX.
+- Fix or release the root at runtime on CPU or a6 GPU PhysX.
 - Packaged examples, browser viewer, signal overlay, and local teleoperation.
 - Offline resource import and local generation from approved inputs.
 - Threshold-force stick presses, shell-fixed click motion, and 1.22 mm ABXY travel.
 
 ## Requirements
 
-Targets are Linux x86_64. RoboTwin uses Python 3.11, glibc 2.35 or newer,
+Targets are Linux x86_64. RoboTwin uses CPython 3.11 or 3.12, glibc 2.35 or newer,
 the [RoboTwin fork](https://github.com/5o1/RoboTwin), and SAPIEN
 `3.1.0.dev0+concon.physx5.11.a6` (PhysX 5.11). The `robotwin` extra pins the
 [5o1/SAPIEN wheel](https://github.com/5o1/SAPIEN/releases/tag/3.1.0.dev0-concon.physx5.11.a6) from branch `concon/sapien-3.1.0-dev`.
-The extra also offers a CPython 3.12 wheel. The loader accepts manually
-installed a2 through a5 builds.
-CPU physics works without a CUDA toolkit. GPU rendering needs a compatible
-graphics driver. Stick-click preload is supported on CPU PhysX.
+On Python 3.10, the `robotwin` extra installs no SAPIEN dependency. The loader accepts manually
+installed a2 through a5 builds. CPU physics works without a CUDA toolkit.
+The a6 GPU physics path requires external CUDA PyTorch. Rendering needs a compatible graphics driver.
 MuJoCo supports Python 3.10/3.11 with the official PyPI wheels below. Rendering requires
 a working graphics driver. See footnote ⁵ for the external Isaac preview stack.
 Optional tools depend on the entry point:
@@ -52,22 +51,28 @@ provided separately.
 
 | Backend | Version | Raster | Ray tracing | Status⁶ |
 | --- | --- | --- | --- | --- |
-| SAPIEN | 3.1.0 dev / PhysX 5.11 | Yes¹ | Optional² | Ready; timestep-selected iterations⁷ |
+| SAPIEN | 3.1.0 dev / PhysX 5.11 | Yes¹ | Optional² | CPU and GPU physics; timestep-selected iterations⁷ |
 | Blender | 4.5.9 | — | Cycles³ | Reference |
 | MuJoCo | 3.17.0 | Yes⁴ | — | Ready |
 | Isaac Sim | 6.2.0 | — | Yes⁵ | Preview |
 
 ¹ SAPIEN raster uses the frozen `visual_meshbase` face groups for ABXY lettering. Use `load_into_scene`; direct mesh/URDF imports bypass materials and SDF setup. SDF is the default; provide a static box, not `add_ground`, as support.
 
-² SAPIEN ray tracing is optional. Firefly noise and faint ABXY lettering are known issues; OIDN helps noise but does not resolve the lettering limitation. Opting into review rendering changes global shader settings.
+² SAPIEN a6 cameras can opt into ABXY relief under the caps. The render-only thickness is 2.0 mm, selected by the owner. Raster shadow maps retain the original glyphs. OIDN can shift other pixels in an opted-in ray-traced image, and cap glare can hide strokes at steep angles. CUDA camera groups are raster-only. Bind one pad per camera binding and rebind after re-adding the pad or camera. [Cap-letter guide](docs/robotwin_cap_letters.md)
 
 ³ Cycles is the approved Boiler Room appearance reference, not an interactive runtime requirement.
 
-⁴ The next release after v0.5.1 uses official MuJoCo 3.17.0 and retires the `3.16.0+concon.sdf3689.2` fork. The project adopted the fork on October 19, 2026, to fix mesh SDF signs. Upstream merged PR #3689 on October 21, 2026, and published the fix in 3.17.0. SDF is the default, with CoACD available for comparison. The classic-renderer appearance was approved on October 21, 2026. The historical first-peak overrun leaves the strict continuous 23° bound unverified. Archived acceptance took 10.45 ms per 4 ms simulation step.
+⁴ v0.6.0 uses official MuJoCo 3.17.0 and retires the `3.16.0+concon.sdf3689.2` fork. The project adopted the fork on October 19, 2026, to fix mesh SDF signs. Upstream merged PR #3689 on October 21, 2026, and published the fix in 3.17.0. SDF is the default, with CoACD available for comparison. The classic-renderer appearance was approved on October 21, 2026. The historical first-peak overrun leaves the strict continuous 23° bound unverified. Archived acceptance took 10.45 ms per 4 ms simulation step.
 
-⁵ Starting with the release after v0.5.1, the Isaac preview requires external Python 3.12, Isaac Lab 3.0.0, Isaac Sim 6.2.0, compatible PyTorch, and an NVIDIA Linux driver at or above 595.58.03, NVIDIA's tested x86_64 baseline. The `isaac` extra installs no platform packages. Start AppLauncher before building USD or importing pxr. Instantiate the returned configuration's `class_type` to initialize click preload. Use a 1 ms physics timestep. In the Sim 6.2 trial, both frozen suites passed 26/26 at 1 ms with finite probe and joint-position traces. The 4 ms production scene still showed contact failures and non-finite state. SDF at 0.5 mm is the default. Use path tracing for clearer ABXY lettering. [Isaac preview guide](docs/isaac_backend.md) · [NVIDIA driver requirements](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
+⁵ The v0.6.0 Isaac preview requires external Python 3.12, Isaac Lab 3.0.0, Isaac Sim 6.2.0, compatible PyTorch, and an NVIDIA Linux driver at or above 595.58.03, NVIDIA's tested x86_64 baseline. The `isaac` extra installs no platform packages. Start AppLauncher before building USD or importing pxr. Instantiate the returned configuration's `class_type` to initialize click preload. Use a 1 ms physics timestep. In the Sim 6.2 trial, both frozen suites passed 26/26 at 1 ms with finite probe and joint-position traces. The 4 ms production scene still showed contact failures, numerical divergence, and an execution error. SDF at 0.5 mm is the default. Use path tracing for clearer ABXY lettering. [Isaac preview guide](docs/isaac_backend.md) · [NVIDIA driver requirements](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
 
 ⁶ Ready describes supported loading and reviewed appearance; Preview retains the documented limitations. Neither rendering support nor the press scores below establish hardware calibration or complete contact qualification. SAPIEN and Cycles images were rendered on 2026-10-16; MuJoCo and Isaac images were rendered by the released backends and reviewed on 2026-10-21.
+
+### Known limitations
+
+- RoboTwin’s frozen 4 mm radius Pair probe touches the shell on CPU and GPU. The 2 mm radius probe is a diagnostic.
+- SAPIEN a6 enforces a rigid-body principal inertia floor of 1e-6 kg·m². Prismatic joints can rest micrometers beyond their limits after the PhysX 5.7 positional clamp removal.
+- For GPU scenes with per-iteration external forces enabled, create native mimic through the articulation builder before inserting the articulation into the scene. [RoboTwin GPU guide](docs/robotwin_gpu.md)
 
 ### Historical contact acceptance (26 frozen presses)
 
@@ -109,9 +114,9 @@ Download the wheel and resource zip from the
 The package is distributed through Release attachments rather than PyPI.
 
 ```sh
-python3.11 -m pip install "./xbox_gamepad_physics-0.5.1-py3-none-any.whl[build,robotwin]"
+python3.11 -m pip install "./xbox_gamepad_physics-0.6.0-py3-none-any.whl[build,robotwin]"
 python3.11 -m xbox_gamepad_physics build-resources \
-  --archive ./xbox_gamepad_physics-resources-0.5.1.zip \
+  --archive ./xbox_gamepad_physics-resources-0.6.0.zip \
   --resources ./gamepad_resources --offline
 export XBOX_GAMEPAD_PHYSICS_RESOURCES="$PWD/gamepad_resources"
 ```
@@ -123,11 +128,11 @@ extra (add `build` when generating resources):
 python -m pip install "./xbox_gamepad_physics-VERSION-py3-none-any.whl[mujoco]"
 ```
 
-Replace `VERSION` with the version of your project wheel. Starting with the next
-release after v0.5.1, the extra selects the matching Linux x86_64 wheel with a pinned
+Replace `VERSION` with the version of your project wheel. In v0.6.0,
+the extra selects the matching Linux x86_64 wheel with a pinned
 SHA-256. See [MuJoCo 3.17.0 release files on PyPI](https://pypi.org/project/mujoco/3.17.0/#files).
 
-For the Isaac preview, install the next-release wheel in the external platform
+For the Isaac preview, install the v0.6.0 wheel in the external platform
 environment described in footnote ⁵ or in a venv that inherits it.
 
 ```sh
@@ -184,9 +189,7 @@ def load_actors(self):
 
 Drive targets take effect during subsequent physics steps. For direct state
 synchronization, `set_gamepad_state(target)` writes joint positions instead.
-Call `set_root_fixed(bool)` only between completed physics steps; it supports
-CPU PhysX, including GPU rendering, and rejects GPU/batched PhysX. Full
-integration details are in [RoboTwin backend documentation](docs/robotwin_backend.md).
+Call `set_root_fixed(bool)` between completed physics steps. On a6 GPU PhysX, use the scalar handle or pass selected environment IDs to the batch method. See [RoboTwin backend documentation](docs/robotwin_backend.md) and the [GPU lifecycle](docs/robotwin_gpu.md).
 
 ### Scene option: external forces every iteration
 
@@ -248,7 +251,7 @@ measurements (`references/full_controls.json` `snap_switch_model`).
   `pad.enable_snap(manual=True)`; from then on
   `xbox_gamepad_physics.robotwin.update_snap(scene)` is required before every
   `scene.step()`, otherwise the keys stay on their last snap branch.
-- GPU PhysX: the snap law is disabled (production linear drive) and cannot be enabled.
+- SAPIEN a6 GPU PhysX runs the batched relay. [RoboTwin GPU guide](docs/robotwin_gpu.md)
 - `set_joint_target` / `set_gamepad_targets` put snap keys in scripted mode (the
   production linear drive) until `restore_passive_targets()`. `pad.snap_modes()` and
   `pad.snap_states()` read the mode and relay state back.
@@ -265,8 +268,7 @@ Details: [snap relay section](docs/robotwin_backend.md#弹片按键继电器sapi
 
 ## Integration checklist
 
-1. Use Linux x86_64 with compatible graphics, Python 3.10 and the supplied SAPIEN build
-   (required for SDF). Install the wheel with `[build,robotwin]`, import the input
+1. Use Linux x86_64 with compatible graphics, CPython 3.11 or 3.12 and the supplied SAPIEN a6 build. Install the wheel with `[build,robotwin]`, import the input
    zip offline, and run `xbox-gamepad-physics doctor`.
 2. Load through `xbox_gamepad_physics.robotwin.load_into_scene` into your own
    scene and choose its pose. Direct mesh or URDF loading loses the appearance
@@ -449,11 +451,11 @@ reviews live in `experiments/`. These directories are excluded from the wheel.
 
 ## Development
 
-Install from a checkout with the build extra, then run the local regression:
+Install the development dependencies from a checkout, then run the fast regression:
 
 ```sh
-python3.10 -m pip install -e ".[build]"
-python3.10 scripts/run_regression.py fast
+python3.11 -m pip install -e ".[build,robotwin,mujoco,teleop,maintainer,example,vdev]" -r requirements/test.in pytest
+python3.11 scripts/run_regression.py fast
 ```
 
 Node 22 is needed for the JavaScript portion. Tests requiring optional dependencies

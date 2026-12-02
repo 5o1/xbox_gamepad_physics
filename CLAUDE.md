@@ -10,12 +10,12 @@ Use English for README, code, comments, configuration, and asset documentation. 
 
 ## Commands
 
-Python 3.10 is the RoboTwin/SAPIEN baseline. Common code and MuJoCo support Python 3.10/3.11; the Isaac preview uses external Python 3.11 / Lab 2.3.2 / Sim 5.1 / torch. Node 22 (`.node-version`) is used for JS tests and the viewer.
+RoboTwin/SAPIEN uses CPython 3.11 or 3.12 on Linux x86_64 with glibc 2.35 or newer. On Python 3.10 the robotwin extra installs no SAPIEN dependency. Common code and MuJoCo support Python 3.10/3.11. The Isaac preview uses external Python 3.12, Isaac Lab 3.0.0, Isaac Sim 6.2.0, compatible PyTorch and NVIDIA Linux driver 595.58.03 or newer. Node 22 (`.node-version`) is used for JS tests and the viewer.
 
 ```sh
 # User installation: Release wheel + input zip; not on PyPI
-python3.10 -m pip install "./xbox_gamepad_physics-0.5.1-py3-none-any.whl[build,robotwin]"
-python3.10 -m xbox_gamepad_physics build-resources --archive ./xbox_gamepad_physics-resources-0.5.1.zip --resources ./gamepad_resources --offline
+python3.11 -m pip install "./xbox_gamepad_physics-0.6.0-py3-none-any.whl[build,robotwin]"
+python3.11 -m xbox_gamepad_physics build-resources --archive ./xbox_gamepad_physics-resources-0.6.0.zip --resources ./gamepad_resources --offline
 export XBOX_GAMEPAD_PHYSICS_RESOURCES="$PWD/gamepad_resources"
 # Maintainer checkout: thin wrappers call the same packaged build chain; default build/resources
 python3 scripts/build_resources.py
@@ -48,7 +48,11 @@ npm run gamepad-overlay   # Open the printed canonical overlay URL
 
 Many tests `skipIf` optional deps (numpy, torch, OpenCV, mujoco, sapien) and only fully run in the GPU-node environments. A skipped test is not a pass — say which ones skipped.
 
-v0.5.1 pins SAPIEN 3.0.3+concon.physx5.6.1.a5 from the 5o1/SAPIEN fork release (PhysX 5.6.1 port plus the external-forces scene option, pre-step band callbacks that run the snap relay, and native mimic joints; Python 3.10 Linux x86_64/glibc 2.35+; a2/a3/a4 stay supported with the snap law off unless enable_snap(manual=True)), the MuJoCo 3.16.0+concon.sdf3689.2 fork and an Isaac preview. MuJoCo's extra selects the fork Release wheel on Python 3.10/3.11 Linux x86_64. Isaac/Sim/torch are external prerequisites; native USD authoring requires an AppLauncher process, and the generic USD builder requires a caller-owned platform process. See docs/plan.md for frozen contact coverage and known failures. Use a 1 ms physics timestep for the Isaac preview. RoboTwin selects articulation solver iterations by scene timestep (1 ms: 10/1; 4 ms: 64/16); explicit overrides, pad.solver_policy and pad.scene_flags.enable_tgs readback are available. Preserve the historical resource_data/mujoco tree; the new adapter uses the current DAG builder.
+v0.6.0 pins SAPIEN 3.1.0.dev0+concon.physx5.11.a6 from the 5o1/SAPIEN fork release (upstream dev ac81a91, PhysX 5.11). The engine carries per-iteration external forces, pre-step band callbacks, extended native mimic controls and dimensional friction. Manually installed a2 through a5 can still load the native D6 cone. The a6 full-controls path supports CPU and GPU physics. GPU batches and the snap relay use external CUDA PyTorch. Create native mimic before insertion when per-iteration external forces are on. See docs/robotwin_gpu.md and the opt-in a6 cap-letter renderer in docs/robotwin_cap_letters.md.
+
+The MuJoCo extra selects SHA-256-pinned official MuJoCo 3.17.0 PyPI wheels on Linux x86_64. The owner chose that release on 2026-12-02. It integrates the mesh SDF sign fix from PR #3689 merged on 2026-10-21 and retires the 3.16.0+concon.sdf3689.2 fork adopted on 2026-10-19. Runtime and doctor require 3.17.0. Preserve the historical resource_data/mujoco tree. The current adapter uses the DAG builder.
+
+The Isaac preview requires a caller-owned AppLauncher before native USD authoring. Use a 1 ms physics timestep. See docs/plan.md for frozen contact coverage and known limitations. RoboTwin selects solver iterations by timestep (1 ms 10/1, 4 ms 64/16). Explicit overrides, pad.solver_policy and pad.scene_flags.enable_tgs readback are available.
 
 ## Architecture
 

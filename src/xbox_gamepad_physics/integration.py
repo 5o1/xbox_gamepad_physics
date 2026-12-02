@@ -5,9 +5,10 @@ from .backends.registry import MUJOCO_RELEASE_GUIDANCE, MUJOCO_VERSION
 GUIDE = """Xbox One S integration guide
 
 1. Environment and installation
-   Supported: Linux x86_64 + NVIDIA, Python 3.10, RoboTwin fork / SAPIEN 3.0.3.
-   SDF requires SAPIEN 3.0.3. Install the Release wheel with [build,robotwin]:
-     python3.10 -m pip install './xbox_gamepad_physics-VERSION-py3-none-any.whl[build,robotwin]'
+   Supported: Linux x86_64, glibc 2.35+, CPython 3.11/3.12, SAPIEN a6.
+   On Python 3.10, [robotwin] installs no SAPIEN dependency.
+   Install the Release wheel with [build,robotwin]:
+     python3.11 -m pip install './xbox_gamepad_physics-VERSION-py3-none-any.whl[build,robotwin]'
      xbox-gamepad-physics build-resources --archive INPUT.zip --resources ./gamepad_resources --offline
    Set XBOX_GAMEPAD_PHYSICS_RESOURCES to the prepared directory.
 
@@ -16,13 +17,12 @@ GUIDE = """Xbox One S integration guide
    gamepad = load_into_scene(scene, pose=[0, 0, 0.8, 1, 0, 0, 0], fixed_root=True)
    print(gamepad.gamepad_state().channel('left_x'))
    For a new standalone scene use the public robotwin.create_scene().
-   Create your own scene with the SAPIEN a4 option enable_external_forces_every_iteration=True
+   Create your own scene with the SAPIEN option enable_external_forces_every_iteration=True
    (sapien.physx.set_scene_config before creating it; see robotwin.recommended_scene_config()).
    load_into_scene warns (SceneFlagWarning) when the option is off or cannot be read back.
-   Snap buttons: on SAPIEN a5 CPU scenes the loader's relay runs automatically. On a3/a4
-   and GPU scenes the snap law is disabled and the buttons keep the production linear
-   drive (SnapUpdateWarning). On a3/a4 CPU, pad.enable_snap(manual=True) opts in; then
-   robotwin.update_snap(scene) is required before every scene.step().
+   On a6, the snap relay runs on CPU and GPU. The a5 CPU path also runs it automatically.
+   On a3/a4 CPU, pad.enable_snap(manual=True) enables the relay. Call
+   robotwin.update_snap(scene) before each step for this manual path.
    set_joint_target/set_gamepad_targets switch snap keys to scripted mode until
    restore_passive_targets().
    Do not import internal examples modules. Export runnable examples with:
@@ -43,6 +43,11 @@ GUIDE = """Xbox One S integration guide
 
 4. Rendering
    Default raster rendering supports the frozen materials and ABXY lettering.
+   SAPIEN a6 cameras can opt into ABXY relief at the owner's 2.0 mm
+   render-only thickness. Bind one pad per camera binding and rebind after
+   re-adding the camera or pad. Raster shadow maps retain the original glyphs.
+   OIDN can shift other pixels in an opted-in RT image, and cap glare can
+   hide strokes at steep angles. CUDA camera groups support raster only.
    load_into_scene does not select shaders or change global render settings.
    Optional: robotwin.apply_review_rendering() reproduces the review RT settings.
    It changes SAPIEN GLOBAL camera shaders and other rendering settings, affecting
@@ -107,8 +112,9 @@ The default instructions follow for RoboTwin.
 
 ISAAC_GUIDE = """Isaac Xbox One S preview integration guide
 
-External prerequisites: Python 3.11, Isaac Lab 2.3.2, Isaac Sim 5.1 and compatible
-torch. The [isaac] extra does not install or upgrade these platform packages.
+External prerequisites: Python 3.12, Isaac Lab 3.0.0, Isaac Sim 6.2.0,
+compatible PyTorch, and NVIDIA Linux driver 595.58.03 or newer.
+The [isaac] extra has no dependencies.
 Start AppLauncher before importing pxr or authoring USD.
 Prepare common resources from the matching Release input zip, then build_usd
 with root_mode="fixed" or "free". Construct cfg=make_articulation_cfg(...), then
@@ -120,12 +126,9 @@ click effort targets must include the bias in new commands.
 The generic build-resources --backend isaac does not launch the platform.
 See docs/isaac_backend.md and examples/isaac for the direct authoring example.
 
-Historical source-native validation: T1 6/6, T2 12/12, new-model point T3 v2 10/10,
-and frozen SDF T4 23/26; Guide, Pair and R3 fail. These are not measurements of
-the final integrated v0.4.2 wheel. Keep 4 ms/TGS, the historical 32/1 articulation
-readback and 0.998 native cone margin. Strict transient/batch limits, contact
-readiness, hardware calibration and RL remain unqualified. Use path tracing
-for clearer ABXY; PreviewSurface is not full glTF specular equivalence.
+Use a 1 ms physics timestep. The 4 ms GPU production scene has known
+contact failures, numerical divergence and a probe execution error.
+Use path tracing for clearer ABXY. See docs/isaac_backend.md for details.
 """
 
 
@@ -176,14 +179,17 @@ def diagnose_environment(*, backends=("robotwin",)):
             'issues': issues}
 
 GUIDE += """
-SAPIEN GPU physics currently does not support stick-click preload.
-Use CPU PhysX; GPU rendering is supported. CPU load_into_scene adds persistent
--7.4 N preload without initializing or stepping the caller's scene. The 10.4 N
-cap applies only to the spring drive. Later set_qf overwrites remove preload;
-compose caller loads with the existing qf. native_d6_cone full-controls defaults
-use the SAPIEN build from the [robotwin] extra (3.1.0.dev0+concon.physx5.11.a6).
-The a2 through a5 builds can still load the native cone. On CPU, a5 and a6 run
-the snap relay automatically. On older compatible builds, use
-pad.enable_snap(manual=True) and call update_snap(scene) before each step to
-enable the relay.
+SAPIEN a6 supports CPU and GPU full-controls physics, including click preload
+and the snap relay. The GPU path requires external CUDA PyTorch. Initialize
+the caller's GPU system after loading the pads, then use bind_gpu_batch.
+When applying external forces every solver iteration, create native mimic
+joints through the builder before inserting the articulation into the scene.
+For details, see docs/robotwin_gpu.md.
+
+CPU load_into_scene adds persistent -7.4 N preload without initializing or
+stepping the caller's scene. The 10.4 N cap applies to the spring drive.
+On CPU, compose caller loads with the existing qf. On GPU, use
+gpu_force_composer(system) to preserve the preload. The native D6 cone uses
+the a6 build from [robotwin]. Manually installed a2 through a5 builds can
+still load the native cone.
 """

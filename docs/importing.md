@@ -1,7 +1,7 @@
 # 安装与资源导入
 
 本包包含 RoboTwin/SAPIEN、MuJoCo 和 Isaac 预览。RoboTwin 使用 Linux x86_64、Python 3.11 或 3.12、
-glibc ≥ 2.35 与 SAPIEN `3.1.0.dev0+concon.physx5.11.a6`（PhysX 5.11）；v0.5.1 及更早版本使用 a5（Python 3.10）。
+glibc ≥ 2.35 与 SAPIEN `3.1.0.dev0+concon.physx5.11.a6`（PhysX 5.11）；Python 3.10 下 `robotwin` extra 的两个 SAPIEN 依赖标记均不匹配。
 CPU 物理无需 CUDA toolkit，渲染另需兼容显卡驱动。MuJoCo 使用官方 3.17.0，支持 Linux x86_64 的 Python 3.10/3.11；
 同一环境同时使用 RoboTwin 与 MuJoCo 时选 Python 3.11。Isaac 的随版平台前置见下文。
 Release 附件为 wheel、输入 zip 和 `SHA256SUMS`，不上 PyPI。自有代码为 MIT，资产沿用
@@ -18,9 +18,9 @@ SAPIEN 材质按 `materials.json` 用常数 64/255 选择透明 pass，源贴图
 ## 安装与离线导入
 
 ```sh
-python3.11 -m pip install "./xbox_gamepad_physics-0.5.1-py3-none-any.whl[build,robotwin]"
+python3.11 -m pip install "./xbox_gamepad_physics-0.6.0-py3-none-any.whl[build,robotwin]"
 python3.11 -m xbox_gamepad_physics build-resources \
-  --archive ./xbox_gamepad_physics-resources-0.5.1.zip \
+  --archive ./xbox_gamepad_physics-resources-0.6.0.zip \
   --resources ./gamepad_resources --offline
 export XBOX_GAMEPAD_PHYSICS_RESOURCES="$PWD/gamepad_resources"
 python3.11 -m xbox_gamepad_physics status --backend robotwin
@@ -185,26 +185,25 @@ RoboTwin profile 还需要逐关节 `joint_dynamics`。完整控件的 backend m
 完成离线构建，检查必需文件与缓存失效传播。wheel 应包含构建器及小证据，不含生成资源、
 历史 MuJoCo 树或其他型号档案。
 
-这些检查不等于真实 SAPIEN 加载或渲染通过；Linux/NVIDIA + RoboTwin fork + SAPIEN 3.0.3
-的加载、交互、原生渲染留到 B4，用户视觉确认、真实手柄标定与接触实验分别验收。
+加载、交互、原生渲染、用户视觉确认、真实手柄标定与接触实验各有独立的验收证据。
 
 ## 安装包中的 example、viewer 与 overlay（B3a）
 
 这些入口直接使用 wheel 内实现和静态模块，不需要本项目检出、CDN 或首次 npm 下载。
 
 ```sh
-python3.10 -m pip install "./xbox_gamepad_physics-0.5.1-py3-none-any.whl[example]"
+python3.11 -m pip install "./xbox_gamepad_physics-0.6.0-py3-none-any.whl[example]"
 xbox-gamepad-physics example export ./gamepad_example
-python3.10 ./gamepad_example/run_robotwin.py --help
+python3.11 ./gamepad_example/run_robotwin.py --help
 ```
 
 导出目录含一个薄入口和 `smoke_full_controls.yaml`、`render_review.yaml`。实际运行需用户自己的
-SAPIEN 3.0.3/RoboTwin fork 环境及已准备资源；可加装 `[build,robotwin,example]`，先按资源导入
+SAPIEN a6/RoboTwin fork 环境及已准备资源；可加装 `[build,robotwin,example]`，先按资源导入
 说明离线构建，再执行：
 
 ```sh
-python3.10 ./gamepad_example/run_robotwin.py ./gamepad_example/smoke_full_controls.yaml --resources ./gamepad_resources
-python3.10 ./gamepad_example/run_robotwin.py ./gamepad_example/render_review.yaml --resources ./gamepad_resources --output ./review_output
+python3.11 ./gamepad_example/run_robotwin.py ./gamepad_example/smoke_full_controls.yaml --resources ./gamepad_resources
+python3.11 ./gamepad_example/run_robotwin.py ./gamepad_example/render_review.yaml --resources ./gamepad_resources --output ./review_output
 ```
 
 默认输出在用户 cwd 的 `build/runs/`，`--output` 可指定位置；记录包、SAPIEN 和资源版本。
@@ -230,7 +229,7 @@ overlay 默认打印带小型 canonical demo trace 的本地地址；demo 是合
 检出中的 `python3 run_robotwin.py ...`、`npm run viewer`、`npm run gamepad-overlay` 保留薄入口。
 ### 遥操作：默认单机，远程可选
 
-首发目标是 Linux x86_64 + NVIDIA、Python 3.10、SAPIEN 3.0.3。安装本地 Release wheel 的
+当前目标是 Linux x86_64 + NVIDIA、CPython 3.11/3.12、SAPIEN a6。安装本地 Release wheel 的
 `[robotwin,teleop]` extras；teleop extra 同时包含离线资源构建所需的依赖。FFmpeg、NVIDIA
 驱动和 Vulkan 是系统前置条件：FFmpeg 必须带 `h264_nvenc` 并能在所选 GPU 实际编码；
 浏览器需要支持 H.264 WebCodecs 和 Pointer Lock。Node、Blender、SSH、WSL 都不是单机依赖。
@@ -238,8 +237,8 @@ overlay 默认打印带小型 canonical demo trace 的本地地址；demo 是合
 路径为 `assets/embodiments/aloha-agilex/urdf/arx5_description_isaac.urdf`；这些外部资产不放入本包的 zip。
 
 ```sh
-python3.10 -m pip install './xbox_gamepad_physics-0.5.1-py3-none-any.whl[robotwin,teleop]'
-xbox-gamepad-physics build-resources --archive ./xbox_gamepad_physics-resources-0.5.1.zip --resources ./gamepad_resources --offline
+python3.11 -m pip install './xbox_gamepad_physics-0.6.0-py3-none-any.whl[robotwin,teleop]'
+xbox-gamepad-physics build-resources --archive ./xbox_gamepad_physics-resources-0.6.0.zip --resources ./gamepad_resources --offline
 xbox-gamepad-physics teleop --robotwin-root /path/to/RoboTwin --gpu 0 --resources ./gamepad_resources --output ./teleop_session --port 8775
 ```
 
@@ -278,8 +277,8 @@ xbox-gamepad-physics teleop-replay ./record.xgpr --resources ./gamepad_resources
 
 ## 多后端入口
 
-从 v0.5.1 之后的首个版本起，安装 `"./xbox_gamepad_physics-VERSION-py3-none-any.whl[build,mujoco]"`，将 `VERSION` 替换为对应的项目版本。extra 为 Python 3.10/3.11、Linux x86_64 选择官方 PyPI MuJoCo 3.17.0 wheel，并固定 SHA-256。3.17.0 包含 2026-10-21 合并的 PR #3689，自该项目版本起停用 2026-10-19 采用的 fork。资源构建时显式传 `--backend mujoco`，默认使用 SDF。加载方法和历史验证结果见 [MuJoCo 后端](mujoco_backend.md)。
+从 v0.6.0 起，安装 `"./xbox_gamepad_physics-VERSION-py3-none-any.whl[build,mujoco]"`，将 `VERSION` 替换为对应的项目版本。extra 为 Python 3.10/3.11、Linux x86_64 选择官方 PyPI MuJoCo 3.17.0 wheel，并固定 SHA-256。3.17.0 包含 2026-10-21 合并的 PR #3689，自该项目版本起停用 2026-10-19 采用的 fork。资源构建时显式传 `--backend mujoco`，默认使用 SDF。加载方法和历史验证结果见 [MuJoCo 后端](mujoco_backend.md)。
 
-从 v0.5.1 之后的首个版本起，Isaac 预览使用外部 Python 3.12、Isaac Sim 6.2.0、Isaac Lab 3.0.0、兼容的 PyTorch，以及达到 NVIDIA 测试基线 595.58.03 或更新的 Linux x86_64 驱动。v0.5.1 对应 Python 3.11、Isaac Sim 5.1 和 Isaac Lab 2.3.2。在已有平台环境安装 `[build,isaac]`，先启动 AppLauncher，再使用专用 `build_usd` 入口。通用入口 `--backend isaac` 会提示应用前置。准备共用输入时可以只选择 `common_physical`、`sim_visual` 及其上游依赖。[Isaac 后端加载指南](isaac_backend.md)
+从 v0.6.0 起，Isaac 预览使用外部 Python 3.12、Isaac Sim 6.2.0、Isaac Lab 3.0.0、兼容的 PyTorch，以及达到 NVIDIA 测试基线 595.58.03 或更新的 Linux x86_64 驱动。v0.5.1 对应 Python 3.11、Isaac Sim 5.1 和 Isaac Lab 2.3.2。在已有平台环境安装 `[build,isaac]`，先启动 AppLauncher，再使用专用 `build_usd` 入口。通用入口 `--backend isaac` 会提示应用前置。准备共用输入时可以只选择 `common_physical`、`sim_visual` 及其上游依赖。[Isaac 后端加载指南](isaac_backend.md)
 
 输入白名单与内容未变时，逐文件 payload 应与历史版本相同；重新压缩可能因 ZIP 元数据改变归档 SHA256。`_resource_lock.json` 的 SHA256 必须对应实际归档，files 保持输入白名单；版本号与下载 URL 必须匹配当前包版本，以满足现有加载器的版本检查。打包演练分别核对这两部分，不改物性或冻结评分输入。

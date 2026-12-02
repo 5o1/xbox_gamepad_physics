@@ -14,14 +14,14 @@ export XBOX_GAMEPAD_PHYSICS_RESOURCES="$PWD/gamepad_resources"
 python -m xbox_gamepad_physics doctor --backend mujoco
 ```
 
-将 `VERSION` 替换为匹配的项目发布版本。从 v0.5.1 之后的首个版本起，`[mujoco]` 按解释器选择
+将 `VERSION` 替换为匹配的项目发布版本。从 v0.6.0 起，`[mujoco]` 按解释器选择
 [PyPI 官方 MuJoCo 3.17.0](https://pypi.org/project/mujoco/3.17.0/#files) 的 Linux x86_64
 cp310/cp311 wheel，固定 SHA-256。运行时及 `doctor` 要求精确版本 `3.17.0`。
 资源构建的 `--offline` 仅控制资源获取，pip 仍可能联网。
 
 项目于 2026-10-19 采用 `3.16.0+concon.sdf3689.2` 修复网格 SDF 符号错误。
 上游 [PR #3689](https://github.com/google-deepmind/mujoco/pull/3689) 于 2026-10-21 合并，
-PyPI 于 2026-10-22 发布含修复的 3.17.0。负责人于 2026-12-02 决定在 v0.5.1 之后的首个版本
+PyPI 于 2026-10-22 发布含修复的 3.17.0。负责人于 2026-12-02 决定在 v0.6.0
 切换到官方 wheel，自该版本起停用[项目维护的 fork](https://github.com/5o1/mujoco/releases/tag/v3.16.0-concon.sdf3689.2)。
 
 ## 加载与按名字驱动

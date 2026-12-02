@@ -1,4 +1,11 @@
-# Experimental preview: known issues
+# Isaac preview known issues
+
+The v0.6.0 preview uses Python 3.12, Isaac Sim 6.2.0 and Isaac Lab 3.0.0.
+Use a 1 ms timestep. At 4 ms, the production GPU scene has contact failures,
+recorded numerical divergence and an execution error. See the
+[current preview guide](../../docs/isaac_backend.md).
+
+## Historical v0.4.2 observations
 
 Native loading, drive and signal integration are separate from contact readiness.
 The following native scores describe the 2026-11-07 source worktree with frozen

@@ -11,7 +11,7 @@
 GPU 节点，存档位置见 `references/archive/switch_pro_candidates.json` 和 `assets/asset_index.json`。
 仓库保留相关历史报告、图片和来源记录；旧型号已退出查看器可选入口。
 
-RoboTwin完整控件默认使用 **SDF碰撞体、SAPIEN 3.0.3**；v0.3.0 使用 Release wheel 的 `[build,robotwin]` 安装方式，见下文。
+历史版本 v0.3.0 的 RoboTwin 完整控件使用 SDF 与 SAPIEN 3.0.3。当前 wheel 使用 SAPIEN a6，安装命令见[资源导入](importing.md)。
 CoACD仍可显式选择`collision="coacd"`，包括旧3.0.0b1环境；默认SDF在低版本会明确报错。
 SDF手柄的支撑桌面使用静态盒子，不能使用`add_ground`平面。
 
@@ -131,9 +131,9 @@ http://<loopback-host>:<overlay-port>/viewer/gamepad_overlay/index.html?source=c
 
 `build/experiments/` 中的材料只代表对应运行，不自动代表当前 HEAD 已通过。
 
-## 快速检查
+## 历史环境的快速检查
 
-Python 环境使用 3.10。完整依赖快照位于
+v0.3.0 的 RoboTwin 环境使用 Python 3.10。完整依赖快照位于
 [gpu-tested.freeze.txt](../requirements/gpu-tested.freeze.txt)，直接依赖约束位于
 [gpu-tested.constraints.txt](../requirements/gpu-tested.constraints.txt)。JavaScript 测试使用
 [`.node-version`](../.node-version) 所列 Node 版本。

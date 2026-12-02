@@ -1,12 +1,12 @@
 # Isaac preview user examples
 
-Use an existing Python 3.11 environment with Isaac Lab 2.3.2, Isaac Sim 5.1 and
-compatible torch. Install the supplied wheel in that environment; Isaac and
-torch are external prerequisites, not installed by the `isaac` extra.
+Use an existing Python 3.12 environment with Isaac Lab 3.0.0, Isaac Sim 6.2.0,
+compatible PyTorch, and NVIDIA Linux driver 595.58.03 or newer. Install the
+supplied wheel in that environment. The `isaac` extra has no dependencies.
 
 This directory contains loading, named-drive and signal-readout examples.
-See [release notes](RELEASE_NOTES.md) and [known issues](KNOWN_ISSUES.md) for the
-preview's limitations. Loading is separate from contact acceptance.
+See the [Isaac backend guide](../../docs/isaac_backend.md) for current limitations and
+[known issues](KNOWN_ISSUES.md) for historical observations. Loading is separate from contact acceptance.
 
 ## Configure and launch
 
@@ -24,9 +24,9 @@ is needed. Keep generated USD/texture relative paths intact.
 
 ```sh
 python examples/isaac/launch.py --site-config "$TELEOP_SITE_CONFIG" -- \
-  --headless --device cuda:0 --root-mode fixed --build --drive-demo
+  --visualizer none --device cuda:0 --root-mode fixed --build --drive-demo
 python examples/isaac/launch.py --site-config "$TELEOP_SITE_CONFIG" -- \
-  --headless --device cuda:0 --root-mode free --num-envs 64 --build --drive-demo
+  --visualizer none --device cuda:0 --root-mode free --num-envs 64 --build --drive-demo
 ```
 
 The launcher applies the selected interpreter, library path and GPU only to its

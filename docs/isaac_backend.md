@@ -1,6 +1,6 @@
 # Isaac Lab 3.0 后端预览
 
-从 v0.5.1 之后的首个版本起，Isaac 后端预览使用外部 Python 3.12、Isaac Lab 3.0.0、Isaac Sim 6.2.0 和兼容的 PyTorch。Linux x86_64 使用 NVIDIA 测试基线 595.58.03 或更新的驱动。试跑环境使用 PyTorch 2.11.0（CUDA 13.0）和驱动 595.99.02。项目使用 Isaac Sim 的 PhysX 后端。默认 SDF 间距为 0.5 mm，CoACD 用于对照。[Isaac Lab 3.0 安装说明](https://isaac-sim.github.io/IsaacLab/v3.0.0/source/isaaclab/installation.html) · [Isaac Sim 6.2 驱动要求](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
+从 v0.6.0 起，Isaac 后端预览使用外部 Python 3.12、Isaac Lab 3.0.0、Isaac Sim 6.2.0 和兼容的 PyTorch。Linux x86_64 使用 NVIDIA 测试基线 595.58.03 或更新的驱动。试跑环境使用 PyTorch 2.11.0（CUDA 13.0）和驱动 595.99.02。项目使用 Isaac Sim 的 PhysX 后端。默认 SDF 间距为 0.5 mm，CoACD 用于对照。[Isaac Lab 3.0 安装说明](https://isaac-sim.github.io/IsaacLab/v3.0.0/source/isaaclab/installation.html) · [Isaac Sim 6.2 驱动要求](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/requirements.html)
 
 Isaac Sim 5.1 与 Isaac Lab 2.3.2 的环境继续使用 v0.5.1。新版本采用 Lab 3.0 的 PhysX 资产类、张量视图和索引写入接口，维护旧版本需要另一套运行时适配及验收。
 
@@ -83,7 +83,7 @@ finally:
 
 将示例资源 ZIP 的 `VERSION` 替换为对应的发布版本。调用者持有应用、场景、重置和步进生命周期。已有场景可用同一 `make_articulation_cfg`，在重置后绑定。项目的 `Pose` 和批量根姿态仍使用 WXYZ，适配器在 Lab 的 XYZW 边界做转换。直接读取 Lab 状态时用 `.torch` 获取 PyTorch 张量视图。[Lab 3.0 迁移指南](https://isaac-sim.github.io/IsaacLab/v3.0.0/source/isaaclab/migrating.html)
 不要把状态同步当接触按压；`isaac.step` 是原生 flush/step/update 的便利包装，没有步后关节修正。
-Lab 3.0 的加载方法见上例。源码中的早期示例和诊断脚本使用 Lab 2.3.2 的 API。冻结用例及评分位于 `tests/acceptance/`。
+Lab 3.0 的加载方法见上例。冻结用例及评分位于 `tests/acceptance/`。
 
 ## click 运行时预压及生命周期
 
@@ -97,7 +97,7 @@ USD 中的零目标弹簧由运行时预压补齐。使用 `cfg.class_type(cfg)`
 
 ## Sim 6.2 试跑的接触验证
 
-在生产 GPU PhysX 配置下，1 ms 的冻结 v1、v2 探针各通过 26/26，探针姿态和控制器关节位置均为有限值。4 ms 的 v1、v2 分别记录 19/26 和 20/26 个通过。v2 的 `right_x_pos` 虽获通过判定，撤回阶段的探针状态仍出现非有限值。4 ms 仍有接触失败和数值发散，预览建议使用 1 ms。
+在生产 GPU PhysX 配置下，1 ms 的冻结 v1、v2 探针各通过 26/26，探针姿态和控制器关节位置均为有限值。H-1 使用严格评分后的 4 ms v1、v2 分别通过 19/26 和 20/26。v1 的 Pair 和六个倾斜用例未通过。v2 的 `right_x_pos`、`right_x_neg`、`right_y_neg` 数值发散，`left_y_neg` 执行出错，Pair 和 `right_y_pos` 未通过物理评分。4 ms 仍有接触失败和数值发散，预览建议使用 1 ms。
 
 ## 历史证据与未完成边界
 
